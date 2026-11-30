@@ -57,6 +57,18 @@ Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote,
 
 If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab. The sheet says so and waits (up to 10 minutes), and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait. If a roll does fail, the sheet offers the same roll as a chat command to paste by hand; check the Roll20 chat first, since the roll may already be there.
 
+## Combat console
+
+On the Combat tab, **Combat** opens commands for attacks, defenses, reloads, weapons, initiative and other actions. **Prepare single action** uses the full pool after wounds; **Add to plan** lets you allocate a shared budget. The lowest ordinary action pool, minus wounds once, suggests the budget. Over-budget allocations warn but remain rollable. Separate allowances use their full pool after wounds with an optional adjustment.
+
+Review each action’s actual dice, difficulty, timing and ammunition cost before rolling. Specialties are opt-in. The console shows maneuver modifiers as advice, without applying the reference picker’s automatic bonuses. **Reference** retains the original picker behavior. Damage and soak are separate from the shared budget; initiative does not update Roll20’s tracker in this version.
+
+**Weapons** edits saved defaults and optional ammunition. Missing ammunition is untracked. Planning spends nothing; firing spends rounds even on a miss, and **Complete reload** transfers available reserve rounds up to capacity. Set the ammunition cost explicitly for each tracked attack. If delivery is uncertain, check Roll20 chat and confirm whether it happened; never automatically reroll.
+
+Plans and results stay in this browser, separate from character exports. Only one same-site view can control combat for a character at a time. In shared sheets, weapon changes are local to that viewer; use **Export current ammunition** to carry them into a character file. A sandbox that blocks storage uses session-only state with a warning. Other browsers and origins do not synchronize. The console requires extension 0.6.0 or newer; existing sheet rolls remain available with older extensions.
+
+See [combat console notes](docs/combat-console.md) for state handling and test commands.
+
 ## Dice rules
 
 | Roll | Rules |

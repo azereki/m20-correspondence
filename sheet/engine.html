@@ -297,11 +297,21 @@ td.act { white-space: nowrap; text-align: right; }
 .step span { min-width: 30px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--ink-900); font-variant-numeric: tabular-nums; }
 
 /* ---- Combat reference ---- */
-.combat-dialog { width: min(960px, calc(100vw - 24px)); max-height: 85vh; overflow: auto; border: 2px solid var(--gold-600); border-radius: 4px; background: var(--surface-card); color: var(--ink-900); padding: 20px; }
+.combat-dialog { position: fixed; inset: 0; margin: auto; width: min(960px, calc(100vw - 24px)); max-height: 85vh; overflow: auto; border: 2px solid var(--gold-600); border-radius: 4px; background: var(--surface-card); color: var(--ink-900); padding: 20px; }
 .combat-dialog::backdrop { background: rgba(0,0,0,.7); }
 .combat-dialog h2 { margin-top: 0; }
-.combat-dialog .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.combat-dialog .dialog-head { position:sticky; top:0; z-index:2; background:var(--surface-card); padding-bottom:8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
+.console-layout { display:grid; grid-template-columns:150px 1fr; gap:18px; }
+#consoleCommands { display:flex; flex-direction:column; gap:6px; }
+#combatConsole input, #combatConsole select { max-width:100%; padding:5px; font:inherit; }
+#combatConsole input[type="number"] { width:75px; }
+#consolePlan { max-height: 38vh; overflow:auto; }
+.console-layout { max-height:28vh; overflow:auto; }
+.console-action { border-top:1px solid var(--gold-600); padding:12px 0; }
+.console-fields { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
+.console-warning { color:var(--blood-500); font-weight:bold; }
+@media(max-width:600px) { .console-layout { grid-template-columns:1fr; } #consoleCommands { flex-direction:row; flex-wrap:wrap; } }
 /* ---- Portrait & token ---- */
 .media { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 260px)); gap: 22px 32px; justify-content: center; }
 .frame { aspect-ratio: 4 / 5; border-radius: 3px; border: 1.5px solid var(--gold-600); background: var(--jewel); overflow: hidden; display: grid; place-items: center; color: var(--gold-200); box-shadow: inset 0 0 0 3px rgba(0,0,0,.25), inset 0 0 0 4px var(--gold-500); }
@@ -487,7 +497,7 @@ button[data-tip] { cursor: pointer; }
         </div>
       </div>
       <div class="panel"><h2><span>Weapons</span></h2><div class="scroll" id="weapons"></div></div>
-      <div class="panel"><h2><span>Maneuvers</span></h2><p><button class="btn gold" type="button" id="combatActionsBtn">Combat actions</button></p><div class="scroll" id="maneuvers"></div></div>
+      <div class="panel"><h2><span>Maneuvers</span></h2><p><button class="btn gold" type="button" id="combatActionsBtn">Combat</button></p><div class="scroll" id="maneuvers"></div></div>
     </section>
 
     <!-- STORY -->
@@ -518,6 +528,28 @@ button[data-tip] { cursor: pointer; }
     <p class="muted" style="text-align:center;margin:0">Reference notes paraphrase the M20 core rules from memory. If the book says otherwise, the book wins.</p>
   </div>
 </main>
+
+<dialog id="combatConsole" class="combat-dialog" aria-labelledby="consoleTitle">
+  <div class="dialog-head"><h2 id="consoleTitle">Combat</h2><button class="btn" id="consoleClose" type="button">Close</button></div>
+  <div class="console-layout">
+    <nav id="consoleCommands" aria-label="Combat commands">
+      <button class="btn" data-command="initiative">Initiative</button>
+      <button class="btn" data-command="attack">Attack</button>
+      <button class="btn" data-command="defend">Defend</button>
+      <button class="btn" data-command="reload">Reload</button>
+      <button class="btn" data-command="weapons">Weapons</button>
+      <button class="btn" data-command="plan">Plan actions</button><button class="btn" data-command="note">Other action</button><button class="btn" data-command="soak">Soak</button>
+      <button class="btn" data-command="reference">Reference</button>
+    </nav>
+    <div id="consoleChoice"></div>
+  </div>
+  <section aria-label="Turn plan"><h3>Turn plan</h3><div id="consoleBudget" aria-live="polite"></div>
+    <label>Budget adjustment <input id="consoleBudgetAdjustment" type="number" step="1" value="0"></label>
+    <label>Explanation <input id="consoleBudgetNote" type="text"></label>
+    <div id="consolePlan"></div><details><summary>Earlier turns</summary><div id="consoleHistory"></div></details><button class="btn" id="consoleNewTurn">New turn</button>
+  </section>
+  <p class="note">Combat state is local to this browser and site. Other browsers and shared copies do not synchronize.</p><button class="btn" id="consoleExport">Export current ammunition</button><p id="consoleMessage" role="status"></p>
+</dialog>
 
 <dialog id="combatActions" class="combat-dialog" aria-labelledby="combatActionsTitle">
   <div class="dialog-head"><h2 id="combatActionsTitle">Combat actions</h2><button class="btn sm" id="closeCombatActions" type="button">Close</button></div>
@@ -600,6 +632,31 @@ button[data-tip] { cursor: pointer; }
 <datalist id="traitNames"></datalist>
 
 <script>
+/* COMBAT_MODEL_START */
+const CombatModel = (() => {
+  const rolled = a => !['reload', 'note', 'damage', 'soak', 'initiative'].includes(a.kind);
+  const ordinary = a => rolled(a) && !a.exceptional && !a.quick && a.status !== 'cancelled';
+  function budget(actions, penalty, adjustment = 0) {
+    const included = actions.filter(ordinary);
+    const lowest = included.length ? Math.min(...included.map(a => a.fullPool)) : 0;
+    const suggested = Math.max(0, lowest + (penalty || 0));
+    const effective = Math.max(0, suggested + adjustment);
+    const allocated = included.reduce((sum, a) => sum + a.allocation, 0);
+    return { lowest, suggested, effective, allocated, over: Math.max(0, allocated - effective) };
+  }
+  function dice(a, penalty) {
+    if (!rolled(a)) return ['damage', 'soak'].includes(a.kind) ? a.fullPool + (a.adjustment || 0) : null;
+    return a.exceptional || a.quick ? Math.max(0, a.fullPool + (penalty || 0) + (a.adjustment || 0)) : a.allocation;
+  }
+  function reload(w) {
+    if (![w.ammoCapacity, w.ammoLoaded, w.ammoReserve].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Enter numeric ammunition values.');
+    if (w.ammoLoaded > w.ammoCapacity) throw new Error('Loaded rounds exceed capacity.');
+    const transferred = Math.min(w.ammoCapacity - w.ammoLoaded, w.ammoReserve);
+    return { transferred, loaded: w.ammoLoaded + transferred, reserve: w.ammoReserve - transferred };
+  }
+  return { budget, dice, reload, ordinary };
+})();
+/* COMBAT_MODEL_END */
 sheet: {
   /* ================= Character data ================= */
   // A built sheet carries its character in the script tag above. The sheet app serves this page
@@ -1017,6 +1074,7 @@ sheet: {
     $('rollBtn').textContent = S.busy ? 'Rolling…' : m === 'initiative' ? 'Roll initiative' : 'Roll ' + c.pool;
     $('tray').classList.toggle('min', P.min); document.body.classList.toggle('tray-min', P.min);
     $('minBtn').textContent = P.min ? 'Show' : 'Hide'; $('minBtn').setAttribute('aria-expanded', !P.min);
+    if ($('combatConsole').open) renderConsole();
   }
   const open = () => { if (P.min) { P.min = false; save(); } };
   function loadPool(spec, diff) {
@@ -1050,7 +1108,7 @@ sheet: {
     '<h3>' + group + '</h3><div class="scroll"><table><thead><tr><th>Action</th><th>Traits</th><th>Accuracy</th><th>Difficulty</th><th>Damage / effect</th><th></th></tr></thead><tbody>' +
     combatActions.map((a, i) => a[0] !== group ? '' : '<tr><td>' + esc(a[1]) + '</td><td>' + esc(a[2]) + '</td><td>' + esc(a[5]) + '</td><td>' + esc(a[7]) + '</td><td>' + esc(a[6]) + '</td><td class="act"><button class="btn sm" type="button" data-action="' + i + '"' + (a[8] ? ' disabled title="Resolve this action manually"' : resolve(a[2]).used.some((t) => t.missing) ? ' disabled title="Add the missing trait to the character file"' : '') + '>Load</button></td></tr>').join('') + '</tbody></table></div>'
   ).join(''); }
-  $('combatActionsBtn').onclick = () => { renderCombatActions(); $('combatActions').showModal(); };
+  $('combatActionsBtn').onclick = () => { renderConsole(); $('combatConsole').showModal(); };
   $('closeCombatActions').onclick = () => $('combatActions').close();
   $('combatActionsList').addEventListener('click', (e) => {
     const button = e.target.closest('[data-action]'); if (!button) return;
@@ -1096,6 +1154,262 @@ sheet: {
   $('clear').onclick = () => { Object.assign(S, { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '' }); update(); };
   $('minBtn').onclick = () => { P.min = !P.min; save(); update(); };
 
+  /* ================= Combat console ================= */
+  const PLAN_KEY = KEY + ':combat-plan:v1';
+  const freshPlan = () => ({ id: crypto.randomUUID(), actions: [], adjustment: 0, note: '', history: [] });
+  let turnPlan;
+  try { turnPlan = JSON.parse(localStorage.getItem(PLAN_KEY)); } catch (e) {}
+  if (!turnPlan || !Array.isArray(turnPlan.actions)) turnPlan = freshPlan();
+  let consoleOwner = false, consoleSessionOnly = false;
+  try { localStorage.getItem(PLAN_KEY); } catch (e) { consoleSessionOnly = true; consoleOwner = true; }
+  const savePlan = () => {
+    if (!consoleOwner) throw new Error('Another view controls this character’s combat plan. Close that view and reopen this one.');
+    if (!consoleSessionOnly) localStorage.setItem(PLAN_KEY, JSON.stringify(turnPlan));
+  };
+  if (!consoleSessionOnly && navigator.locks) navigator.locks.request(PLAN_KEY, { ifAvailable: true }, async lock => {
+    consoleOwner = !!lock;
+    if (lock) await new Promise(() => {}); // Released automatically when this document closes.
+  }).catch(() => { consoleOwner = false; });
+  const controlMessage = () => { $('consoleMessage').textContent = consoleSessionOnly ? 'Session only: this shared sheet cannot save browser state. Export current ammunition before closing.' : consoleOwner ? '' : 'Read-only: another view controls combat, or this browser does not support safe cross-view locking.'; };
+  $('combatConsole').addEventListener('click', e => {
+    if (!consoleOwner && e.target.closest('button,input,select') && !e.target.closest('#consoleClose,#consoleCommands')) { e.preventDefault(); e.stopImmediatePropagation(); controlMessage(); }
+  }, true);
+  $('combatConsole').addEventListener('change', e => { if (!consoleOwner) { e.stopImmediatePropagation(); renderConsole(); controlMessage(); } }, true);
+  window.addEventListener('storage', e => {
+    if (e.key === PLAN_KEY && !consoleOwner && e.newValue) { try { turnPlan = JSON.parse(e.newValue); renderConsole(); } catch (err) {} }
+    if (APP && e.key === LIB + APP.id && e.newValue && !consoleBusy) { try { C = JSON.parse(e.newValue); normalize(); rerender(); if ($('combatConsole').open) renderConsole(); } catch (err) {} }
+  });
+  turnPlan.actions.forEach(a => { if (a.status === 'sending') a.status = 'uncertain'; });
+  const AMMO_KEY = KEY + ':combat-weapons:v1';
+  let localWeapons = {};
+  try { localWeapons = JSON.parse(localStorage.getItem(AMMO_KEY)) || {}; } catch (e) {}
+  const weaponById = id => (C.combat.weapons || []).find(w => w.id === id);
+  function prepareWeapons() {
+    const seen = new Set(); let changed = false;
+    (C.combat.weapons || []).forEach(w => {
+      if (!w.id || seen.has(w.id)) {
+        const identityKey = KEY + ':weapon-id:' + JSON.stringify(w);
+        const remembered = !APP && !consoleSessionOnly ? localStorage.getItem(identityKey) : null;
+        w.id = remembered && !seen.has(remembered) ? remembered : crypto.randomUUID();
+        if (!APP && !consoleSessionOnly) localStorage.setItem(identityKey, w.id);
+        changed = true;
+      }
+      seen.add(w.id);
+      if (!APP && localWeapons[w.id]) Object.assign(w, localWeapons[w.id]);
+    });
+    if (changed && APP && consoleOwner) saveChar();
+  }
+  function saveWeapon(w) {
+    if (APP) {
+      const latest = JSON.parse(localStorage.getItem(LIB + APP.id) || 'null');
+      if (latest) {
+        const target = (latest.combat?.weapons || []).find(x => x.id === w.id);
+        if (!target) throw new Error('Weapon changed in another view. Reload and reconcile this action.');
+        const index = latest.combat.weapons.indexOf(target); latest.combat.weapons[index] = { ...w };
+        latest.updated = new Date().toISOString(); localStorage.setItem(LIB + APP.id, JSON.stringify(latest));
+      } else if (!saveChar()) throw new Error('Could not save ammunition.');
+    }
+    else { localWeapons[w.id] = { ...w }; if (!consoleSessionOnly) localStorage.setItem(AMMO_KEY, JSON.stringify(localWeapons)); }
+  }
+  let consoleBusy = false;
+  async function consoleTask(fn) {
+    if (consoleBusy || !consoleOwner) { controlMessage(); return; }
+    consoleBusy = true;
+    try { await fn(); } catch (e) { $('consoleMessage').textContent = e.message; }
+    finally { consoleBusy = false; const message = $('consoleMessage').textContent; renderConsole(); if (message) $('consoleMessage').textContent = message; }
+  }
+  const pendingAction = a => ['sending', 'pending', 'uncertain'].includes(a.status);
+  const editableAction = a => ['ready', 'reserved'].includes(a.status);
+  function actionPool(a) {
+    if (!editableAction(a)) return a.fullPool;
+    const r = resolve(a.expression); return r.total;
+  }
+  function renderConsole() {
+    if (consoleOwner) prepareWeapons();
+    controlMessage();
+    turnPlan.actions.forEach(a => { if (editableAction(a)) a.fullPool = actionPool(a); });
+    const budget = CombatModel.budget(turnPlan.actions, wound().pen, turnPlan.adjustment);
+    $('consoleBudget').textContent = budget.allocated + ' allocated / ' + budget.effective + ' suggested' + (budget.over ? ': ' + budget.over + ' over.' : '.');
+    $('consoleBudget').classList.toggle('console-warning', budget.over > 0);
+    $('consoleBudgetAdjustment').value = turnPlan.adjustment;
+    $('consoleBudgetNote').value = turnPlan.note;
+    $('consoleHistory').innerHTML = (turnPlan.history || []).map(turn => '<details><summary>Turn ' + esc(turn.id.slice(0,8)) + '</summary>' + turn.actions.map(a => '<p>' + esc(a.name) + ' · ' + esc(a.status) + ' · ' + esc(a.result?.text || 'No result') + (a.request ? ' · ' + a.request.pool + ' dice · difficulty ' + esc(a.request.difficulty ?? '—') : '') + '</p>').join('') + '</details>').join('') || 'No earlier turns.';
+    $('consolePlan').innerHTML = turnPlan.actions.map(a => {
+      const edit = editableAction(a), count = a.kind === 'initiative' ? 1 : a.request ? a.request.pool : CombatModel.dice(a, wound().pen);
+      return '<article class="console-action" data-action-id="' + esc(a.id) + '"><b>' + esc(a.name) + '</b> · ' + esc(a.status) +
+        '<div>' + esc(a.expression || 'No roll') + (a.expression ? ' = ' + a.fullPool + (a.quick || a.exceptional ? ' · wounds ' + (wound().pen ?? 'incapacitated') + ' · adjustment ' + (a.adjustment || 0) : '') : '') + '</div>' +
+        '<div class="console-fields"><label>Allocated <input type="number" data-field="allocation" value="' + a.allocation + '"' + (!edit || !CombatModel.ordinary(a) ? ' disabled' : '') + '></label>' +
+        '<label>Difficulty <input type="number" min="2" max="10" data-field="difficulty" value="' + esc(a.difficulty ?? '') + '"' + (!edit || count === null || a.kind === 'initiative' ? ' disabled' : '') + '></label>' +
+        '<label>Timing <input data-field="timing" value="' + esc(a.timing) + '"' + (!edit ? ' disabled' : '') + '></label></div>' +
+        '<div>Actual dice: ' + (count === null ? '—' : count) + ' · Ammunition: ' + esc(a.ammoCost ?? 'untracked') + ' · Difficulty source: ' + esc(a.difficultySource) + '</div>' +
+        '<p class="note">Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) + '. Tracker updates are not included.' : '') + '</p>' +
+        (edit ? '<label><input type="checkbox" data-field="exceptional"' + (a.exceptional ? ' checked' : '') + '> Separate allowance</label> <details><summary>Adjust dice / notes</summary><input type="number" data-field="adjustment" value="' + a.adjustment + '"><input data-field="note" value="' + esc(a.note) + '" aria-label="Circumstance note"></details><button class="btn" data-console-act="cancel">Cancel</button>' : '') +
+        (edit ? '<div class="console-fields"><label><input type="checkbox" data-field="specialty"' + (a.specialty ? ' checked' : '') + '> Specialty</label>' +
+          (a.weaponId && a.kind === 'attack' ? '<label>Ammo cost <input type="number" min="0" data-field="ammoCost" value="' + esc(a.ammoCost ?? '') + '"></label><button class="btn" data-console-act="default">Save as weapon default</button>' : '') +
+          '<button class="btn gold" data-console-act="execute">' + (a.kind === 'reload' ? 'Complete reload' : a.kind === 'note' ? 'Complete' : 'Roll') + '</button></div>' : '') +
+        (a.status === 'uncertain' ? '<p>Delivery uncertain. Check Roll20 chat; do not reroll.</p><button class="btn" data-console-act="fired">Confirm executed</button><button class="btn" data-console-act="not-fired">Confirm not executed</button>' : '') +
+        (a.status === 'pending' ? '<button class="btn" data-console-act="resume">Check result</button>' : '') +
+        (a.result ? '<p>' + esc(a.result.text) + '</p>' : '') +
+        (a.status === 'resolved' && a.kind === 'attack' ? '<button class="btn" data-console-act="damage">Damage</button>' : '') + '</article>';
+    }).join('') || '<p class="empty">Choose an action to start a plan, or use Roll now for a single action.</p>';
+  }
+  const weaponLabels = {name:'Name',category:'Category (firearm, melee, or other)',attack:'Attack pool',difficulty:'Default difficulty',damage:'Damage pool',damageType:'Damage type (B, L, A)',range:'Range',rate:'Rate',clip:'Clip description',conceal:'Concealment',note:'Notes',ammoCapacity:'Capacity',ammoLoaded:'Loaded rounds',ammoReserve:'Reserve rounds',reloadTiming:'Reload timing'};
+  function chooseConsole(command) {
+    if (command === 'reference') { renderCombatActions(); $('combatActions').showModal(); return; }
+    if (command === 'plan') { $('consolePlan').scrollIntoView({block:'nearest'}); return; }
+    prepareWeapons();
+    const weapons = C.combat.weapons || [];
+    if (command === 'weapons') {
+      $('consoleChoice').innerHTML = '<h3>Weapons</h3>' + weapons.map(w => '<details data-weapon="' + esc(w.id) + '"><summary>' + esc(w.name) + ' · ' + esc(w.ammoLoaded ?? 'untracked') + ' loaded</summary>' +
+        ['name','category','attack','difficulty','damage','damageType','range','rate','clip','conceal','note','ammoCapacity','ammoLoaded','ammoReserve','reloadTiming'].map(k => '<label style="display:block">' + esc(weaponLabels[k]) + ' <input data-weapon-field="' + k + '" value="' + esc(w[k] ?? '') + '"></label>').join('') + '<button class="btn" data-save-weapon="' + esc(w.id) + '">Save weapon</button></details>').join(''); return;
+    }
+    const choices = command === 'note' ? [{name:'Supporting action',timing:''}] : command === 'soak' ? [{name:'Soak',expression:'Stamina + ' + num(C.combat.armor?.rating),difficulty:6}] : command === 'defend' ? combatActions.filter(a => ['Block','Dodge','Parry'].includes(a[1])).map(a => ({name:a[1],expression:a[2],difficulty:6})) :
+      command === 'initiative' ? [{name:'Initiative',expression:'Dexterity + Wits'}] :
+      command === 'reload' ? weapons.map((w,i) => ({name:'Reload ' + w.name, weaponIndex:i,timing:w.reloadTiming || ''})) :
+      [...weapons.map((w,i) => ({name:w.name,expression:w.attack,weaponIndex:i,difficulty:w.difficulty})), {name:'Unarmed strike',expression:'Dexterity + Brawl',difficulty:6}];
+    $('consoleChoice').innerHTML = '<h3>' + esc(command) + '</h3><label>Action <select id="consoleSelect">' + choices.map((a,i) => '<option value="'+i+'">'+esc(a.name)+'</option>').join('') + '</select></label><p><button class="btn" id="consoleAdd">Add to plan</button> <button class="btn" id="consoleQuick">Prepare single action</button></p>';
+    let maneuvers = [];
+    if (command === 'attack') {
+      const updateManeuvers = () => {
+        const selected = choices[+$('consoleSelect').value];
+        const weapon = weapons[selected?.weaponIndex];
+        const category = weapon?.category?.toLowerCase();
+        maneuvers = combatActions.filter(a => !['Block','Dodge','Parry'].includes(a[1]) &&
+          (!weapon ? a[2].includes('Brawl') : category === 'firearm' ? a[0] === 'Ranged combat' : category === 'melee' ? a[2].includes('Melee') : true));
+        $('consoleManeuver').innerHTML = '<option value="">Standard attack</option>' + maneuvers.map((a,i) => '<option value="'+i+'">'+esc(a[1])+'</option>').join('');
+      };
+      $('consoleSelect').insertAdjacentHTML('afterend', '<label> Maneuver <select id="consoleManeuver"></select></label><p class="note">Maneuver accuracy and difficulty are advisory here. Confirm dice adjustments, difficulty and ammunition cost with the Storyteller.</p>');
+      $('consoleSelect').onchange = updateManeuvers; updateManeuvers();
+    }
+    const addAction = quick => {
+      if (!consoleOwner || consoleBusy) return;
+      const choice = choices[+$('consoleSelect').value]; if (!choice) return;
+      const maneuver = command === 'attack' && $('consoleManeuver').value !== '' ? maneuvers[+$('consoleManeuver').value] : null;
+      const expression = maneuver ? maneuver[2] : choice.expression;
+      const pool = resolve(expression);
+      if (choice.expression && pool.used.some(t => t.missing)) { $('consoleMessage').textContent = 'Add the missing trait before using this action.'; return; }
+      const selectedWeapon = weapons[choice.weaponIndex];
+      turnPlan.actions.push({maneuverHint:maneuver ? 'Chart accuracy: ' + maneuver[5] + '; difficulty: ' + maneuver[7] + '. No automatic modifier applied.' : '', quick, weaponId:selectedWeapon && selectedWeapon.id, ammoCost:selectedWeapon && Number.isInteger(selectedWeapon.ammoLoaded) ? null : undefined, id:crypto.randomUUID(),kind:command === 'defend' ? 'defense' : command, name:choice.name + (maneuver ? ' — ' + maneuver[1] : ''), expression:expression || '', fullPool:pool.total, allocation:0, difficulty:choice.difficulty ?? null, difficultySource:choice.difficulty === undefined ? 'Required' : choice.weaponIndex === undefined ? 'Action default' : 'Weapon default', timing:choice.timing || '', status:command === 'defend' ? 'reserved' : 'ready', adjustment:0, exceptional:false,note:''});
+      savePlan(); renderConsole();
+    };
+    $('consoleAdd').onclick = () => addAction(false);
+    $('consoleQuick').onclick = () => addAction(true);
+  }
+  $('consoleCommands').onclick = e => { const b = e.target.closest('[data-command]'); if (b) chooseConsole(b.dataset.command); };
+  $('consoleExport').onclick = () => { prepareWeapons(); openData(false); $('dataText').value = JSON.stringify(fileData(), null, 2); };
+  $('consoleClose').onclick = () => $('combatConsole').close();
+  $('consoleBudgetAdjustment').onchange = e => { const n = Number(e.target.value); if (!Number.isSafeInteger(n)) return; turnPlan.adjustment = n; savePlan(); renderConsole(); };
+  $('consoleBudgetNote').onchange = e => { turnPlan.note = e.target.value; savePlan(); };
+  $('consolePlan').onchange = e => {
+    const row = e.target.closest('[data-action-id]'), field = e.target.dataset.field;
+    if (!row || !field || consoleBusy) return;
+    const a = turnPlan.actions.find(a => a.id === row.dataset.actionId); if (!a || !editableAction(a)) return;
+    let value = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? (e.target.value.trim() === '' ? null : Number(e.target.value)) : e.target.value;
+    if (e.target.type === 'number' && (!Number.isSafeInteger(value) || (field === 'allocation' && value < 0))) { $('consoleMessage').textContent = 'Enter a valid whole number.'; renderConsole(); return; }
+    a[field] = value; if (field === 'difficulty') a.difficultySource = 'Action override'; savePlan(); renderConsole();
+  };
+  $('consoleChoice').onclick = e => {
+    const b = e.target.closest('[data-save-weapon]'); if (!b) return;
+    consoleTask(async () => {
+      const w = weaponById(b.dataset.saveWeapon); if (!w) return;
+      const next = { ...w };
+      b.closest('[data-weapon]').querySelectorAll('[data-weapon-field]').forEach(input => {
+        const key = input.dataset.weaponField;
+        if (['difficulty','ammoCapacity','ammoLoaded','ammoReserve'].includes(key)) {
+          if (!input.value.trim()) { delete next[key]; return; }
+          const n = Number(input.value);
+          if (!Number.isSafeInteger(n) || n < 0 || (key === 'difficulty' && (n < 2 || n > 10))) throw new Error('Invalid ' + key);
+          next[key] = n;
+        } else next[key] = input.value;
+      });
+      if (!next.name.trim()) throw new Error('Enter a weapon name.');
+      if (!['','B','L','A'].includes(next.damageType)) throw new Error('Damage type must be B, L, A, or empty.');
+      if (Number.isInteger(next.ammoCapacity) && next.ammoLoaded > next.ammoCapacity) throw new Error('Loaded rounds exceed capacity.');
+      Object.keys(w).forEach(k => { if (!(k in next)) delete w[k]; }); Object.assign(w, next); saveWeapon(w); rerender(); chooseConsole('weapons');
+    });
+  };
+  function spendAmmo(a) {
+    if (a.ammoSpent || a.kind !== 'attack' || !a.weaponId || a.ammoCost == null) return;
+    const w = weaponById(a.weaponId); if (!w || !Number.isInteger(w.ammoLoaded)) throw new Error('Ammunition tracking changed. Restore the weapon counts before reconciling this action.');
+    const applied = w.combatTransactions || [];
+    if (!applied.includes(a.id)) {
+      const next = { ...w, ammoLoaded: Math.max(0, w.ammoLoaded - a.ammoCost), combatTransactions: [...applied, a.id] };
+      saveWeapon(next); Object.assign(w, next);
+    }
+    a.ammoSpent = true;
+  }
+  async function collectAction(a) {
+    for (let i = 0; i < 440; i++) {
+      const response = await Bridge.send('rollResult', a.ticket, 6000);
+      if (response.ok && response.state === 'done') {
+        a.result = response.result; spendAmmo(a); a.status = 'resolved'; savePlan(); showResult(a.result); return;
+      }
+      if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    a.status = 'uncertain'; savePlan();
+  }
+  async function executeAction(a) {
+    if (!editableAction(a)) return;
+    if (turnPlan.actions.some(pendingAction)) throw new Error('Resolve the pending or uncertain action first.');
+    if (a.kind === 'note') { a.status = 'resolved'; a.result = {text:'Completed without a roll.'}; savePlan(); return; }
+    if (a.kind === 'reload') {
+      const w = weaponById(a.weaponId); if (!w) throw new Error('Weapon is missing.');
+      const r = CombatModel.reload(w);
+      if (!(w.combatTransactions || []).includes(a.id)) {
+        const next = { ...w, ammoLoaded:r.loaded, ammoReserve:r.reserve, combatTransactions:[...(w.combatTransactions || []), a.id] };
+        saveWeapon(next); Object.assign(w, next);
+      }
+      a.status = 'resolved'; a.result = {text:'Reload completed.'}; savePlan(); return;
+    }
+    a.fullPool = actionPool(a);
+    const dice = CombatModel.dice(a, wound().pen);
+    if (a.expression && resolve(a.expression).used.some(t => t.missing)) throw new Error('An action trait is missing.');
+    if (a.kind !== 'initiative' && (!Number.isInteger(dice) || dice < 1 || dice > 30)) throw new Error('Choose 1–30 whole dice.');
+    if (a.kind !== 'initiative' && (!Number.isInteger(a.difficulty) || a.difficulty < 2 || a.difficulty > 10)) throw new Error('Choose difficulty 2–10.');
+    if (a.kind === 'initiative' && Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) > 30) throw new Error('Initiative rating exceeds the supported limit of 30. Adjust it before rolling.');
+    const w = weaponById(a.weaponId);
+    if (a.weaponId && !w) throw new Error('The selected weapon is missing. Cancel this declaration and choose another weapon.');
+    if (a.kind === 'attack' && w && Number.isInteger(w.ammoLoaded)) {
+      if (!Number.isInteger(a.ammoCost) || a.ammoCost < 0) throw new Error('Enter ammunition cost for this attack.');
+      if (a.ammoCost > w.ammoLoaded && !confirm('Insufficient ammunition. Override and record this discrepancy?')) return;
+      a.ammoOverride = a.ammoCost > w.ammoLoaded;
+    }
+    if (wound().pen === null && !confirm('This character is incapacitated. Proceed under a Storyteller-approved exception?')) return;
+    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
+    a.request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:a.note || '' };
+    a.status = 'sending'; savePlan(); renderConsole();
+    const response = await Bridge.send('rollStart', a.request, 8000);
+    if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
+    a.ticket = {rollId:response.rollId,tab:response.tab}; a.status = 'pending'; savePlan(); renderConsole();
+    await collectAction(a);
+  }
+  $('consolePlan').onclick = e => {
+    const b = e.target.closest('[data-console-act]'); if (!b) return;
+    consoleTask(async () => {
+      const a = turnPlan.actions.find(a => a.id === b.closest('[data-action-id]').dataset.actionId); if (!a) return;
+      const command = b.dataset.consoleAct;
+      if (command === 'execute') await executeAction(a);
+      if (command === 'resume' && a.status === 'pending') await collectAction(a);
+      if (command === 'cancel' && editableAction(a)) a.status = 'cancelled';
+      if (command === 'default' && editableAction(a)) { const w = weaponById(a.weaponId); if (w && Number.isInteger(a.difficulty) && a.difficulty >= 2 && a.difficulty <= 10) { w.difficulty = a.difficulty; saveWeapon(w); } }
+      if (command === 'fired' && a.status === 'uncertain') { spendAmmo(a); a.status = 'resolved'; a.result = {text:'Execution confirmed manually; consult Roll20 for the result.'}; }
+      if (command === 'not-fired' && a.status === 'uncertain') { a.status = 'cancelled'; a.result = {text:'Confirmed not executed. No ammunition spent.'}; }
+      if (command === 'damage' && a.status === 'resolved') {
+        const w = weaponById(a.weaponId), expression = w ? w.damage : 'Strength';
+        if (!expression) throw new Error('Enter weapon damage first.');
+        turnPlan.actions.push({id:crypto.randomUUID(),kind:'damage',parentId:a.id,name:'Damage: ' + a.name,expression,fullPool:resolve(expression).total,allocation:0,difficulty:6,difficultySource:'Damage default',status:'ready',adjustment:0,timing:'',note:''});
+      }
+      savePlan();
+    });
+  };
+  $('consoleNewTurn').onclick = () => {
+    if (turnPlan.actions.some(pendingAction)) { $('consoleMessage').textContent = 'Resolve pending or uncertain actions before starting a new turn.'; return; }
+    if (!confirm('Archive this turn and start a new one?')) return;
+    if (consoleBusy || !consoleOwner) return;
+    const previous = turnPlan; turnPlan = freshPlan(); turnPlan.history = [...(previous.history || []), {id:previous.id,actions:previous.actions}]; savePlan(); renderConsole();
+  };
+
   /* ================= Bridge to the Correspondence extension ================= */
   const Bridge = (() => {
     let ext = false, version = '', roll20 = null, seq = 0; const pending = {};
@@ -1134,7 +1448,7 @@ sheet: {
     // Extensions from 0.4.0 start a roll and let the sheet collect the result, so a roll can wait
     // for a background Roll20 tab without holding a message open.
     const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
-    return { send, poll, get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
+    return { send, poll, get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
   })();
 
   /* Same roll as a plain Roll20 command, for pasting by hand. */

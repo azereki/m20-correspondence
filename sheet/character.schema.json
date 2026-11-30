@@ -16,7 +16,7 @@
     },
     "ratingGroup": {
       "type": "object",
-      "description": "Trait name → rating. Keep every standard trait, including those at 0, so the sheet can show them.",
+      "description": "Trait name \u00e2\u2020\u2019 rating. Keep every standard trait, including those at 0, so the sheet can show them.",
       "additionalProperties": {
         "$ref": "#/definitions/rating"
       }
@@ -71,7 +71,7 @@
     },
     "subtitle": {
       "type": "string",
-      "description": "One line under the name, e.g. \"Verbena · Lantern House cabal\"."
+      "description": "One line under the name, e.g. \"Verbena \u00c2\u00b7 Lantern House cabal\"."
     },
     "fields": {
       "type": "object",
@@ -146,7 +146,7 @@
     },
     "specialties": {
       "type": "object",
-      "description": "Trait name → specialty, e.g. {\"Medicine\": \"Emergency care\"}.",
+      "description": "Trait name \u00e2\u2020\u2019 specialty, e.g. {\"Medicine\": \"Emergency care\"}.",
       "additionalProperties": {
         "type": "string"
       }
@@ -398,6 +398,28 @@
               },
               "note": {
                 "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "category": {
+                "type": "string"
+              },
+              "reloadTiming": {
+                "type": "string"
+              },
+              "ammoCapacity": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ammoLoaded": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ammoReserve": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -460,7 +482,7 @@
         },
         "expandedBackgrounds": {
           "type": "object",
-          "description": "Background name → notes.",
+          "description": "Background name \u00e2\u2020\u2019 notes.",
           "additionalProperties": {
             "type": "string"
           }
@@ -520,7 +542,7 @@
         },
         "log": {
           "type": "array",
-          "description": "Purchases as [label, cost], e.g. [\"Forces 1 → 2\", 8].",
+          "description": "Purchases as [label, cost], e.g. [\"Forces 1 \u00e2\u2020\u2019 2\", 8].",
           "items": {
             "type": "array",
             "minItems": 2,
@@ -645,7 +667,7 @@
     },
     "tips": {
       "type": "object",
-      "description": "Trait name → tooltip text, overriding the built-in tips.",
+      "description": "Trait name \u00e2\u2020\u2019 tooltip text, overriding the built-in tips.",
       "additionalProperties": {
         "type": "string"
       }

@@ -178,8 +178,15 @@
   var jobs = {};
   var jobSeq = 0;
   function startJob(request, settings) {
-    var id = 'r' + Date.now().toString(36) + (++jobSeq);
-    var job = jobs[id] = { state: 'pending', at: Date.now() };
+    // Caller-generated attempts make retransmission safe while this game tab lives.
+    var attempt = request && request.attemptId;
+    if (attempt && !/^[a-zA-Z0-9-]{1,100}$/.test(attempt)) throw new Error('Invalid roll attempt identifier.');
+    var id = attempt ? 'attempt-' + attempt : 'r' + Date.now().toString(36) + (++jobSeq);
+    if (jobs[id]) {
+      if (jobs[id].requestKey !== JSON.stringify(request)) throw new Error('This attempt already belongs to a different roll.');
+      return id;
+    }
+    var job = jobs[id] = { state: 'pending', at: Date.now(), requestKey: JSON.stringify(request) };
     enqueue(function () { return doRoll(request, settings); }).then(
       function (result) { job.state = 'done'; job.result = result; },
       function (err) { job.state = 'error'; job.error = String((err && err.message) || err); }
@@ -196,13 +203,14 @@
       return;
     }
     if (msg.type === 'rollStart') {
-      sendResponse({ ok: true, rollId: startJob(msg.request, msg.settings), hidden: document.hidden });
+      try { sendResponse({ ok: true, rollId: startJob(msg.request, msg.settings), hidden: document.hidden }); }
+      catch (e) { sendResponse({ ok: false, error: e.message }); }
       return;
     }
     if (msg.type === 'rollResult') {
       var job = jobs[msg.request && msg.request.rollId];
       if (!job) { sendResponse({ ok: false, error: 'Roll20 has no record of that roll. The game tab may have been reloaded.' }); return; }
-      if (job.state !== 'pending') delete jobs[msg.request.rollId];
+      // Retain terminal results so repeated polling cannot lose an acknowledged roll.
       if (job.state === 'done') sendResponse({ ok: true, state: 'done', result: job.result });
       else if (job.state === 'error') sendResponse({ ok: false, state: 'error', error: job.error });
       else sendResponse({ ok: true, state: 'pending', hidden: document.hidden });
