@@ -42,6 +42,6 @@ body:
     id: testing
     attributes:
       label: Testing
-      description: "Which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome)."
+      description: "Which automated tests to add or run, and what someone must check by hand (real Roll20, the sheet app, Firefox or Chrome)."
     validations:
       required: true

@@ -1,6 +1,6 @@
 // Builds one sheet page per character: node sheet/build.mjs [character.json ...]
 // With no arguments it builds every *.json in sheet/characters (and private/).
-// Output goes to sheet/dist/<id>.html, ready to publish as a Claude artifact.
+// Output goes to sheet/dist/<id>.html, a standalone page that opens in a browser on its own.
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -258,9 +258,9 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.click('.tab[data-tab="magick"]');
     check('new rote is on the sheet', /Test Rote/.test(await page.$eval('#rotes', (e) => e.textContent)));
 
-    // The library has no For Claude export.
+    // The library has no single-page sheet export.
     await lib.bringToFront(); await lib.reload({ waitUntil: 'load' });
-    check('no For Claude export', !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
+    check('no single-page sheet export', !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
 
     // A standalone sheet's menu carries the character to the app.
     const solo = await browser.newPage();
