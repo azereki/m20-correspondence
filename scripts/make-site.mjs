@@ -1,5 +1,6 @@
 // Builds the GitHub Pages site for a signed release:
 //   site-dist/index.html                 install page
+//   site-dist/privacy.html               privacy policy (Chrome Web Store listing)
 //   site-dist/updates.json               Firefox/Zen update manifest (manifest.json → update_url)
 //   site-dist/correspondence-<v>.xpi      the signed add-on, served as application/x-xpinstall
 // Usage: node scripts/make-site.mjs dist/correspondence-<version>.xpi
@@ -44,4 +45,5 @@ const page = readFileSync(join(root, 'site', 'index.html'), 'utf8')
   .replaceAll('{{CHROME_ZIP}}', `${repo}/releases/download/v${version}/correspondence-chrome-${version}.zip`)
   .replaceAll('{{REPO}}', repo);
 writeFileSync(join(out, 'index.html'), page);
+writeFileSync(join(out, 'privacy.html'), readFileSync(join(root, 'site', 'privacy.html'), 'utf8').replaceAll('{{REPO}}', repo));
 console.log('site built for', version, 'sha256', hash);

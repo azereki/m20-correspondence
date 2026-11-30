@@ -1,6 +1,7 @@
 node_modules/
 web-ext-artifacts/
 /dist/
+/build/
 /site-dist/
 tests/e2e/*.pem
 tests/e2e/*.png

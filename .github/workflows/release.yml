@@ -6,8 +6,10 @@
 # (Common Changelog), commit, then push a matching tag or use "Run workflow":
 #   git tag v0.1.1 && git push origin v0.1.1
 #
-# Needs two repository secrets (Settings → Secrets and variables → Actions):
-#   AMO_JWT_ISSUER, AMO_JWT_SECRET  (addons.mozilla.org → Developer Hub → Manage API Keys)
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   AMO_JWT_ISSUER, AMO_JWT_SECRET  (addons.mozilla.org → Developer Hub → Manage API Keys)  required
+#   CWS_SERVICE_ACCOUNT, CWS_PUBLISHER_ID, CWS_EXTENSION_ID  Chrome Web Store; the upload
+#     step is skipped until all three exist (see docs/chrome-web-store.md)
 name: Release
 
 on:
@@ -72,7 +74,20 @@ jobs:
           mv "$XPI" "dist/correspondence-$VERSION.xpi"
 
       - name: Package for Chrome and Edge
-        run: npx --yes web-ext@8 build --artifacts-dir dist --filename "correspondence-chrome-$VERSION.zip" --overwrite-dest
+        run: |
+          npx --yes web-ext@8 build --artifacts-dir build --filename "webext-$VERSION.zip" --overwrite-dest
+          node scripts/package-chrome.mjs "build/webext-$VERSION.zip" "dist/correspondence-chrome-$VERSION.zip"
+
+      - name: Submit to the Chrome Web Store
+        env:
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          if [ -z "$CWS_SERVICE_ACCOUNT" ] || [ -z "$CWS_PUBLISHER_ID" ] || [ -z "$CWS_EXTENSION_ID" ]; then
+            echo "::notice::Chrome Web Store secrets not set; skipping the store upload."; exit 0
+          fi
+          node scripts/cws-publish.mjs "dist/correspondence-chrome-$VERSION.zip"
 
       - name: Publish the GitHub release
         env:

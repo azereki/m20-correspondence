@@ -10,7 +10,7 @@ It ships with a **character sheet template** in the house style of the M20 sheet
 
 **Zen and Firefox (140+):** open the install page at **https://azereki.github.io/m20-correspondence/** and click Install. Updates arrive automatically.
 
-**Chrome and Edge:** download `correspondence-chrome-<version>.zip` from the [latest release](https://github.com/azereki/m20-correspondence/releases/latest), unzip it, open `chrome://extensions`, turn on Developer mode, and choose **Load unpacked**.
+**Chrome and Edge:** a Chrome Web Store listing is on the way (see [docs/chrome-web-store.md](docs/chrome-web-store.md)). Until then, download `correspondence-chrome-<version>.zip` from the [latest release](https://github.com/azereki/m20-correspondence/releases/latest), unzip it, open `chrome://extensions`, turn on Developer mode, and choose **Load unpacked**.
 
 Then reload your Roll20 game tab and your sheet. The sheet's status pill should say **Connected to Roll20**; the extension's popup has a **Send a test line** button.
 
@@ -124,7 +124,7 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 2. Add its entry at the top of `CHANGELOG.md` and run `node scripts/changelog.mjs check`.
 3. Commit and push, then either push a tag (`git tag v0.1.1 && git push origin v0.1.1`) or use **Run workflow** on the [Release workflow](.github/workflows/release.yml).
 
-The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page and `updates.json` on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page and `updates.json` on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 
 ## Known limits
 
