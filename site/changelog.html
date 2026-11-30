@@ -31,14 +31,20 @@
   .rel { margin-top: 30px; }
   .rel h2 { margin-top: 0; }
   .meta { color: var(--muted); font-size: 15px; margin: 4px 0 6px; }
+  h2.track { font: 900 24px/1.15 'Cinzel', serif; letter-spacing: .04em; text-transform: none; margin: 40px 0 4px; }
 </style>
 </head>
 <body>
 <main>
   <div class="k">Correspondence</div>
   <h1>Changelog</h1>
-  <p class="lead">Every version, newest first. The newest is <b>{{VERSION}}</b>.</p>
-  <p class="muted"><a href="./">Install page</a> · <a href="sheets/">Your sheets</a> · <a href="{{REPO}}/releases">Releases on GitHub</a></p>
+  <p class="lead">What changed on this site and in the extension, newest first. The newest extension is <b>{{VERSION}}</b>.</p>
+  <p class="muted"><a href="#site">Site and sheets</a> · <a href="#extension">Extension</a> · <a href="./">Install page</a> · <a href="sheets/">Your sheets</a> · <a href="{{REPO}}/releases">Releases on GitHub</a></p>
+  <h2 class="track" id="site">Site and sheets</h2>
+  <p class="muted">The sheet app, the character sheets and this site. These changes are live as soon as they're made; there's nothing to update.</p>
+  {{SITE_HISTORY}}
+  <h2 class="track" id="extension">Extension</h2>
+  <p class="muted">The Firefox and Chrome extension, including the Roll20 dice rules. Each version is a release; Firefox updates by itself.</p>
   {{HISTORY}}
   <p class="muted" style="margin-top:28px"><a href="./">Back to Correspondence</a></p>
 </main>

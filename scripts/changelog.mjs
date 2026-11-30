@@ -1,12 +1,14 @@
 // Enforces Common Changelog (https://common-changelog.org/) for CHANGELOG.md.
 //
-// Pull requests don't edit CHANGELOG.md or the version. Each one adds a fragment,
-// changes/<branch-name>.md, with its lines (see changes/README.md). Cutting a release folds every
-// fragment into one CHANGELOG.md entry, so CHANGELOG.md stays the only source of truth for the
-// release notes and the site. Only the maintainer picks the version, when releasing.
+// Pull requests don't edit CHANGELOG.md or the version. One that changes the extension adds a
+// fragment, changes/<branch-name>.md, with its lines (see changes/README.md). Cutting a release
+// folds every such fragment into one CHANGELOG.md entry, so CHANGELOG.md stays the only source of
+// truth for the extension's release notes. Only the maintainer picks the version, when releasing.
+// Site and sheet changes go live without a release; their fragments, changes/site/*.md, stay where
+// they are and make-site.mjs shows them on the changelog page (scripts/tracks.mjs has the split).
 //
-//   node scripts/changelog.mjs check            lint the file and every fragment; manifest.json's version
-//                                               must be the newest entry
+//   node scripts/changelog.mjs check            lint the file and every fragment (both kinds);
+//                                               manifest.json's version must be the newest entry
 //   node scripts/changelog.mjs release [--bump patch|minor|major] [--date YYYY-MM-DD] [--dry-run]
 //       fold changes/*.md into a new entry: the version is manifest.json's raised by --bump (patch
 //       if not given). Writes CHANGELOG.md and manifest.json, deletes the fragments and prints the
@@ -191,10 +193,13 @@ export function insertEntry(text, entry) {
 }
 
 const fragmentDir = join(root, 'changes');
+export const siteFragmentDir = join(fragmentDir, 'site');
+// changes/*.md are extension fragments; changes/site/*.md are site fragments.
 export function readFragments(dir = fragmentDir) {
   if (!existsSync(dir)) return [];
+  const prefix = dir === siteFragmentDir ? 'changes/site/' : 'changes/';
   return readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .map((f) => ({ ...parseFragment(readFileSync(join(dir, f), 'utf8'), 'changes/' + f), file: join(dir, f) }));
+    .map((f) => ({ ...parseFragment(readFileSync(join(dir, f), 'utf8'), prefix + f), file: join(dir, f) }));
 }
 
 function release(args, releases, errors) {
@@ -240,9 +245,10 @@ function main() {
       errors.push('manifest.json is version ' + version + ' but the newest CHANGELOG.md entry is ' + releases[0].version + '. Don\'t raise the version by hand: add a fragment to changes/ and let a release do it.');
     }
     const fragments = readFragments();
-    fragments.forEach((f) => errors.push(...f.errors));
+    const site = readFragments(siteFragmentDir);
+    fragments.concat(site).forEach((f) => errors.push(...f.errors));
     if (errors.length) { console.error('CHANGELOG.md or a changes/ fragment does not follow Common Changelog:\n  ' + errors.join('\n  ')); process.exit(1); }
-    console.log('CHANGELOG.md ok: ' + releases.length + ' release(s), newest ' + releases[0].version + '; ' + fragments.length + ' fragment(s) waiting in changes/');
+    console.log('CHANGELOG.md ok: ' + releases.length + ' release(s), newest ' + releases[0].version + '; ' + fragments.length + ' extension fragment(s) waiting in changes/; ' + site.length + ' site fragment(s) in changes/site/');
   } else if (cmd === 'release') {
     release(args, releases, errors);
   } else if (cmd === 'notes') {
