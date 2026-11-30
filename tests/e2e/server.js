@@ -1,4 +1,4 @@
-// Mock HTTPS host for the e2e tests: a fake Roll20 editor, a fake claude.ai wrapper, the sheet,
+// Mock HTTPS host for the e2e tests: a fake Roll20 editor, the sheet on the sheet-app host,
 // and the GitHub Pages site from site-dist (build it first: node scripts/make-site.mjs).
 const https = require('https');
 const fs = require('fs');
@@ -44,15 +44,12 @@ document.querySelector('#textchat-input .btn').addEventListener('click', () => {
 });
 </script></body></html>`;
 
-const wrap = `<!doctype html><html><body style="margin:0"><iframe id="f" sandbox="allow-scripts" style="width:1100px;height:1400px;border:0" src="https://abc123.frame.claudeusercontent.com/sheet"></iframe></body></html>`;
-
 https.createServer({ key: fs.readFileSync(path.join(__dirname, 'key.pem')), cert: fs.readFileSync(path.join(__dirname, 'cert.pem')) }, (req, res) => {
   const host = (req.headers.host || '').split(':')[0];
   res.setHeader('content-type', 'text/html; charset=utf-8');
   if (host === 'app.roll20.net') return res.end(roll20);
-  if (host === 'claude.ai') return res.end(wrap);
-  if (host.endsWith('claudeusercontent.com')) return res.end(fs.readFileSync(SHEET));
   if (host === 'azereki.github.io') {
+    if (SHEET && new URL(req.url, 'https://x').pathname === '/m20-correspondence/e2e/sheet.html') return res.end(fs.readFileSync(SHEET));
     const site = path.join(__dirname, '../../site-dist');
     let rel = decodeURIComponent(new URL(req.url, 'https://x').pathname).replace(/^\/m20-correspondence\//, '');
     if (rel === '' || rel.endsWith('/')) rel += 'index.html';

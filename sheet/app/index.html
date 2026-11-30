@@ -189,7 +189,6 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   <ul>
     <li>Install the <a href="../">Correspondence extension</a>, open your Roll20 game in another tab, then open a sheet here. The sheet's status says <b>Connected to Roll20</b>.</li>
     <li><b>Edit</b> on a sheet lets you click dots to raise traits, spending experience by the M20 costs, and click text to change it.</li>
-    <li><b>For Claude</b> saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller.</li>
     <li>Keep a backup: <b>Download</b> saves a character file you can add back here or in another browser.</li>
   </ul>
   <div class="row"><button class="btn sm" id="backup" type="button">Download all characters</button></div>
@@ -236,7 +235,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
         '<div class="pic">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '✶') + '</div>' +
         '<div><h3><a href="' + esc(sheetUrl(c.id)) + '">' + esc(c.name) + '</a></h3><div class="sub">' + esc(c.subtitle || '') + '</div>' +
         '<a class="btn sm go" href="' + esc(sheetUrl(c.id)) + '">Open</a></div>' +
-        '<div class="acts"><button class="btn sm" type="button" data-act="json">Download</button><button class="btn sm" type="button" data-act="html" title="A single-page sheet you can publish as a Claude artifact">For Claude</button><button class="btn sm warn" type="button" data-act="del">Delete</button></div>' +
+        '<div class="acts"><button class="btn sm" type="button" data-act="json">Download</button><button class="btn sm warn" type="button" data-act="del">Delete</button></div>' +
         '</article>';
     }).join('');
   }
@@ -304,20 +303,10 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   /* ---------- Per-character actions ---------- */
   const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   const forExport = (c) => { const out = JSON.parse(JSON.stringify(c)); delete out.updated; return out; };
-  async function exportHtml(c) {
-    let engine; try { engine = await (await fetch('sheet.html', { cache: 'no-cache' })).text(); } catch (e) { flash('Could not load the sheet template.', true); return; }
-    const data = forExport(c);
-    // Same as sheet/build.mjs: keep the JSON inert inside <script>.
-    const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
-    const html = engine.replace('__TITLE__', () => esc(data.name)).replace('__CHARACTER__', () => json);
-    download(c.id + '.html', html, 'text/html');
-    flash('Saved <b>' + esc(c.id) + '.html</b>. To share it as a Claude artifact, attach the file in a Claude chat and ask Claude to publish it as an artifact.');
-  }
   $('list').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const id = b.closest('.card').dataset.id; const c = get(id); if (!c) return;
     if (b.dataset.act === 'json') download(id + '.json', JSON.stringify(forExport(c), null, 2), 'application/json');
-    else if (b.dataset.act === 'html') exportHtml(c);
     else if (b.dataset.act === 'del') {
       if (b.dataset.armed) { localStorage.removeItem(PREFIX + id); localStorage.removeItem('correspondence:' + id); render(); flash('Deleted <b>' + esc(c.name) + '</b>.'); }
       else { b.dataset.armed = '1'; b.textContent = 'Really delete?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000); }

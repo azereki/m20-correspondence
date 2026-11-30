@@ -4,11 +4,11 @@ The console remains in the self-contained sheet engine. No new runtime dependenc
 
 ## Character data
 
-Weapons retain their existing fields and unknown properties. Optional additions are `id`, `category`, `ammoCapacity`, `ammoLoaded`, `ammoReserve`, and `reloadTiming`. No numeric capacity is derived from `clip`. Generated weapon IDs persist in the sheet app and exports; explicit IDs survive renaming and reordering. Shared legacy sheets without IDs remember their initial weapon definitions locally. If the publisher changes an unidentified weapon definition, it is treated as a new weapon rather than inheriting another weapon’s ammunition.
+Weapons retain their existing fields and unknown properties. Optional additions are `id`, `category`, `ammoCapacity`, `ammoLoaded`, `ammoReserve`, and `reloadTiming`. No numeric capacity is derived from `clip`. Generated weapon IDs persist in the sheet app and exports; explicit IDs survive renaming and reordering. Shared legacy sheets without IDs remember their initial weapon definitions locally. If whoever built the file changes an unidentified weapon definition, it is treated as a new weapon rather than inheriting another weapon’s ammunition.
 
 `combatTransactions` is an internal per-weapon list of applied action IDs, saved alongside ammunition. It prevents a result collected again after a refresh from consuming ammunition twice. Preserve it when editing/importing the character. Starting a new turn clears transaction IDs once no actions remain pending or uncertain; archived actions cannot execute again.
 
-Shared sheets save only ammunition, transaction IDs, and fields explicitly edited by the viewer. Publisher changes to other fields remain visible. Identical legacy entries use their occurrence within the same definition to distinguish paired weapons; export the assigned IDs before reordering indistinguishable copies.
+Shared sheets save only ammunition, transaction IDs, and fields explicitly edited by the viewer. Changes to other fields in the character file remain visible. Identical legacy entries use their occurrence within the same definition to distinguish paired weapons; export the assigned IDs before reordering indistinguishable copies.
 
 ## Difficulty and damage
 
@@ -24,7 +24,7 @@ Up to four transient polling failures are tolerated, resetting the counter on a 
 
 A pending action survives a same-origin refresh and exposes Check result. A lost start acknowledgement becomes uncertain. Reconcile it against Roll20 chat; do not automatically retry, restore ammunition or send a fallback command. Closing or switching away from the character does not resend the request. Roll20 tab reloads lose the extension’s in-memory jobs and require reconciliation. Terminal job results remain available for repeated polling during their retention window.
 
-Same-origin Web Locks grant one page control; other views are read-only and receive storage updates. Close the controlling view and reopen another view to transfer control. Browser/website boundaries cannot synchronize without a server. Sandboxed standalone sheets with no storage work for the current session and display an export warning.
+Same-origin Web Locks grant one page control; other views are read-only and receive storage updates. Close the controlling view and reopen another view to transfer control. Browser/website boundaries cannot synchronize without a server. Standalone sheets where storage is blocked work for the current session and display an export warning.
 
 ## Tests
 
