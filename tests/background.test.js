@@ -424,3 +424,16 @@ test('a sheet synced before Roll20 opened is posted once a tab appears', async (
   await env.incoming({ secret: env.session['sync:player'].secret, kind: 'ack', charId: 'sample-ada-wren' });
   assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'synced');
 });
+
+test('a Roll20 tab can ask for the current secrets', async () => {
+  const env = load();
+  assert.deepStrictEqual(await env.send('syncSecretsGet', {}, env.roll20()), { ok: true, secrets: [] });
+  await env.send('syncSheet', { char: sample, st: ST });
+  await env.send('tableOpen', {});
+  const player = env.session['sync:player'].secret;
+  const gm = env.session['sync:gm'].secret;
+  assert.deepStrictEqual(await env.send('syncSecretsGet', {}, env.roll20()), { ok: true, secrets: [player, gm] });
+  // Only from a Roll20 game tab.
+  assert.deepStrictEqual(await env.send('syncSecretsGet', {}), { ok: false });
+  assert.deepStrictEqual(await env.send('syncSecretsGet', {}, { tab: { id: 9, url: 'https://evil.example/editor' }, frameId: 0, url: 'https://evil.example/editor' }), { ok: false });
+});

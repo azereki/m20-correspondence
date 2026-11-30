@@ -196,8 +196,147 @@
     return id;
   }
 
+  /* ---------- Table sync ----------
+   * The background hands this tab `!corr1 ...` lines (syncPost) and the secrets
+   * the Mod stamps on its replies (syncSecrets). Lines are posted through the
+   * chat box inside the roll queue, so they never interleave a roll's read-back.
+   * The Mod's replies are whispers reading `corr1 <secret> <kind> ...`: every
+   * one is hidden, whatever its secret, and only those carrying a current
+   * secret are forwarded to the background as syncIncoming.
+   */
+  var SYNC_GAP_MS = 400; // the Mod takes at most 30 commands per 10 s from a player
+  var SECRET_OK = /^[a-z0-9]{1,32}$/;
+  var WHISPER_REPLY = /^.*?\((?:From|To) [^)]*\):\s*(corr1 [a-z0-9]{1,32} [a-z]+(?: [A-Za-z0-9._~%\-\/ ]*)?)$/;
+  var syncSecrets = [];
+  var secretsGiven = false;
+  var lastSyncAt = 0;
+  var syncWaiting = Object.create(null); // key -> request not yet started
+  var forwarded = new WeakSet();
+
+  function postSyncLines(lines) {
+    var i = 0;
+    function next() {
+      if (i >= lines.length) return;
+      var wait = lastSyncAt + SYNC_GAP_MS - Date.now();
+      return (wait > 0 ? delay(wait) : Promise.resolve()).then(function () {
+        postToChat(lines[i++]);
+        lastSyncAt = Date.now();
+        return next();
+      });
+    }
+    return Promise.resolve().then(next);
+  }
+
+  // Answers once the lines are posted. While a request for the same key still
+  // waits in the queue, a newer one takes its place; the older is answered with
+  // the newer's outcome, marked superseded.
+  function syncPost(lines, key, answer) {
+    if (!Array.isArray(lines) || !lines.length || !lines.every(CorrSync.isSafeLine)) {
+      answer({ ok: false, error: 'Refused to post a table sync line that is not in the safe format.' });
+      return;
+    }
+    key = typeof key === 'string' ? key : '';
+    var waiting = key ? syncWaiting[key] : null;
+    if (waiting) {
+      waiting.superseded.push(waiting.answer);
+      waiting.lines = lines.slice();
+      waiting.answer = answer;
+      return;
+    }
+    var entry = { lines: lines.slice(), answer: answer, superseded: [] };
+    if (key) syncWaiting[key] = entry;
+    function settle(r) {
+      entry.superseded.forEach(function (a) { a(Object.assign({ superseded: true }, r)); });
+      entry.answer(r);
+    }
+    enqueue(function () {
+      if (key && syncWaiting[key] === entry) delete syncWaiting[key];
+      return postSyncLines(entry.lines);
+    }).then(
+      function () { settle({ ok: true }); },
+      function (err) { settle({ ok: false, error: String((err && err.message) || err) }); }
+    );
+  }
+
+  function setSecrets(list) {
+    syncSecrets = Array.isArray(list) ? list.filter(function (s) { return typeof s === 'string' && SECRET_OK.test(s); }) : [];
+  }
+
+  // The reply text of a Mod whisper ("(From Correspondence): corr1 ..."), or null.
+  function replyText(msg) {
+    var text = String(msg.textContent || '');
+    if (text.length > 2000) return null; // the Mod never sends more than 1200 characters
+    var m = WHISPER_REPLY.exec(text.replace(/\s+/g, ' ').trim());
+    return m ? m[1] : null;
+  }
+
+  function checkMessage(msg) {
+    if (!msg) return;
+    var text = replyText(msg);
+    if (!text) return;
+    if (msg.getAttribute('data-corr') !== '1') {
+      msg.style.display = 'none';
+      msg.setAttribute('data-corr', '1');
+    }
+    if (forwarded.has(msg)) return;
+    var reply = CorrSync.parseReply(text, syncSecrets);
+    if (!reply) return;
+    forwarded.add(msg);
+    try {
+      var sent = api.runtime.sendMessage({ target: 'background', type: 'syncIncoming', reply: reply });
+      if (sent && typeof sent.catch === 'function') sent.catch(function () {});
+    } catch (e) { /* the extension was reloaded; this page is stale */ }
+  }
+
+  function scanChat(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('.message'), checkMessage);
+  }
+
+  function onChatChange(mutations) {
+    var seen = new Set();
+    function visit(node) {
+      var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+      if (!el) return;
+      var msg = el.closest('.message');
+      if (msg) seen.add(msg);
+      else if (node.nodeType === 1) Array.prototype.forEach.call(el.querySelectorAll('.message'), function (m) { seen.add(m); });
+    }
+    mutations.forEach(function (m) {
+      visit(m.target);
+      Array.prototype.forEach.call(m.addedNodes || [], visit);
+    });
+    seen.forEach(checkMessage);
+  }
+
+  // Watches the chat log once it exists; hides replies at once, and forwards
+  // replayed ones after the background has said which secrets are current.
+  function watchChat() {
+    var scope = document.getElementById('textchat') || first(SEL_LOG);
+    if (!scope) { setTimeout(watchChat, 1000); return; }
+    new MutationObserver(onChatChange).observe(scope, { childList: true, subtree: true, characterData: true });
+    scanChat(scope);
+    var asked;
+    try { asked = api.runtime.sendMessage({ target: 'background', type: 'syncSecretsGet' }); } catch (e) { return; }
+    if (!asked || typeof asked.then !== 'function') return;
+    asked.then(function (r) {
+      if (!secretsGiven && r && r.ok) setSecrets(r.secrets);
+      scanChat(scope);
+    }, function () {});
+  }
+  watchChat();
+
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || msg.target !== 'roll20') return;
+    if (msg.type === 'syncSecrets') {
+      secretsGiven = true;
+      setSecrets(msg.secrets);
+      sendResponse({ ok: true });
+      return;
+    }
+    if (msg.type === 'syncPost') {
+      syncPost(msg.lines, msg.key, sendResponse);
+      return true;
+    }
     if (msg.type === 'status') {
       sendResponse({ ok: true, status: status() });
       return;

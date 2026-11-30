@@ -394,9 +394,22 @@ function gmReply(gm, r) {
   return true;
 }
 
-async function syncIncoming(reply, sender) {
+// The Roll20 content script, in a game tab.
+function fromRoll20(sender) {
   const url = (sender && (sender.url || (sender.tab && sender.tab.url))) || '';
-  if (!sender || !sender.tab || !ROLL20_EDITOR.test(url)) return { ok: false };
+  return !!(sender && sender.tab) && ROLL20_EDITOR.test(url);
+}
+
+// A freshly loaded Roll20 tab asks which secrets the Mod's replies may carry.
+async function syncSecretsGet(sender) {
+  if (!fromRoll20(sender)) return { ok: false };
+  const p = await sessionGet('sync:player', null);
+  const gm = await sessionGet('sync:gm', null);
+  return { ok: true, secrets: [p && p.secret, gm && gm.secret].filter(Boolean) };
+}
+
+async function syncIncoming(reply, sender) {
+  if (!fromRoll20(sender)) return { ok: false };
   if (!reply || typeof reply !== 'object' || typeof reply.secret !== 'string' || typeof reply.kind !== 'string') return { ok: false };
   const resend = await serial(async () => {
     const p = await sessionGet('sync:player', null);
@@ -567,6 +580,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'status') work = status();
   else if (msg.type === 'roll' || msg.type === 'emote' || msg.type === 'rollStart' || msg.type === 'rollResult') work = relay(msg.type, msg.request || {});
   else if (msg.type === 'syncIncoming') work = syncIncoming(msg.reply, sender);
+  else if (msg.type === 'syncSecretsGet') work = syncSecretsGet(sender);
   else if (own(SYNC_TYPES, msg.type)) {
     work = fromSheetApp(sender) ? SYNC_TYPES[msg.type](msg.request || {}, sender)
       : Promise.resolve({ ok: false, error: 'Table sync requests come from the sheet app only.' });
