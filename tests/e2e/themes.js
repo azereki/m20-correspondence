@@ -123,7 +123,15 @@ function audit() {
         const out = {};
         for (const ed of ['20th', '35th']) for (const mode of ['light', 'dark']) {
           await setTheme(page, ed, mode);
-          out[ed + ' ' + mode] = await page.screenshot({ fullPage: true });
+          // Wait until the page stops changing (a late web font can still be painting).
+          let shot = await page.screenshot({ fullPage: true });
+          for (let i = 0; i < 8; i++) {
+            await sleep(400);
+            const again = await page.screenshot({ fullPage: true });
+            if (Buffer.from(again).equals(Buffer.from(shot))) break;
+            shot = again;
+          }
+          out[ed + ' ' + mode] = shot;
         }
         return out;
       };

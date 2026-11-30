@@ -6,7 +6,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>__TITLE__</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&family=Marcellus&family=Jost:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 /* VOICE: occult-literary codex, restrained UI copy.
    IDEA: the M20 four-page character sheet as a gilt codex, one page per tab.
@@ -92,6 +92,79 @@
   :root[data-edition="35th"][data-mode="auto"]:not([data-theme="light"]) {
     --page-bg: linear-gradient(180deg, #17121f 0%, #110d17 100%); --surface-card: #1c1624; --frame-line: var(--gold-500); --frame-gap: #17121f;
     --panel-ring: rgba(212,175,55,.4); --rule: var(--gold-500); --dot-empty: var(--gold-500); --tab-on-bg: var(--grad-gold-soft); --tab-on-ink: #0e0c12;
+  }
+}
+/* ---- Readable editions (Modern Tarot, Awakened): larger, upright, calmer type. ---- */
+:root:is([data-edition="tarot"], [data-edition="awakened"]) { --italic: normal; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) em { font-style: normal; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) :is(.cap, .label, th, .fields label) { font-size: 12.5px; letter-spacing: .08em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) h3 { font-size: 13px; letter-spacing: .08em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .tag { font-size: 12.5px; letter-spacing: .06em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .btn { font-size: 13px; letter-spacing: .08em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .btn.sm { font-size: 12.5px; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) :is(.pillbtn, .themes summary) { font-size: 12.5px; letter-spacing: .06em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .tab { font-size: 13.5px; letter-spacing: .08em; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .ic.armed { font-size: 12.5px; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .tr .n em { color: var(--ink-500); }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) .fl .k { flex: none; font-family: var(--font-label); font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-700); }
+@media (max-width: 760px) {
+  :root:is([data-edition="tarot"], [data-edition="awakened"]) .sheet { padding: 18px 14px 24px; }
+  :root:is([data-edition="tarot"], [data-edition="awakened"]) .sheet::before { inset: 6px; }
+  :root:is([data-edition="tarot"], [data-edition="awakened"]) .corner { display: none; }
+}
+
+/* Modern Tarot: bone-white card in a thin black frame on violet; Marcellus, Jost, Source Serif. */
+:root[data-edition="tarot"] {
+  --font-display: 'Marcellus', 'Trajan Pro', serif; --font-name: var(--font-display);
+  --font-label: 'Jost', 'Futura', sans-serif; --font-num: var(--font-label); --font-dark-trait: var(--font-label);
+  --font-serif: 'Source Serif 4', Georgia, serif;
+  --parchment-100: #faf8f4; --parchment-200: #f1ede5; --parchment-300: #e7e1d5;
+  --ink-900: #121016; --ink-700: #24202a; --ink-500: #4f4858; --ink-300: #5f5868;
+  --gold-700: #4a2a73; --gold-600: #5a338a; --gold-500: #8a6a1c; --gold-400: #d8b85c; --gold-300: #e2c77a; --gold-200: #ecd9a0; --gold-100: #f5ebc9;
+  --indigo-900: #17131d;
+  --blood-500: #8f1d1d; --status-ok: #3f6b2f;
+  --tex-ink-veil: #17131d;
+  --grad-gold: linear-gradient(170deg, #e8cf85 0%, #d8b85c 100%); --grad-gold-soft: linear-gradient(170deg, #ecd9a0 0%, #d8b85c 100%);
+  --surface-card: #fdfcf9; --border-soft: rgba(23,19,29,.22); --dot-filled: #17131d;
+  --sel: rgba(90,51,138,.12); --ring-focus: 0 0 0 3px rgba(90,51,138,.4);
+  --on-dark: #f2eee6; --on-dark-muted: #c9c2d2; --on-dark-dim: #c9c2d2; --on-dark-label: #c9c2d2;
+  --gold-line-dim: rgba(216,184,92,.4);
+  --backdrop: radial-gradient(60% 45% at 20% 10%, rgba(140,84,196,.4), transparent 60%), linear-gradient(135deg, #3a1d5c 0%, #170b26 100%);
+  --page-bg: #faf8f4;
+  --frame-line: #17131d; --frame-w: 2px; --frame-gap: #faf8f4; --frame-inner: #d8b85c;
+  --panel-ring: rgba(23,19,29,.2);
+  --jewel: #17131d;
+  --rule: #17131d;
+  --tab-on-bg: #17131d; --tab-on-ink: #ecd9a0; --tab-on-border: #17131d;
+  --dot-empty: #5a338a;
+  --tip-bg: #17131d;
+}
+:root[data-edition="tarot"] h1 { font-weight: 400; letter-spacing: .03em; }
+:root[data-edition="tarot"] .ink .ornament { color: var(--gold-400); }
+:root[data-edition="tarot"][data-mode="dark"], :root[data-edition="tarot"][data-mode="auto"][data-theme="dark"] {
+  --parchment-100: #1d1826; --parchment-200: #15121b; --parchment-300: #241d30;
+  --ink-900: #f7f3fa; --ink-700: #e9e4ee; --ink-500: #bdb4c9; --ink-300: #a79fb3;
+  --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0;
+  --blood-500: #e0776d; --status-ok: #8fb07a;
+  --surface-card: #1d1826; --border-soft: rgba(198,163,240,.28); --dot-filled: #c6a3f0;
+  --sel: rgba(198,163,240,.16); --ring-focus: 0 0 0 3px rgba(198,163,240,.45);
+  --page-bg: #15121b; --frame-line: #d8b85c; --frame-gap: #15121b; --frame-inner: transparent;
+  --panel-ring: rgba(198,163,240,.25); --jewel: #241b33; --tex-ink-veil: #241b33;
+  --rule: #4a3e5e; --dot-empty: #8e74b3; --tab-on-bg: #c6a3f0; --tab-on-ink: #15121b; --tab-on-border: #c6a3f0;
+  --backdrop: linear-gradient(160deg, #1a0f29 0%, #0b0910 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-edition="tarot"][data-mode="auto"]:not([data-theme="light"]) {
+    --parchment-100: #1d1826; --parchment-200: #15121b; --parchment-300: #241d30;
+    --ink-900: #f7f3fa; --ink-700: #e9e4ee; --ink-500: #bdb4c9; --ink-300: #a79fb3;
+    --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0;
+    --blood-500: #e0776d; --status-ok: #8fb07a;
+    --surface-card: #1d1826; --border-soft: rgba(198,163,240,.28); --dot-filled: #c6a3f0;
+    --sel: rgba(198,163,240,.16); --ring-focus: 0 0 0 3px rgba(198,163,240,.45);
+    --page-bg: #15121b; --frame-line: #d8b85c; --frame-gap: #15121b; --frame-inner: transparent;
+    --panel-ring: rgba(198,163,240,.25); --jewel: #241b33; --tex-ink-veil: #241b33;
+    --rule: #4a3e5e; --dot-empty: #8e74b3; --tab-on-bg: #c6a3f0; --tab-on-ink: #15121b; --tab-on-border: #c6a3f0;
+    --backdrop: linear-gradient(160deg, #1a0f29 0%, #0b0910 100%);
   }
 }
 * { box-sizing: border-box; min-width: 0; }
