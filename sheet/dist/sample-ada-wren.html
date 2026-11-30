@@ -300,8 +300,11 @@ td.act { white-space: nowrap; text-align: right; }
 .combat-dialog { position: fixed; inset: 0; margin: auto; width: min(960px, calc(100vw - 24px)); max-height: 85vh; overflow: auto; border: 2px solid var(--gold-600); border-radius: 4px; background: var(--surface-card); color: var(--ink-900); padding: 20px; }
 .combat-dialog::backdrop { background: rgba(0,0,0,.7); }
 .combat-dialog h2 { margin-top: 0; }
-.combat-dialog .dialog-head { position:sticky; top:0; z-index:2; background:var(--surface-card); padding-bottom:8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.combat-dialog .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
+#combatConsole[open] { display:flex; flex-direction:column; height:85vh; overflow:hidden; }
+#combatConsole > section { min-height:0; overflow:auto; flex:1; }
+#combatConsole .dialog-head, #combatConsole .console-layout { flex-shrink:0; }
 .console-layout { display:grid; grid-template-columns:150px 1fr; gap:18px; }
 #consoleCommands { display:flex; flex-direction:column; gap:6px; }
 #combatConsole input, #combatConsole select { max-width:100%; padding:5px; font:inherit; }
@@ -1498,7 +1501,7 @@ sheet: {
           '<button class="btn gold" data-console-act="execute">' + (a.kind === 'reload' ? 'Complete reload' : a.kind === 'note' ? 'Complete' : 'Roll') + '</button></div>' : '') +
         (a.status === 'uncertain' ? '<p>Delivery uncertain. Check Roll20 chat; do not reroll.</p><button class="btn" data-console-act="fired">Confirm executed</button><button class="btn" data-console-act="not-fired">Confirm not executed</button>' : '') +
         (a.status === 'pending' ? '<button class="btn" data-console-act="resume">Check result</button>' : '') +
-        (a.result ? '<p>' + esc(a.result.text) + '</p>' : '') +
+        (a.ammoOverride ? '<p class="console-warning">Executed with an ammunition override. Correct weapon counts if needed.</p>' : '') + (a.result ? '<p>' + esc(a.result.text) + '</p>' : '') +
         (a.status === 'resolved' && a.kind === 'attack' ? '<button class="btn" data-console-act="damage">Damage</button>' : '') + '</article>';
     }).join('') || '<p class="empty">Choose an action to start a plan, or use Roll now for a single action.</p>';
   }
@@ -1523,8 +1526,8 @@ sheet: {
         const selected = choices[+$('consoleSelect').value];
         const weapon = weapons[selected?.weaponIndex];
         const category = weapon?.category?.toLowerCase();
-        maneuvers = combatActions.filter(a => !['Block','Dodge','Parry'].includes(a[1]) &&
-          (!weapon ? a[2].includes('Brawl') : category === 'firearm' ? a[0] === 'Ranged combat' : category === 'melee' ? a[2].includes('Melee') : true));
+        maneuvers = [...combatActions, ...(C.combat.maneuvers || []).map(m => ['Custom',m.name,m.roll || '',0,0,'See notes',m.effect || m.damage || '',m.difficulty === undefined ? 'Confirm with Storyteller' : String(m.difficulty),false,m.difficulty])].filter(a => !['Block','Dodge','Parry'].includes(a[1]) &&
+          (a[0] === 'Custom' || !weapon ? a[0] === 'Custom' || a[2].includes('Brawl') : category === 'firearm' ? a[0] === 'Ranged combat' : category === 'melee' ? a[2].includes('Melee') : true));
         $('consoleManeuver').innerHTML = '<option value="">Standard attack</option>' + maneuvers.map((a,i) => '<option value="'+i+'">'+esc(a[1])+'</option>').join('');
       };
       $('consoleSelect').insertAdjacentHTML('afterend', '<label> Maneuver <select id="consoleManeuver"></select></label><p class="note">Maneuver accuracy and difficulty are advisory here. Confirm dice adjustments, difficulty and ammunition cost with the Storyteller.</p>');
@@ -1538,7 +1541,9 @@ sheet: {
       const pool = resolve(expression);
       if (choice.expression && pool.used.some(t => t.missing)) { $('consoleMessage').textContent = 'Add the missing trait before using this action.'; return; }
       const selectedWeapon = weapons[choice.weaponIndex];
-      turnPlan.actions.push({maneuverHint:maneuver ? 'Chart accuracy: ' + maneuver[5] + '; difficulty: ' + maneuver[7] + '. No automatic modifier applied.' : '', quick, weaponId:selectedWeapon && selectedWeapon.id, ammoCost:selectedWeapon && Number.isInteger(selectedWeapon.ammoLoaded) ? null : undefined, id:crypto.randomUUID(),kind:command === 'defend' ? 'defense' : command, name:choice.name + (maneuver ? ' — ' + maneuver[1] : ''), expression:expression || '', fullPool:pool.total, allocation:0, difficulty:choice.difficulty ?? null, difficultySource:choice.difficulty === undefined ? 'Required' : choice.weaponIndex === undefined ? 'Action default' : 'Weapon default', timing:choice.timing || '', status:command === 'defend' ? 'reserved' : 'ready', adjustment:0, exceptional:false,note:''});
+      const actionDefault = maneuver ? (maneuver[0] === 'Custom' ? maneuver[9] : 6) : choice.difficulty;
+      const difficulty = selectedWeapon?.difficulty ?? actionDefault;
+      turnPlan.actions.push({maneuverHint:maneuver ? 'Chart accuracy: ' + maneuver[5] + '; difficulty: ' + maneuver[7] + '. No automatic modifier applied.' : '', quick, weaponId:selectedWeapon && selectedWeapon.id, ammoCost:selectedWeapon && Number.isInteger(selectedWeapon.ammoLoaded) ? null : undefined, id:crypto.randomUUID(),kind:command === 'defend' ? 'defense' : command, name:choice.name + (maneuver ? ' — ' + maneuver[1] : ''), expression:expression || '', fullPool:pool.total, allocation:0, difficulty:difficulty ?? null, difficultySource:difficulty === undefined ? 'Required' : selectedWeapon?.difficulty !== undefined ? 'Weapon default' : 'Action default', timing:choice.timing || '', status:command === 'defend' ? 'reserved' : 'ready', adjustment:0, exceptional:false,note:''});
       savePlan(); renderConsole();
     };
     $('consoleAdd').onclick = () => addAction(false);
