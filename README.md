@@ -47,9 +47,9 @@ Health, current Willpower, Quintessence and Paradox are kept per viewer in the b
 
 **Themes**
 
-Both looks from the design system are built in: **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels). Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet. **Auto** follows the viewer's system setting.
+Four looks are built in. **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels) follow the design system. **Modern Tarot** (bone-white card in a thin black frame, violet and gold, Marcellus and Jost) and **Awakened** (frameless rounded cards on slate, Fraunces and Atkinson Hyperlegible) are easier to read, especially in a narrow window next to Roll20: larger labels, no italics, and text contrast of at least 4.5:1. Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet and to the character library. **Auto** follows the viewer's system setting.
 
-To set the default a character's sheet opens with, add `"theme": { "edition": "35th", "mode": "auto" }` to the JSON (`edition` is `20th` or `35th`; `mode` is `auto`, `light` or `dark`). A viewer's own choice still wins.
+To set the default a character's sheet opens with, add `"theme": { "edition": "35th", "mode": "auto" }` to the JSON (`edition` is `20th`, `35th`, `tarot` or `awakened`; `mode` is `auto`, `light` or `dark`). A viewer's own choice still wins.
 
 **Rolling**
 
@@ -151,13 +151,14 @@ node --test tests/mod.test.js          # Roll20 Mod script (mod/correspondence.j
 node --test tests/background.test.js   # table sync routing in the service worker (src/background.js)
 node --test tests/roll20-sync.test.js  # table sync in the Roll20 content script (src/roll20.js)
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
-node scripts/changelog.mjs check       # Common Changelog format and version entry
+node --test tests/changelog.test.mjs   # changelog fragments and release assembly
+node scripts/changelog.mjs check       # Common Changelog format, version entry and changes/ fragments
 node sheet/build.mjs                   # build every sheet in sheet/characters
 node scripts/make-site.mjs             # build the Pages site and sheet app into site-dist/
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `sync.js` runs Table sync in two Chrome instances, a player and a GM, against a mock game that runs the real Mod in a `vm` (live tracks and edits, viewing, removing, closing, a late GM, escaping, and no sync lines left in chat). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `sync.js` runs Table sync in two Chrome instances, a player and a GM, against a mock game that runs the real Mod in a `vm` (live tracks and edits, viewing, removing, closing, a late GM, escaping, and no sync lines left in chat). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -166,6 +167,9 @@ node tests/e2e/server.js sheet/dist/<character>.html &
 node tests/e2e/run.js
 node tests/e2e/app.js
 node tests/e2e/sync.js
+git show origin/main:sheet/dist/sample-ada-wren.html > "$TMP/baseline.html"
+git show origin/main:sheet/app/index.html > "$TMP/baseline-library.html"
+node tests/e2e/themes.js sheet/dist/sample-ada-wren.html "$TMP/baseline.html" "$TMP/baseline-library.html"
 ```
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.
@@ -174,25 +178,32 @@ To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefo
 
 Versions follow [Semantic Versioning](https://semver.org/). While the project is 0.x:
 
-- **Patch** (0.1.0 → 0.1.1): fixes, small tweaks, new sample data.
-- **Minor** (0.1.x → 0.2.0): significant updates, such as a new roll type, a sheet feature, or a protocol change.
+- **Patch** (0.1.0 → 0.1.1): the default for every release, including fixes, tweaks and small features.
+- **Minor** (0.1.x → 0.2.0): only when the maintainer decides a release is significant, such as a protocol change or a major new part of the sheet.
 
-[`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change with its commit or issue reference, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section; write the entry when you cut the release.
+Only the maintainer picks the version, when cutting a release. Pull requests never change it.
 
-The site has a [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) with every version; the install page shows only the newest release's changes.
+[`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section.
 
-`node scripts/changelog.mjs check` enforces this, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry. The entry becomes the GitHub release text.
+Nobody writes entries by hand. Each pull request adds a fragment, `changes/<branch-name>.md`, with its lines and no version ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. The **Changelog entry** check fails a pull request that changes the version or edits `CHANGELOG.md`, and one that adds no fragment unless it is labelled `no-changelog`. Cutting a release folds every fragment into one entry.
+
+`CHANGELOG.md` is the only source of the release notes: the GitHub release text, the install page's "What's new" and the site's [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) are all generated from it. The **Deploy site** workflow redeploys the site whenever `CHANGELOG.md`, `site/` or `sheet/` changes on `main`, so the page never falls behind.
+
+`node scripts/changelog.mjs check` enforces the format, lints the fragments, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry.
 
 ## Releasing
 
-1. Raise `version` in `manifest.json`.
-2. Add its entry at the top of `CHANGELOG.md` and run `node scripts/changelog.mjs check`.
-3. Open a pull request (`main` only takes changes through pull requests whose **check** passes) and merge it.
-4. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
+1. Run the [Prepare release workflow](.github/workflows/prepare-release.yml) (Actions → Prepare release → Run workflow). It folds `changes/` into a new `CHANGELOG.md` entry, raises `version` in `manifest.json` by the bump you pick (patch by default), and opens a "Release X.Y.Z" pull request. Locally, `node scripts/changelog.mjs release --bump patch` does the same; add `--dry-run` to preview the entry.
+2. Merge that pull request (`main` only takes changes through pull requests whose **check** passes).
+3. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
 
-The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json`, `updates.json` and the sheet app on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
+For Prepare release to open the pull request itself, allow it in Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". Otherwise it pushes the branch and links to open the pull request by hand.
 
-To publish site, sheet-app or documentation changes without a new version, run the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)). It rebuilds the site from `main` around the latest released add-on, so `main`'s version must already be released. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and then has Deploy site update the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json`, `updates.json` and the sheet app on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
+
+Site, sheet-app and changelog changes go live without a new version: the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)) runs when they land on `main`, and you can also run it by hand. It rebuilds the site from `main` around the latest released add-on, so it skips while `main`'s version is not released yet; the Release workflow starts it once that version is published.
+
+The Release workflow needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 
 ## Known limits
 

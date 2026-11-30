@@ -1,17 +1,5 @@
 # Changelog
 
-## [0.7.0] - 2026-11-30
-
-### Added
-
-- Sync open sheets to the Roll20 game and show them to the GM on a live Table (needs the Correspondence Mod)
-
-### Removed
-
-- Remove support for sheets published as Claude artifacts; use the sheet app
-
-[0.7.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.7.0
-
 ## [0.6.0] - 2026-11-30
 
 ### Added
