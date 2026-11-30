@@ -50,3 +50,10 @@ test('identical attempts execute once and completed results can be polled repeat
  assert.equal(h.call('rollStart',{...request,pool:3}).ok,false);
  assert.equal(h.call('rollStart',{attemptId:'bad/id'}).ok,false);
 });
+
+test('schema preserves readable rule examples and explicit maneuver modifiers', () => {
+ const schema=JSON.parse(fs.readFileSync('sheet/character.schema.json','utf8'));
+ assert.match(schema.definitions.ratingGroup.description,/→/);
+ assert.match(schema.properties.experience.properties.log.description,/Forces 1 → 2/);
+ assert.equal(schema.properties.combat.properties.maneuvers.items.properties.difficultyModifier.type,'integer');
+});

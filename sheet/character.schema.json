@@ -16,7 +16,7 @@
     },
     "ratingGroup": {
       "type": "object",
-      "description": "Trait name \u00e2\u2020\u2019 rating. Keep every standard trait, including those at 0, so the sheet can show them.",
+      "description": "Trait name → rating. Keep every standard trait, including those at 0, so the sheet can show them.",
       "additionalProperties": {
         "$ref": "#/definitions/rating"
       }
@@ -71,7 +71,7 @@
     },
     "subtitle": {
       "type": "string",
-      "description": "One line under the name, e.g. \"Verbena \u00c2\u00b7 Lantern House cabal\"."
+      "description": "One line under the name, e.g. \"Verbena · Lantern House cabal\"."
     },
     "fields": {
       "type": "object",
@@ -146,7 +146,7 @@
     },
     "specialties": {
       "type": "object",
-      "description": "Trait name \u00e2\u2020\u2019 specialty, e.g. {\"Medicine\": \"Emergency care\"}.",
+      "description": "Trait name → specialty, e.g. {\"Medicine\": \"Emergency care\"}.",
       "additionalProperties": {
         "type": "string"
       }
@@ -464,6 +464,12 @@
               },
               "effect": {
                 "type": "string"
+              },
+              "difficultyModifier": {
+                "type": "integer",
+                "minimum": -8,
+                "maximum": 8,
+                "description": "Relative modifier applied to the weapon difficulty in the combat console. Overrides legacy absolute difficulty when present."
               }
             }
           }
@@ -482,7 +488,7 @@
         },
         "expandedBackgrounds": {
           "type": "object",
-          "description": "Background name \u00e2\u2020\u2019 notes.",
+          "description": "Background name → notes.",
           "additionalProperties": {
             "type": "string"
           }
@@ -542,7 +548,7 @@
         },
         "log": {
           "type": "array",
-          "description": "Purchases as [label, cost], e.g. [\"Forces 1 \u00e2\u2020\u2019 2\", 8].",
+          "description": "Purchases as [label, cost], e.g. [\"Forces 1 → 2\", 8].",
           "items": {
             "type": "array",
             "minItems": 2,
@@ -667,7 +673,7 @@
     },
     "tips": {
       "type": "object",
-      "description": "Trait name \u00e2\u2020\u2019 tooltip text, overriding the built-in tips.",
+      "description": "Trait name → tooltip text, overriding the built-in tips.",
       "additionalProperties": {
         "type": "string"
       }

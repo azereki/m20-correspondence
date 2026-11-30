@@ -89,7 +89,7 @@ const puppeteer = require('puppeteer-core');
   await page.click('.console-action:last-child [data-field="exceptional"]');
   await page.$eval('.console-action:last-child [data-field="adjustment"]',e=>{e.value=1;e.dispatchEvent(new Event('change',{bubbles:true}));});
   assert.match(await page.$eval('.console-action:last-child',e=>e.textContent),/Actual dice: 7/);
-  assert.equal(await page.$eval('.console-action:last-child [data-field="difficulty"]',e=>e.value),'6');
+  assert.equal(await page.$eval('.console-action:last-child [data-field="difficulty"]',e=>e.value),'8');
   await change('.console-action:last-child [data-field="ammoCost"]',1);
   await page.click('.console-action:last-child [data-console-act="execute"]');
   await page.waitForFunction(()=>document.querySelector('.console-action:last-child').textContent.includes('resolved'));

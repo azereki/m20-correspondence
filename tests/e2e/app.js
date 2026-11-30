@@ -246,7 +246,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
 
     await page.click('#combatActionsBtn'); await page.click('[data-command="reference"]');
     check('added Dodge is available without reload', !(await page.$eval('[data-action="3"]', (e) => e.disabled)));
-    await page.click('[data-action="13"]'); await page.click('#consoleClose');
+    await page.click('[data-action="13"]');
     check('automatic fire loads its bonus and difficulty', await page.$eval('#poolNum', (e) => +e.textContent >= 10) && await page.$eval('#diffNum', (e) => e.textContent === '8'));
     check('combat actions do not automatically enable specialties', await page.$eval('#spec', (e) => e.getAttribute('aria-pressed') === 'false'));
     await page.click('.tab[data-tab="traits"]');

@@ -1369,6 +1369,7 @@ sheet: {
     loadPool(action[2], 6 + action[4]);
     S.combatBonus = action[3]; S.combatName = action[1]; S.spec = false; update();
     $('combatActions').close();
+    if ($('combatConsole').open) $('combatConsole').close();
   });
   document.querySelector('.sheet').addEventListener('click', (e) => {
     const b = e.target.closest('button.pick');
@@ -1437,21 +1438,28 @@ sheet: {
   try { localWeapons = JSON.parse(localStorage.getItem(AMMO_KEY)) || {}; } catch (e) {}
   const weaponById = id => (C.combat.weapons || []).find(w => w.id === id);
   function prepareWeapons() {
-    const seen = new Set(); let changed = false;
+    const seen = new Set(), occurrences = new Map(); let changed = false;
     (C.combat.weapons || []).forEach(w => {
       if (!w.id || seen.has(w.id)) {
-        const identityKey = KEY + ':weapon-id:' + JSON.stringify(w);
+        const definition = JSON.stringify(w);
+        const occurrence = occurrences.get(definition) || 0; occurrences.set(definition, occurrence + 1);
+        const identityKey = KEY + ':weapon-id:' + definition + '#' + occurrence;
         const remembered = !APP && !consoleSessionOnly ? localStorage.getItem(identityKey) : null;
         w.id = remembered && !seen.has(remembered) ? remembered : crypto.randomUUID();
         if (!APP && !consoleSessionOnly) localStorage.setItem(identityKey, w.id);
         changed = true;
       }
       seen.add(w.id);
-      if (!APP && localWeapons[w.id]) Object.assign(w, localWeapons[w.id]);
+      if (!APP && localWeapons[w.id]) {
+        const saved = localWeapons[w.id];
+        // Old full snapshots cannot distinguish deliberate edits from stale publisher data.
+        const patch = saved.version === 2 ? saved.fields : Object.fromEntries(['ammoLoaded','ammoReserve','combatTransactions'].filter(k => saved[k] !== undefined).map(k => [k,saved[k]]));
+        Object.entries(patch).forEach(([k,v]) => { if (v === null) delete w[k]; else w[k] = v; });
+      }
     });
     if (changed && APP && consoleOwner) saveChar();
   }
-  function saveWeapon(w) {
+  function saveWeapon(w, edited = []) {
     if (APP) {
       const latest = JSON.parse(localStorage.getItem(LIB + APP.id) || 'null');
       if (latest) {
@@ -1461,7 +1469,12 @@ sheet: {
         latest.updated = new Date().toISOString(); localStorage.setItem(LIB + APP.id, JSON.stringify(latest));
       } else if (!saveChar()) throw new Error('Could not save ammunition.');
     }
-    else { localWeapons[w.id] = { ...w }; if (!consoleSessionOnly) localStorage.setItem(AMMO_KEY, JSON.stringify(localWeapons)); }
+    else {
+      const fields = { ...(localWeapons[w.id]?.version === 2 ? localWeapons[w.id].fields : {}) };
+      for (const k of new Set(['ammoLoaded','ammoReserve','combatTransactions', ...edited])) fields[k] = w[k] === undefined ? null : w[k];
+      localWeapons[w.id] = {version:2,fields};
+      if (!consoleSessionOnly) localStorage.setItem(AMMO_KEY, JSON.stringify(localWeapons));
+    }
   }
   let consoleBusy = false;
   async function consoleTask(fn) {
@@ -1494,8 +1507,8 @@ sheet: {
         '<label>Difficulty <input type="number" min="2" max="10" data-field="difficulty" value="' + esc(a.difficulty ?? '') + '"' + (!edit || count === null || a.kind === 'initiative' ? ' disabled' : '') + '></label>' +
         '<label>Timing <input data-field="timing" value="' + esc(a.timing) + '"' + (!edit ? ' disabled' : '') + '></label></div>' +
         '<div>Actual dice: ' + (count === null ? '—' : count) + ' · Ammunition: ' + esc(a.ammoCost ?? 'untracked') + ' · Difficulty source: ' + esc(a.difficultySource) + '</div>' +
-        '<p class="note">Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) + '. Tracker updates are not included.' : '') + '</p>' +
-        (edit ? '<label><input type="checkbox" data-field="exceptional"' + (a.exceptional ? ' checked' : '') + '> Separate allowance</label> <details><summary>Adjust dice / notes</summary><input type="number" data-field="adjustment" value="' + a.adjustment + '"><input data-field="note" value="' + esc(a.note) + '" aria-label="Circumstance note"></details><button class="btn" data-console-act="cancel">Cancel</button>' : '') +
+        '<p class="note">' + esc(a.note || '') + ' Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) + '. Tracker updates are not included.' : '') + '</p>' +
+        (edit ? '<label><input type="checkbox" data-field="exceptional"' + (a.exceptional ? ' checked' : '') + '> Separate allowance</label> <details><summary>Adjust dice / notes</summary>' + (CombatModel.ordinary(a) ? '<span class="note">Change Allocated to adjust this roll’s dice.</span>' : '<input aria-label="Dice adjustment" type="number" data-field="adjustment" value="' + a.adjustment + '">') + '<input data-field="note" value="' + esc(a.note) + '" aria-label="Circumstance note"></details><button class="btn" data-console-act="cancel">Cancel</button>' : '') +
         (edit ? '<div class="console-fields"><label><input type="checkbox" data-field="specialty"' + (a.specialty ? ' checked' : '') + '> Specialty</label>' +
           (a.weaponId && a.kind === 'attack' ? '<label>Ammo cost <input type="number" min="0" data-field="ammoCost" value="' + esc(a.ammoCost ?? '') + '"></label><button class="btn" data-console-act="default">Save as weapon default</button>' : '') +
           '<button class="btn gold" data-console-act="execute">' + (a.kind === 'reload' ? 'Complete reload' : a.kind === 'note' ? 'Complete' : 'Roll') + '</button></div>' : '') +
@@ -1526,11 +1539,11 @@ sheet: {
         const selected = choices[+$('consoleSelect').value];
         const weapon = weapons[selected?.weaponIndex];
         const category = weapon?.category?.toLowerCase();
-        maneuvers = [...combatActions, ...(C.combat.maneuvers || []).map(m => ['Custom',m.name,m.roll || '',0,0,'See notes',m.effect || m.damage || '',m.difficulty === undefined ? 'Confirm with Storyteller' : String(m.difficulty),false,m.difficulty])].filter(a => !['Block','Dodge','Parry'].includes(a[1]) &&
+        maneuvers = [...combatActions, ...(C.combat.maneuvers || []).map(m => ['Custom',m.name,m.roll || '',0,0,'See notes',m.effect || m.damage || '',m.difficulty === undefined ? 'Confirm with Storyteller' : String(m.difficulty),false,m.difficulty,m.difficultyModifier,m.damage])].filter(a => !['Block','Dodge','Parry'].includes(a[1]) &&
           (a[0] === 'Custom' || !weapon ? a[0] === 'Custom' || a[2].includes('Brawl') : category === 'firearm' ? a[0] === 'Ranged combat' : category === 'melee' ? a[2].includes('Melee') : true));
         $('consoleManeuver').innerHTML = '<option value="">Standard attack</option>' + maneuvers.map((a,i) => '<option value="'+i+'">'+esc(a[1])+'</option>').join('');
       };
-      $('consoleSelect').insertAdjacentHTML('afterend', '<label> Maneuver <select id="consoleManeuver"></select></label><p class="note">Maneuver accuracy and difficulty are advisory here. Confirm dice adjustments, difficulty and ammunition cost with the Storyteller.</p>');
+      $('consoleSelect').insertAdjacentHTML('afterend', '<label> Maneuver <select id="consoleManeuver"></select></label><p class="note">Weapon difficulty plus maneuver modifier gives the suggested difficulty. Accuracy remains advisory. Confirm dice adjustments, difficulty and ammunition cost with the Storyteller.</p>');
       $('consoleSelect').onchange = updateManeuvers; updateManeuvers();
     }
     const addAction = quick => {
@@ -1542,8 +1555,11 @@ sheet: {
       if (choice.expression && pool.used.some(t => t.missing)) { $('consoleMessage').textContent = 'Add the missing trait before using this action.'; return; }
       const selectedWeapon = weapons[choice.weaponIndex];
       const actionDefault = maneuver ? (maneuver[0] === 'Custom' ? maneuver[9] : 6) : choice.difficulty;
-      const difficulty = selectedWeapon?.difficulty ?? actionDefault;
-      turnPlan.actions.push({maneuverHint:maneuver ? 'Chart accuracy: ' + maneuver[5] + '; difficulty: ' + maneuver[7] + '. No automatic modifier applied.' : '', quick, weaponId:selectedWeapon && selectedWeapon.id, ammoCost:selectedWeapon && Number.isInteger(selectedWeapon.ammoLoaded) ? null : undefined, id:crypto.randomUUID(),kind:command === 'defend' ? 'defense' : command, name:choice.name + (maneuver ? ' — ' + maneuver[1] : ''), expression:expression || '', fullPool:pool.total, allocation:0, difficulty:difficulty ?? null, difficultySource:difficulty === undefined ? 'Required' : selectedWeapon?.difficulty !== undefined ? 'Weapon default' : 'Action default', timing:choice.timing || '', status:command === 'defend' ? 'reserved' : 'ready', adjustment:0, exceptional:false,note:''});
+      const baseDifficulty = selectedWeapon?.difficulty ?? actionDefault;
+      const modifier = maneuver ? (maneuver[0] === 'Custom' ? maneuver[10] ?? (maneuver[9] !== undefined && baseDifficulty !== undefined ? maneuver[9] - baseDifficulty : 0) : maneuver[4]) : 0;
+      const difficulty = baseDifficulty === undefined ? undefined : baseDifficulty + modifier;
+      const difficultySource = baseDifficulty === undefined ? 'Required' : (selectedWeapon?.difficulty !== undefined ? 'Weapon ' : 'Action ') + baseDifficulty + ' ' + (modifier >= 0 ? '+' : '') + modifier + (maneuver?.[0] === 'Custom' && maneuver[10] === undefined && maneuver[9] !== undefined ? ' (legacy maneuver absolute difficulty ' + maneuver[9] + ')' : ' maneuver');
+      turnPlan.actions.push({maneuverDamage:maneuver ? (maneuver[0] === 'Custom' ? maneuver[11] : maneuver[6]) : '', maneuverHint:maneuver ? 'Chart accuracy: ' + maneuver[5] + '; difficulty: ' + maneuver[7] + '. Difficulty modifier applied; accuracy remains advisory.' : '', quick, weaponId:selectedWeapon && selectedWeapon.id, ammoCost:selectedWeapon && Number.isInteger(selectedWeapon.ammoLoaded) ? null : undefined, id:crypto.randomUUID(),kind:command === 'defend' ? 'defense' : command, name:choice.name + (maneuver ? ' — ' + maneuver[1] : ''), expression:expression || '', fullPool:pool.total, allocation:0, difficulty:difficulty ?? null, difficultySource, timing:choice.timing || '', status:command === 'defend' ? 'reserved' : 'ready', adjustment:0, exceptional:false,note:''});
       savePlan(); renderConsole();
     };
     $('consoleAdd').onclick = () => addAction(false);
@@ -1579,7 +1595,8 @@ sheet: {
       if (!next.name.trim()) throw new Error('Enter a weapon name.');
       if (!['','B','L','A'].includes(next.damageType)) throw new Error('Damage type must be B, L, A, or empty.');
       if (Number.isInteger(next.ammoCapacity) && next.ammoLoaded > next.ammoCapacity) throw new Error('Loaded rounds exceed capacity.');
-      Object.keys(w).forEach(k => { if (!(k in next)) delete w[k]; }); Object.assign(w, next); saveWeapon(w); rerender(); chooseConsole('weapons');
+      const edited = Object.keys(weaponLabels).filter(k => w[k] !== next[k]);
+      Object.keys(w).forEach(k => { if (!(k in next)) delete w[k]; }); Object.assign(w, next); saveWeapon(w, edited); rerender(); chooseConsole('weapons');
     });
   };
   function spendAmmo(a) {
@@ -1593,12 +1610,15 @@ sheet: {
     a.ammoSpent = true;
   }
   async function collectAction(a) {
+    let misses = 0;
     for (let i = 0; i < 440; i++) {
       const response = await Bridge.send('rollResult', a.ticket, 6000);
       if (response.ok && response.state === 'done') {
         a.result = response.result; spendAmmo(a); a.status = 'resolved'; savePlan(); showResult(a.result); return;
       }
-      if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
+      if (!response.ok) {
+        if (response.state === 'error' || ++misses > 4) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
+      } else if (response.state === 'pending') misses = 0;
       await new Promise(resolve => setTimeout(resolve, 1500));
     }
     a.status = 'uncertain'; savePlan();
@@ -1646,13 +1666,27 @@ sheet: {
       if (command === 'execute') await executeAction(a);
       if (command === 'resume' && a.status === 'pending') await collectAction(a);
       if (command === 'cancel' && editableAction(a)) a.status = 'cancelled';
-      if (command === 'default' && editableAction(a)) { const w = weaponById(a.weaponId); if (w && Number.isInteger(a.difficulty) && a.difficulty >= 2 && a.difficulty <= 10) { w.difficulty = a.difficulty; saveWeapon(w); } }
+      if (command === 'default' && editableAction(a)) { const w = weaponById(a.weaponId); if (w && Number.isInteger(a.difficulty) && a.difficulty >= 2 && a.difficulty <= 10) { w.difficulty = a.difficulty; saveWeapon(w, ['difficulty']); } }
       if (command === 'fired' && a.status === 'uncertain') { spendAmmo(a); a.status = 'resolved'; a.result = {text:'Execution confirmed manually; consult Roll20 for the result.'}; }
       if (command === 'not-fired' && a.status === 'uncertain') { a.status = 'cancelled'; a.result = {text:'Confirmed not executed. No ammunition spent.'}; }
       if (command === 'damage' && a.status === 'resolved') {
-        const w = weaponById(a.weaponId), expression = w ? w.damage : 'Strength';
-        if (!expression) throw new Error('Enter weapon damage first.');
-        turnPlan.actions.push({id:crypto.randomUUID(),kind:'damage',parentId:a.id,name:'Damage: ' + a.name,expression,fullPool:resolve(expression).total,allocation:0,difficulty:6,difficultySource:'Damage default',status:'ready',adjustment:0,timing:'',note:''});
+        const w = weaponById(a.weaponId);
+        let expression = w ? w.damage : 'Strength';
+        const chart = a.maneuverDamage;
+        if (chart) {
+          const plain = chart.replace(/\s*\([CKR]\)/g, '').trim();
+          if (/^Weapon(?: \+\d+)?$/.test(plain)) expression = w?.damage ? w.damage + plain.slice(6) : '';
+          else if (/^Strength(?: \+\s*\d+)?$/.test(plain) || /^\d+$/.test(plain)) expression = plain;
+          else {
+            const selected = prompt('Confirm damage pool for ' + a.name + '. Chart: ' + chart, expression || '');
+            if (selected === null) return;
+            expression = selected;
+          }
+        }
+        if (!expression || resolve(expression).used.some(t => t.missing)) throw new Error('Enter a valid weapon or maneuver damage pool first.');
+        const extra = Number.isInteger(a.result?.successes) ? Math.max(0,a.result.successes - 1) : 0;
+        const damageNote = Number.isInteger(a.result?.successes) ? a.result.successes + ' attack successes; ' + extra + ' extra damage dice (editable).' : 'Attack successes unavailable; confirm extra damage dice.';
+        turnPlan.actions.push({id:crypto.randomUUID(),kind:'damage',parentId:a.id,name:'Damage: ' + a.name,expression,fullPool:resolve(expression).total,allocation:0,difficulty:6,difficultySource:'Damage default',status:'ready',adjustment:extra,timing:'',note:damageNote});
       }
       savePlan();
     });
@@ -1661,6 +1695,7 @@ sheet: {
     if (turnPlan.actions.some(pendingAction)) { $('consoleMessage').textContent = 'Resolve pending or uncertain actions before starting a new turn.'; return; }
     if (!confirm('Archive this turn and start a new one?')) return;
     if (consoleBusy || !consoleOwner) return;
+    (C.combat.weapons || []).forEach(w => { if (w.combatTransactions?.length) { const next = {...w,combatTransactions:[]}; saveWeapon(next); Object.assign(w,next); } });
     const previous = turnPlan; turnPlan = freshPlan(); turnPlan.history = [...(previous.history || []), {id:previous.id,actions:previous.actions}]; savePlan(); renderConsole();
   };
 
@@ -1893,7 +1928,7 @@ sheet: {
       fld('note', 'Notes', { type: 'area' })] }),
     maneuvers: Object.assign(arrayList(() => combat().maneuvers, (a) => { combat().maneuvers = a; }), { one: 'maneuver', fields: [
       fld('name', 'Name', { required: true }), fld('roll', 'Roll', { type: 'pool', hint: POOL_HINT }),
-      fld('difficulty', 'Difficulty', { type: 'number', min: 2, max: 10, def: 6 }), fld('damage', 'Damage', { type: 'pool', hint: 'Leave empty if it does no damage.' }),
+      fld('difficulty', 'Legacy absolute difficulty', { type: 'number', min: 2, max: 10, def: 6 }), fld('difficultyModifier', 'Difficulty modifier', { type: 'number', min: -8, max: 8, hint: 'Relative to weapon difficulty; replaces legacy absolute difficulty in the console.' }), fld('damage', 'Damage', { type: 'pool', hint: 'Leave empty if it does no damage.' }),
       fld('effect', 'Effect', { type: 'area' })] }),
     specialties: { one: 'specialty', unique: 'trait',
       load: () => Object.entries(C.specialties).map(([trait, text]) => ({ trait, text })),
