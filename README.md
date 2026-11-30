@@ -86,6 +86,7 @@ Other request types: `status` and `emote` (`{ text, whisper }`).
 
 ```
 node --test tests/m20.test.js          # dice rules, parsing, sanitizer
+node scripts/changelog.mjs check       # Common Changelog format and version entry
 node sheet/build.mjs                   # build every sheet in sheet/characters
 npx web-ext lint --self-hosted         # Firefox checks
 ```
@@ -100,12 +101,24 @@ node tests/e2e/run.js
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.
 
+## Versioning and changelog
+
+Versions follow [Semantic Versioning](https://semver.org/). While the project is 0.x:
+
+- **Patch** (0.1.0 → 0.1.1): fixes, small tweaks, new sample data.
+- **Minor** (0.1.x → 0.2.0): significant updates, such as a new roll type, a sheet feature, or a protocol change.
+
+[`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change with its commit or issue reference, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section; write the entry when you cut the release.
+
+`node scripts/changelog.mjs check` enforces this, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry. The entry becomes the GitHub release text.
+
 ## Releasing
 
-1. Raise `version` in `manifest.json` (0.1.0 → 0.1.1), commit, push.
-2. `git tag v0.1.1 && git push origin v0.1.1`.
+1. Raise `version` in `manifest.json`.
+2. Add its entry at the top of `CHANGELOG.md` and run `node scripts/changelog.mjs check`.
+3. Commit and push, then either push a tag (`git tag v0.1.1 && git push origin v0.1.1`) or use **Run workflow** on the [Release workflow](.github/workflows/release.yml).
 
-The [Release workflow](.github/workflows/release.yml) runs the tests, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page and `updates.json` on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page and `updates.json` on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**.
 
 ## Known limits
 

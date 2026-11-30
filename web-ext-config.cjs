@@ -1,7 +1,7 @@
 // Settings for Mozilla's web-ext tool (lint, build, sign) when run from the repo root.
 module.exports = {
   ignoreFiles: [
-    'README.md', 'LICENSE', 'web-ext-config.cjs', '.gitignore', '.github', '.github/**',
+    'README.md', 'CHANGELOG.md', 'release-notes.md', 'LICENSE', 'web-ext-config.cjs', '.gitignore', '.github', '.github/**',
     'tests', 'tests/**', 'sheet', 'sheet/**', 'scripts', 'scripts/**', 'site', 'site/**',
     'dist', 'dist/**', 'site-dist', 'site-dist/**', 'web-ext-artifacts', 'web-ext-artifacts/**',
     'node_modules', 'node_modules/**', '*.zip', '**/*.zip', '*.xpi', '*.pem'

@@ -2,7 +2,8 @@
 # release, and updates the GitHub Pages install page plus the updates.json
 # Firefox/Zen use for automatic updates.
 #
-# Release: bump "version" in manifest.json, commit, then push a matching tag:
+# Release: bump "version" in manifest.json, add its CHANGELOG.md entry
+# (Common Changelog), commit, then push a matching tag or use "Run workflow":
 #   git tag v0.1.1 && git push origin v0.1.1
 #
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
@@ -39,6 +40,16 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      - name: Changelog entry for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/changelog.mjs check
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already released. Bump the version in manifest.json and add its CHANGELOG.md entry."; exit 1
+          fi
+          node scripts/changelog.mjs notes "$VERSION" > release-notes.md
+
       - name: Unit tests
         run: node --test tests/m20.test.js
 
@@ -68,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$VERSION" "dist/correspondence-$VERSION.xpi" "dist/correspondence-chrome-$VERSION.zip" \
-            --title "Correspondence $VERSION" --generate-notes
+            --title "Correspondence $VERSION" --notes-file release-notes.md
 
       - name: Build the install page and update manifest
         run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi"

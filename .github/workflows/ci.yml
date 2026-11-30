@@ -1,0 +1,30 @@
+# Runs on every push and pull request: dice tests, Firefox lint, sheet build,
+# and the Common Changelog check (manifest.json's version must have an entry).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Changelog follows Common Changelog
+        run: node scripts/changelog.mjs check
+
+      - name: Unit tests
+        run: node --test tests/m20.test.js
+
+      - name: Sheets build
+        run: node sheet/build.mjs
+
+      - name: Lint for Firefox
+        run: npx --yes web-ext@8 lint --self-hosted
