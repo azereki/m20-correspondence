@@ -34,6 +34,43 @@ Rules that trip people up:
 
 Follow these rules for every change, whichever agent you are.
 
+### Issues
+
+Write every issue so that whoever picks it up can work from the issue alone, without asking the person who filed it.
+
+Start the title with one of these types, then a colon and a short, specific description in sentence case:
+
+- `Bug:` something that is broken or behaves wrongly
+- `Security:` a vulnerability or a risk to users' data (for a vulnerability that others could exploit, contact the maintainer privately instead of filing a public issue)
+- `Feature:` new behaviour that doesn't exist yet
+- `Improvement:` a change to something that already works
+- `Suggestion:` an idea that needs discussion before anyone builds it
+
+For example: `Bug: Rolls from background Roll20 tabs never arrive`.
+
+Give the description these sections, in this order, as `##` headings:
+
+```markdown
+## Summary
+What this is about, in two or three sentences. For a bug: what happens, what should happen, and how to reproduce it (steps, browser, extension version).
+
+## Goal
+Why it matters: the outcome for players or maintainers once it's done.
+
+## Scope
+What's in and what's out. Name the files, screens or commands involved, if known.
+
+## Acceptance criteria
+- [ ] Checkable statements that are all true when the work is done.
+
+## Testing
+How to prove it: which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome).
+```
+
+Write `None` or `Unknown` under a heading rather than dropping it. A `Suggestion:` may leave Acceptance criteria and Testing as `To be decided` until it is agreed.
+
+Before you work on an issue that doesn't meet this standard, fill in the missing sections from what you can find in the code and the discussion, and mark anything you had to guess. If the scope or acceptance criteria are still unclear, ask in the issue before you start. Link the issue from the pull request (`Closes #12`) and check each acceptance criterion in the pull request description.
+
 ### Branches and pull requests
 
 - Never push to `main`. Branch from an up-to-date `main` and open a pull request.
