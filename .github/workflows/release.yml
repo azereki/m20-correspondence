@@ -50,8 +50,11 @@ jobs:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
-            echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets first."; exit 1
+          missing=""
+          [ -z "$WEB_EXT_API_KEY" ] && missing="$missing AMO_JWT_ISSUER"
+          [ -z "$WEB_EXT_API_SECRET" ] && missing="$missing AMO_JWT_SECRET"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secret(s):$missing (Settings → Secrets and variables → Actions)"; exit 1
           fi
           npx --yes web-ext@8 sign --channel=unlisted --artifacts-dir dist --approval-timeout 3600000
           XPI=$(ls dist/*.xpi | head -1)
