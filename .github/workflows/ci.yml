@@ -1,4 +1,5 @@
-# Runs on every push and pull request: dice tests, Firefox lint, sheet build,
+# Runs on every push and pull request: dice tests, Firefox lint, sheet and site build,
+# the character format check on the sample,
 # and the Common Changelog check (manifest.json's version must have an entry).
 name: CI
 
@@ -23,8 +24,13 @@ jobs:
       - name: Unit tests
         run: node --test tests/m20.test.js
 
-      - name: Sheets build
-        run: node sheet/build.mjs
+      - name: Sample character matches the format
+        run: npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
+
+      - name: Sheets and site build
+        run: |
+          node sheet/build.mjs
+          node scripts/make-site.mjs
 
       - name: Lint for Firefox
         run: npx --yes web-ext@8 lint --self-hosted

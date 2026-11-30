@@ -13,6 +13,9 @@
   var SEL_SEND = ['#textchat-input .btn', '#textchat-input button[type="submit"]', '#textchat-input button'];
   var SEL_LOG = ['#textchat .content', '.textchatcontainer .content', '#textchat', '.textchatcontainer'];
   var ROLL_TIMEOUT_MS = 25000;
+  // Browsers slow down or pause background tabs, and Roll20 may not show a roll until its tab is
+  // looked at again. While this tab is hidden a roll waits this long; once it is visible, 25 seconds.
+  var HIDDEN_TIMEOUT_MS = 10 * 60 * 1000;
 
   function first(list) {
     for (var i = 0; i < list.length; i++) {
@@ -23,7 +26,7 @@
   }
 
   function status() {
-    return { chat: !!first(SEL_INPUT), send: !!first(SEL_SEND), log: !!first(SEL_LOG), title: document.title };
+    return { chat: !!first(SEL_INPUT), send: !!first(SEL_SEND), log: !!first(SEL_LOG), title: document.title, hidden: document.hidden };
   }
 
   function postToChat(text) {
@@ -61,6 +64,7 @@
       var before = new Set(Array.prototype.slice.call(scope.querySelectorAll('.inlinerollresult')));
       var msgsBefore = scope.querySelectorAll('.message').length;
       var startHidden = document.visibilityState;
+      var waitedHidden = document.hidden;
       var lastTitle = '';
       var lastAttrs = '';
       var tagged = 0;
@@ -73,6 +77,7 @@
         observer.disconnect();
         clearTimeout(timer);
         clearInterval(ticker);
+        document.removeEventListener('visibilitychange', onVisible);
         if (ok) resolve(value); else reject(value);
       }
 
@@ -115,7 +120,10 @@
       observer = new MutationObserver(check);
       observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'original-title', 'data-original-title'] });
       ticker = setInterval(check, 500);
-      timer = setTimeout(function () {
+      function arm() { clearTimeout(timer); timer = setTimeout(timeout, document.hidden ? HIDDEN_TIMEOUT_MS : ROLL_TIMEOUT_MS); }
+      function onVisible() { if (document.hidden) return; check(); if (!done) arm(); }
+      document.addEventListener('visibilitychange', onVisible);
+      function timeout() {
         check();
         if (done) return;
         var msgs = scope.querySelectorAll('.message');
@@ -123,6 +131,7 @@
         var last = msgs.length ? msgs[msgs.length - 1] : null;
         var debug = [
           'tab ' + startHidden + '→' + document.visibilityState,
+          'url ' + location.pathname,
           'new messages ' + (msgs.length - msgsBefore),
           'new rolls ' + newRolls,
           'tagged ' + tagged + '/' + pool,
@@ -130,8 +139,12 @@
           'tooltip "' + clip(M20.stripTags(lastTitle), 120) + '"',
           'last message "' + clip(last && last.textContent, 100) + '"'
         ].join('; ');
-        finish(false, new Error('The roll was sent but its result did not show up in chat within 25 seconds. Debug: ' + debug));
-      }, ROLL_TIMEOUT_MS);
+        var why = waitedHidden
+          ? 'The roll was sent while the Roll20 tab was in the background, and its result did not show up. Check the Roll20 chat before rolling again: if the roll is there, it went through.'
+          : 'The roll was sent but its result did not show up in chat within 25 seconds. Check the Roll20 chat before rolling again.';
+        finish(false, new Error(why + ' Debug: ' + debug));
+      }
+      arm();
       check();
     });
   }
@@ -160,10 +173,39 @@
     return next;
   }
 
+  // Rolls started with rollStart and collected with rollResult. The sheet polls, so no message
+  // channel has to stay open while a roll waits on a background tab.
+  var jobs = {};
+  var jobSeq = 0;
+  function startJob(request, settings) {
+    var id = 'r' + Date.now().toString(36) + (++jobSeq);
+    var job = jobs[id] = { state: 'pending', at: Date.now() };
+    enqueue(function () { return doRoll(request, settings); }).then(
+      function (result) { job.state = 'done'; job.result = result; },
+      function (err) { job.state = 'error'; job.error = String((err && err.message) || err); }
+    );
+    // Forget results nobody collected.
+    Object.keys(jobs).forEach(function (k) { if (Date.now() - jobs[k].at > 30 * 60 * 1000) delete jobs[k]; });
+    return id;
+  }
+
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || msg.target !== 'roll20') return;
     if (msg.type === 'status') {
       sendResponse({ ok: true, status: status() });
+      return;
+    }
+    if (msg.type === 'rollStart') {
+      sendResponse({ ok: true, rollId: startJob(msg.request, msg.settings), hidden: document.hidden });
+      return;
+    }
+    if (msg.type === 'rollResult') {
+      var job = jobs[msg.request && msg.request.rollId];
+      if (!job) { sendResponse({ ok: false, error: 'Roll20 has no record of that roll. The game tab may have been reloaded.' }); return; }
+      if (job.state !== 'pending') delete jobs[msg.request.rollId];
+      if (job.state === 'done') sendResponse({ ok: true, state: 'done', result: job.result });
+      else if (job.state === 'error') sendResponse({ ok: false, state: 'error', error: job.error });
+      else sendResponse({ ok: true, state: 'pending', hidden: document.hidden });
       return;
     }
     var job;

@@ -14,6 +14,12 @@ async function refresh() {
     box.className = 'status ' + (s.connected && s.enabled ? 'ok' : 'warn');
     $('statusText').textContent = !s.enabled ? 'Bridge is off' : s.connected ? 'Connected to Roll20' : 'Not connected';
     $('statusSub').textContent = s.connected ? (s.tabTitle || '') : (s.reason || '');
+    $('ver').textContent = 'Version ' + (s.version || api.runtime.getManifest().version) + (s.latest && !s.updateAvailable ? ' · up to date' : '');
+    const u = $('update'); u.hidden = !s.updateAvailable;
+    if (s.updateAvailable) {
+      u.textContent = 'Version ' + s.latest + ' is out. ';
+      const a = document.createElement('a'); a.href = s.updateUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'How to update'; u.appendChild(a);
+    }
   } catch (e) {
     box.className = 'status warn';
     $('statusText').textContent = 'Not connected';

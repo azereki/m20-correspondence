@@ -16,6 +16,9 @@
   button { font: inherit; padding: 7px 10px; border: 1px solid #8a6d1e; background: #fbf7ec; color: #2e2419; border-radius: 4px; cursor: pointer; }
   button:hover { background: #ecddc0; }
   #msg { color: #5d6e75; min-height: 1.4em; }
+  .update { padding: 8px 10px; border: 1px solid #c9a227; border-radius: 6px; background: #fff7dc; }
+  .update a { color: #5f4a12; font-weight: 600; }
+  footer { padding: 0 14px 10px; color: #6f5f47; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -27,7 +30,9 @@
   <label><input type="checkbox" id="whisperDefault"> Whisper rolls to the GM by default</label>
   <button id="test">Send a test line to Roll20 chat</button>
   <div id="msg"></div>
+  <div class="update" id="update" hidden></div>
 </main>
+<footer id="ver"></footer>
 <script src="popup.js"></script>
 </body>
 </html>

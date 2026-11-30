@@ -8,7 +8,7 @@ The store won't accept a first version through its API, so the first upload is d
 
 1. **Register as a developer.** Go to the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), sign in with the Google account you want to publish from, accept the developer agreement and pay the one-time US$5 fee. Turn on 2-Step Verification for that account; the store requires it.
 2. **Upload the first package.** In the dashboard choose **New item** and upload `correspondence-chrome-<version>.zip` from the latest [release](https://github.com/azereki/m20-correspondence/releases).
-3. **Fill in the listing** with the text below. Upload the screenshots and the small promo tile from `docs/store/`.
+3. **Fill in the listing** with the text below. Upload the store icon (`docs/store/icon-128.png`, 128×128 with the transparent padding Chrome asks for), the screenshots and the small promo tile from `docs/store/`.
 4. **Privacy tab:** paste the single-purpose description and permission justifications below. Under data usage, tick nothing (Correspondence collects no user data) and certify the three statements. Privacy policy URL: `https://azereki.github.io/m20-correspondence/privacy.html`.
 5. **Distribution tab:** Visibility **Unlisted**, all regions. Submit for review.
 6. **Note the IDs:** the item ID (32 letters, on the item's page and in its store URL) and the Publisher ID (Account page).
