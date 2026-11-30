@@ -167,6 +167,65 @@
     --backdrop: linear-gradient(160deg, #1a0f29 0%, #0b0910 100%);
   }
 }
+/* Awakened: frameless rounded cards on slate; Fraunces for names and headings, Atkinson Hyperlegible for the rest. */
+:root[data-edition="awakened"] {
+  --font-display: 'Fraunces', Georgia, serif; --font-name: var(--font-display);
+  --font-label: 'Atkinson Hyperlegible', system-ui, sans-serif; --font-num: var(--font-label); --font-dark-trait: var(--font-label);
+  --font-serif: var(--font-label);
+  --parchment-100: #f7f7f4; --parchment-200: #eeeef0; --parchment-300: #e3e4ea;
+  --ink-900: #12141a; --ink-700: #23262e; --ink-500: #4c5160; --ink-300: #5c6172;
+  --gold-700: #2f3480; --gold-600: #3a3f9a; --gold-500: #8a8fc4; --gold-400: #f0c766; --gold-300: #f0c766; --gold-200: #f5d98f; --gold-100: #faeac0;
+  --indigo-900: #12141a;
+  --blood-500: #b3261e; --status-ok: #2e7d32;
+  --tex-ink-veil: #23284a;
+  --grad-gold: linear-gradient(#f0c766, #f0c766); --grad-gold-soft: linear-gradient(#f0c766, #f0c766);
+  --surface-card: #ffffff; --border-soft: rgba(35,40,74,.18); --dot-filled: #3a3f9a;
+  --sel: rgba(58,63,154,.1); --ring-focus: 0 0 0 3px rgba(58,63,154,.4);
+  --on-dark: #eef0f8; --on-dark-muted: #c6cadd; --on-dark-dim: #c6cadd; --on-dark-label: #c6cadd;
+  --gold-line-dim: rgba(240,199,102,.35);
+  --backdrop: #1b1f2e;
+  --page-bg: #f7f7f4;
+  --frame-line: transparent; --frame-w: 0px; --frame-gap: transparent; --frame-inner: transparent;
+  --panel-ring: rgba(35,40,74,.12);
+  --jewel: #23284a;
+  --rule: #c9cbd6;
+  --tab-on-bg: #3a3f9a; --tab-on-ink: #ffffff; --tab-on-border: #3a3f9a;
+  --dot-empty: #8a8fc4;
+  --tip-bg: #23284a;
+}
+:root[data-edition="awakened"] h1 { font-weight: 700; letter-spacing: 0; }
+:root[data-edition="awakened"] :is(.corner, .ornament) { display: none; }
+:root[data-edition="awakened"] .mast { margin-bottom: 22px; }
+:root[data-edition="awakened"] h2 span::before, :root[data-edition="awakened"] h2 span::after { content: none; }
+:root[data-edition="awakened"] .sheet { border-radius: 14px; }
+:root[data-edition="awakened"] :is(.panel, dialog, .themepop, .menupop, .editbar) { border-radius: 10px; }
+:root[data-edition="awakened"] .panel.ink { box-shadow: 0 8px 24px rgba(14,12,18,.25); }
+:root[data-edition="awakened"] :is(.btn, .step, .seg button, .ic) { border-radius: 8px; }
+:root[data-edition="awakened"] :is(.portrait, .frame) { border-radius: 10px; }
+:root[data-edition="awakened"][data-mode="dark"], :root[data-edition="awakened"][data-mode="auto"][data-theme="dark"] {
+  --parchment-100: #1f2333; --parchment-200: #181b27; --parchment-300: #262b3d;
+  --ink-900: #f5f6fa; --ink-700: #e4e6ee; --ink-500: #b0b5c6; --ink-300: #9ba1b5;
+  --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #5a6096; --gold-200: #9ea4ff;
+  --blood-500: #f2867c; --status-ok: #8fc79a;
+  --surface-card: #1f2333; --border-soft: rgba(158,164,255,.22); --dot-filled: #9ea4ff;
+  --sel: rgba(158,164,255,.16); --ring-focus: 0 0 0 3px rgba(158,164,255,.45);
+  --page-bg: #181b27; --panel-ring: rgba(158,164,255,.18); --jewel: #262c4d; --tex-ink-veil: #262c4d;
+  --rule: #343a52; --dot-empty: #5a6096; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
+  --backdrop: #0d0f17;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-edition="awakened"][data-mode="auto"]:not([data-theme="light"]) {
+    --parchment-100: #1f2333; --parchment-200: #181b27; --parchment-300: #262b3d;
+    --ink-900: #f5f6fa; --ink-700: #e4e6ee; --ink-500: #b0b5c6; --ink-300: #9ba1b5;
+    --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #5a6096; --gold-200: #9ea4ff;
+    --blood-500: #f2867c; --status-ok: #8fc79a;
+    --surface-card: #1f2333; --border-soft: rgba(158,164,255,.22); --dot-filled: #9ea4ff;
+    --sel: rgba(158,164,255,.16); --ring-focus: 0 0 0 3px rgba(158,164,255,.45);
+    --page-bg: #181b27; --panel-ring: rgba(158,164,255,.18); --jewel: #262c4d; --tex-ink-veil: #262c4d;
+    --rule: #343a52; --dot-empty: #5a6096; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
+    --backdrop: #0d0f17;
+  }
+}
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html { scroll-padding-top: 20px; background: #0e0c12; }
