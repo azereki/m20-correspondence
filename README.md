@@ -35,6 +35,12 @@ Asking Claude to fill the JSON from your existing sheet or PDF works well. Chara
 
 Health, current Willpower, Quintessence, Paradox and uploaded images are kept per viewer in the browser. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image file published alongside the page, or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
+**Themes**
+
+Both looks from the design system are built in: **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels). Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet. **Auto** follows the viewer's system setting.
+
+To set the default a character's sheet opens with, add `"theme": { "edition": "35th", "mode": "auto" }` to the JSON (`edition` is `20th` or `35th`; `mode` is `auto`, `light` or `dark`). A viewer's own choice still wins.
+
 **Rolling**
 
 Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
