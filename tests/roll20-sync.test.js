@@ -201,6 +201,8 @@ test('posts safe lines only', async () => {
   const bad = [
     ['!corr1 p ' + SECRET + ' bye ada', '/w gm <b>hi</b>'],
     ['!corr1 p ' + SECRET + ' state ada {"x":1}'],
+    ['corr1 ' + SECRET + ' ack ada'],
+    ['!corr1 p ' + SECRET + ' bye ada', 'corr1 ' + SECRET + ' row -Mx ada %7B%7D'],
     ['hello'],
     [],
     'not an array'

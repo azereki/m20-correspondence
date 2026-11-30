@@ -236,8 +236,13 @@
   // Answers once the lines are posted. While a request for the same key still
   // waits in the queue, a newer one takes its place; the older is answered with
   // the newer's outcome, marked superseded.
+  // Only Mod commands: a reply-shaped line (no "!") would show in the game's chat.
+  function isCommand(line) {
+    return CorrSync.isSafeLine(line) && line.indexOf('!corr1 ') === 0;
+  }
+
   function syncPost(lines, key, answer) {
-    if (!Array.isArray(lines) || !lines.length || !lines.every(CorrSync.isSafeLine)) {
+    if (!Array.isArray(lines) || !lines.length || !lines.every(isCommand)) {
       answer({ ok: false, error: 'Refused to post a table sync line that is not in the safe format.' });
       return;
     }
