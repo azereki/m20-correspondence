@@ -1,10 +1,13 @@
-# Every pull request describes its change for players in a changes/ fragment (see changes/README.md)
-# instead of editing CHANGELOG.md, so parallel pull requests never conflict over it, and only the
-# maintainer picks the version, in a release pull request from Prepare release (branch release-v*).
+# Every pull request describes its change for players in a fragment instead of editing
+# CHANGELOG.md, so parallel pull requests never conflict over it, and only the maintainer picks
+# the version, in a release pull request from Prepare release (branch release-v*).
+# Which fragment depends on the track the change is in (scripts/tracks.mjs, changes/README.md):
+#   extension  changes/<branch-name>.md, folded into CHANGELOG.md by the next release
+#   site       changes/site/<branch-name>.md, shown on the site's changelog page once it merges
 # Outside release pull requests this fails when:
 #   - manifest.json's version changes (always; the maintainer sets it when releasing)
-#   - CHANGELOG.md is edited, or no fragment is added, unless the pull request is labelled
-#     no-changelog (tests, CI, contributor docs, or a maintainer fixing an old entry)
+#   - CHANGELOG.md is edited, or a track is touched without its fragment, unless the pull request
+#     is labelled no-changelog (a maintainer fixing an old entry, or a change players won't notice)
 name: Changelog entry
 
 on:
@@ -21,7 +24,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Adds a fragment and leaves the version alone
+      - name: Adds its fragments and leaves the version alone
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_REF: ${{ github.head_ref }}
@@ -37,19 +40,5 @@ jobs:
             echo "::error::Don't change the version in manifest.json ($old → $new). The maintainer picks the version when releasing; add a changes/ fragment instead (see changes/README.md)."
             failed=1
           fi
-          if [[ ",$LABELS," == *",no-changelog,"* ]]; then
-            echo "Labelled no-changelog, so no fragment is needed."; exit $failed
-          fi
-          changed=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD)
-          if grep -qx CHANGELOG.md <<<"$changed"; then
-            echo "::error::Don't edit CHANGELOG.md. Describe the change in changes/<branch-name>.md; a release folds the fragments into CHANGELOG.md."
-            failed=1
-          fi
-          fragments=$(grep -E '^changes/.+\.md$' <<<"$changed" | grep -vx changes/README.md || true)
-          if [ -z "$fragments" ]; then
-            echo "::error::Add a changelog fragment, changes/<branch-name>.md, that describes this change for players (see changes/README.md). If players won't notice it, ask the maintainer to label the pull request no-changelog."
-            failed=1
-          else
-            echo "Fragments: $fragments"
-          fi
+          git diff --name-status "$BASE"...HEAD | node scripts/tracks.mjs check || failed=1
           exit $failed
