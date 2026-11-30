@@ -22,7 +22,7 @@ jobs:
         run: node scripts/changelog.mjs check
 
       - name: Unit tests
-        run: node --test tests/m20.test.js
+        run: node --test tests/m20.test.js tests/issue-check.test.mjs
 
       - name: Sample character matches the format
         run: npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
