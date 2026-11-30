@@ -1,0 +1,183 @@
+/*
+ * Content script for the Roll20 game page (app.roll20.net/editor).
+ * Types the command into Roll20's own chat box, clicks Send, then watches the
+ * chat log for the inline roll and reads the individual dice back.
+ */
+(function () {
+  'use strict';
+  if (window.__correspondenceLoaded) return;
+  window.__correspondenceLoaded = true;
+  var api = globalThis.browser || globalThis.chrome;
+
+  var SEL_INPUT = ['#textchat-input textarea', 'textarea#textchat-input', '#textchat-input [contenteditable="true"]'];
+  var SEL_SEND = ['#textchat-input .btn', '#textchat-input button[type="submit"]', '#textchat-input button'];
+  var SEL_LOG = ['#textchat .content', '.textchatcontainer .content', '#textchat', '.textchatcontainer'];
+  var ROLL_TIMEOUT_MS = 25000;
+
+  function first(list) {
+    for (var i = 0; i < list.length; i++) {
+      var el = document.querySelector(list[i]);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function status() {
+    return { chat: !!first(SEL_INPUT), send: !!first(SEL_SEND), log: !!first(SEL_LOG), title: document.title };
+  }
+
+  function postToChat(text) {
+    var input = first(SEL_INPUT);
+    var send = first(SEL_SEND);
+    if (!input || !send) {
+      throw new Error('Could not find the Roll20 chat box. Wait for the game to finish loading, then try again.');
+    }
+    var editable = input.isContentEditable;
+    var draft = editable ? input.textContent : input.value;
+    if (editable) input.textContent = text; else input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    send.click();
+    // Put back whatever the player had half-typed.
+    if (editable) input.textContent = draft; else input.value = draft;
+  }
+
+  function rollTitle(span) {
+    return span.getAttribute('original-title') || span.getAttribute('data-original-title') || span.getAttribute('title') || '';
+  }
+
+  function clip(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+
+  // Resolves with the dice from the first chat message, posted after the
+  // request was sent, whose inline rolls hold exactly `pool` dice. Roll20 can
+  // fill in tooltips after the rolls are inserted, so new rolls are re-checked
+  // on DOM changes and on a timer until they parse or the wait times out.
+  function waitForRoll(pool, tag) {
+    return new Promise(function (resolve, reject) {
+      var scope = document.getElementById('textchat') || first(SEL_LOG);
+      if (!scope) return reject(new Error('Could not find the Roll20 chat log.'));
+      var before = new Set(Array.prototype.slice.call(scope.querySelectorAll('.inlinerollresult')));
+      var msgsBefore = scope.querySelectorAll('.message').length;
+      var startHidden = document.visibilityState;
+      var lastTitle = '';
+      var lastAttrs = '';
+      var tagged = 0;
+      var done = false;
+      var timer, ticker, observer;
+
+      function finish(ok, value) {
+        if (done) return;
+        done = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        clearInterval(ticker);
+        if (ok) resolve(value); else reject(value);
+      }
+
+      // Groups the new inline rolls by chat message and resolves with the
+      // first message whose rolls, taken together, hold exactly `pool` dice.
+      // Works for one [[1d10]] per die and for a single [[Nd10]] roll.
+      function check() {
+        if (done) return;
+        var groups = [];
+        var byMsg = new Map();
+        Array.prototype.forEach.call(scope.querySelectorAll('.inlinerollresult'), function (s) {
+          if (before.has(s)) return;
+          var msg = s.closest('.message') || s.parentElement;
+          if (!byMsg.has(msg)) { byMsg.set(msg, []); groups.push(msg); }
+          byMsg.get(msg).push(s);
+        });
+        for (var g = 0; g < groups.length; g++) {
+          var spans = byMsg.get(groups[g]);
+          var dice = [];
+          var complete = true;
+          var mine = 0;
+          for (var i = 0; i < spans.length; i++) {
+            var title = rollTitle(spans[i]);
+            lastTitle = title;
+            lastAttrs = Array.prototype.map.call(spans[i].attributes, function (a) { return a.name; }).join(',');
+            if (M20.stripTags(title).indexOf(tag) < 0) { complete = false; continue; }
+            mine++;
+            var parsed = M20.parseRollTitle(title);
+            if (!parsed) { complete = false; break; }
+            dice = dice.concat(parsed.dice);
+          }
+          tagged = Math.max(tagged, mine);
+          if (complete && dice.length === pool) {
+            finish(true, { dice: dice, roll20Total: null });
+            return;
+          }
+        }
+      }
+
+      observer = new MutationObserver(check);
+      observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'original-title', 'data-original-title'] });
+      ticker = setInterval(check, 500);
+      timer = setTimeout(function () {
+        check();
+        if (done) return;
+        var msgs = scope.querySelectorAll('.message');
+        var newRolls = Array.prototype.filter.call(scope.querySelectorAll('.inlinerollresult'), function (s) { return !before.has(s); }).length;
+        var last = msgs.length ? msgs[msgs.length - 1] : null;
+        var debug = [
+          'tab ' + startHidden + '→' + document.visibilityState,
+          'new messages ' + (msgs.length - msgsBefore),
+          'new rolls ' + newRolls,
+          'tagged ' + tagged + '/' + pool,
+          'roll attrs [' + lastAttrs + ']',
+          'tooltip "' + clip(M20.stripTags(lastTitle), 120) + '"',
+          'last message "' + clip(last && last.textContent, 100) + '"'
+        ].join('; ');
+        finish(false, new Error('The roll was sent but its result did not show up in chat within 25 seconds. Debug: ' + debug));
+      }, ROLL_TIMEOUT_MS);
+      check();
+    });
+  }
+
+  function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function doRoll(request, settings) {
+    var built = M20.buildRoll(request, settings);
+    var waiting = waitForRoll(built.meta.pool, built.meta.tag);
+    postToChat(built.command);
+    return waiting.then(function (raw) {
+      var res = M20.evaluate(raw.dice, built.meta);
+      var out = Object.assign({ meta: built.meta, dice: raw.dice, roll20Total: raw.roll20Total, text: M20.outcomeText(res, built.meta) }, res);
+      if (!settings || settings.postOutcome !== false) {
+        return delay(150).then(function () { postToChat(M20.outcomeLine(built.meta, res)); return out; });
+      }
+      return out;
+    });
+  }
+
+  // One roll at a time, so each result is matched to the right request.
+  var queue = Promise.resolve();
+  function enqueue(fn) {
+    var next = queue.then(fn, fn);
+    queue = next.catch(function () {});
+    return next;
+  }
+
+  api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || msg.target !== 'roll20') return;
+    if (msg.type === 'status') {
+      sendResponse({ ok: true, status: status() });
+      return;
+    }
+    var job;
+    if (msg.type === 'roll') {
+      job = function () { return doRoll(msg.request, msg.settings); };
+    } else if (msg.type === 'emote') {
+      job = function () { postToChat(M20.buildEmote(msg.request, msg.settings)); return { posted: true }; };
+    } else {
+      return;
+    }
+    enqueue(job).then(
+      function (result) { sendResponse({ ok: true, result: result }); },
+      function (err) { sendResponse({ ok: false, error: String((err && err.message) || err) }); }
+    );
+    return true;
+  });
+})();

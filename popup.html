@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Correspondence</title>
+<style>
+  body { margin: 0; width: 300px; font: 13px/1.45 system-ui, sans-serif; background: #f4ecd8; color: #2e2419; }
+  header { background: linear-gradient(165deg,#2a2350,#1e1a3c 60%,#141127); color: #e8cf85; padding: 10px 14px; font: 700 14px/1.2 Georgia, serif; letter-spacing: .08em; border-bottom: 2px solid #c9a227; }
+  header small { color: #ddd2bd; font-weight: 400; letter-spacing: 0; margin-left: 6px; }
+  main { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .status { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #b9c4c9; border-radius: 6px; background: #fff; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex: none; background: #9aa7ad; }
+  .ok .dot { background: #2e8b57; } .warn .dot { background: #d08a1f; }
+  .status small { display: block; color: #5d6e75; }
+  label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  button { font: inherit; padding: 7px 10px; border: 1px solid #8a6d1e; background: #fbf7ec; color: #2e2419; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #ecddc0; }
+  #msg { color: #5d6e75; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<header>Correspondence <small>sheet → Roll20</small></header>
+<main>
+  <div class="status" id="status"><span class="dot"></span><div><b id="statusText">Checking…</b><small id="statusSub"></small></div></div>
+  <label><input type="checkbox" id="enabled"> Bridge on</label>
+  <label><input type="checkbox" id="postOutcome"> Post the success count after each roll</label>
+  <label><input type="checkbox" id="whisperDefault"> Whisper rolls to the GM by default</label>
+  <button id="test">Send a test line to Roll20 chat</button>
+  <div id="msg"></div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

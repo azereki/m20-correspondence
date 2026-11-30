@@ -1,0 +1,79 @@
+{
+  "id": "sample-ada-wren",
+  "name": "Ada Wren",
+  "subtitle": "Sample character · Verbena",
+  "fields": {
+    "Player": "Your name",
+    "Chronicle": "Your chronicle",
+    "Concept": "Night-shift nurse and hedge herbalist",
+    "Nature": "Caregiver",
+    "Demeanor": "Traditionalist",
+    "Essence": "Primordial",
+    "Affiliation": "Verbena",
+    "Sect": "Twisters of Fate",
+    "Cabal": "The Lantern House"
+  },
+  "attributes": {
+    "Physical": { "Strength": 2, "Dexterity": 2, "Stamina": 3 },
+    "Social": { "Charisma": 3, "Manipulation": 2, "Appearance": 2 },
+    "Mental": { "Perception": 3, "Intelligence": 3, "Wits": 2 }
+  },
+  "abilities": {
+    "Talents": { "Alertness": 2, "Art": 0, "Athletics": 1, "Awareness": 3, "Brawl": 0, "Empathy": 3, "Expression": 1, "Intimidation": 0, "Leadership": 0, "Streetwise": 1, "Subterfuge": 0 },
+    "Skills": { "Crafts": 2, "Drive": 1, "Etiquette": 0, "Firearms": 0, "Martial Arts": 0, "Meditation": 2, "Melee": 1, "Research": 1, "Stealth": 0, "Survival": 2, "Technology": 0 },
+    "Knowledges": { "Academics": 0, "Computer": 0, "Cosmology": 1, "Enigmas": 0, "Esoterica": 2, "Investigation": 0, "Law": 0, "Medicine": 4, "Occult": 2, "Politics": 0, "Science": 1 }
+  },
+  "otherTraits": [{ "name": "Herbalism", "value": 2, "group": "Knowledges" }],
+  "specialties": { "Medicine": "Emergency care" },
+  "spheres": { "Correspondence": 0, "Entropy": 0, "Forces": 0, "Life": 2, "Matter": 0, "Mind": 1, "Prime": 1, "Spirit": 1, "Time": 0 },
+  "affinity": "Life",
+  "arete": 2,
+  "willpower": 6,
+  "quintessence": 3,
+  "paradox": 0,
+  "backgrounds": { "Avatar": 2, "Mentor": 2, "Node": 1, "Allies": 1 },
+  "resonance": { "Dynamic": 1, "Entropic": 0, "Static": 0 },
+  "resonanceNote": "Dynamic (Green / Restless)",
+  "merits": [{ "name": "Medical Training", "type": "Mental", "cost": 1 }],
+  "flaws": [{ "name": "Soft-Hearted", "type": "Mental", "cost": 1 }],
+  "freebieNote": "Sample spread, not a legal build check",
+  "pools": [
+    { "pool": "Intelligence + Medicine", "tip": "Diagnosing and treating injuries." },
+    { "pool": "Perception + Awareness", "tip": "Sensing magick, spirits, or something wrong nearby." },
+    { "pool": "Charisma + Empathy", "tip": "Reading and calming someone in distress." }
+  ],
+  "focus": {
+    "paradigm": "The body knows how to heal; magick is the old way of reminding it.",
+    "practices": ["Witchcraft", "Medicine-Work"],
+    "instruments": ["Herbs and poultices", "Blood (a drop, freely given)", "Touch", "Songs her grandmother taught her"]
+  },
+  "rotes": [
+    { "name": "Knit the Wound", "spheres": "Life 2", "highest": 2, "type": "coincidental", "effect": "Heals one level of bashing or lethal damage per success, passed off as good first aid." },
+    { "name": "Read the Room", "spheres": "Mind 1", "highest": 1, "type": "coincidental", "effect": "Senses the surface emotions of everyone nearby." }
+  ],
+  "wonders": [{ "name": "Grandmother’s sewing kit", "type": "Talisman", "rating": 2, "effect": "Stores one point of Quintessence for healing Effects." }],
+  "combat": {
+    "weapons": [
+      { "name": "Pocketknife", "attack": "Dexterity + Melee", "difficulty": 4, "damage": "Strength + 1", "damageType": "L", "range": "", "rate": "", "clip": "", "conceal": "P", "note": "Sample stats; check the book’s weapons chart." }
+    ],
+    "armor": { "class": "None", "rating": 0, "penalty": 0 },
+    "maneuvers": [
+      { "name": "Punch", "roll": "Dexterity + Brawl", "difficulty": 6, "damage": "Strength", "effect": "Bashing damage" }
+    ]
+  },
+  "story": {
+    "description": { "Age": "34", "Apparent Age": "30s", "Age of Awakening": "19", "Hair": "Dark, braided", "Eyes": "Grey", "Avatar": "A barn owl that only she can see" },
+    "expandedBackgrounds": { "Mentor": "Mother Hesketh, a Verbena midwife who still writes letters by hand.", "Node": "The herb garden behind the Lantern House." },
+    "awakening": "Kept a stranger’s heart beating through a twelve-minute ambulance ride with nothing but her hands and a song.",
+    "goals": "Keep the Lantern House standing. Find out who is buying up the old remedy books.",
+    "seekings": "",
+    "quiets": "",
+    "history": "",
+    "possessions": { "gear": ["Nurse’s bag", "Herb pouch", "Phone"], "equipment": ["A rusted Volvo estate"], "familiar": "", "grimoire": "Her grandmother’s recipe book." },
+    "chantry": { "location": "The Lantern House", "description": "A rented terrace above a laundrette, shared by the cabal." }
+  },
+  "experience": { "total": 0, "log": [] },
+  "portrait": "",
+  "token": "",
+  "tips": {}
+}

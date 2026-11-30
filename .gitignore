@@ -1,0 +1,12 @@
+node_modules/
+web-ext-artifacts/
+/dist/
+/site-dist/
+tests/e2e/*.pem
+tests/e2e/*.png
+# Real characters stay local; only the sample sheet is published.
+sheet/characters/private/
+sheet/dist/*
+!sheet/dist/sample-ada-wren.html
+*.zip
+*.xpi

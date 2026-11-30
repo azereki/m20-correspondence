@@ -1,0 +1,88 @@
+# Signs Correspondence with Mozilla (unlisted, private), publishes a GitHub
+# release, and updates the GitHub Pages install page plus the updates.json
+# Firefox/Zen use for automatic updates.
+#
+# Release: bump "version" in manifest.json, commit, then push a matching tag:
+#   git tag v0.1.1 && git push origin v0.1.1
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   AMO_JWT_ISSUER, AMO_JWT_SECRET  (addons.mozilla.org → Developer Hub → Manage API Keys)
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag matches manifest.json
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest.json version $VERSION"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: node --test tests/m20.test.js
+
+      - name: Lint for Firefox
+        run: npx --yes web-ext@8 lint --self-hosted
+
+      - name: Sign with Mozilla (unlisted)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets first."; exit 1
+          fi
+          npx --yes web-ext@8 sign --channel=unlisted --artifacts-dir dist --approval-timeout 3600000
+          XPI=$(ls dist/*.xpi | head -1)
+          mv "$XPI" "dist/correspondence-$VERSION.xpi"
+
+      - name: Package for Chrome and Edge
+        run: npx --yes web-ext@8 build --artifacts-dir dist --filename "correspondence-chrome-$VERSION.zip" --overwrite-dest
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "dist/correspondence-$VERSION.xpi" "dist/correspondence-chrome-$VERSION.zip" \
+            --title "Correspondence $VERSION" --generate-notes
+
+      - name: Build the install page and update manifest
+        run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-dist
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
