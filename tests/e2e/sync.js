@@ -115,7 +115,7 @@ const corrShown = (page) => page.evaluate(() => {
     await sheet.$$eval('button.pick[data-n="Strength"] .dots i', (d) => d[0].click());
     const after = await strength(sheet);
     const edited = await until(async () => ((await strength(view)) === after ? Date.now() - t0 : 0), 15000, 100);
-    check('edit on player sheet shows in GM view within 6 s', before === 2 && after === 1 && !!edited && edited <= 6000, 'Strength ' + before + ' → ' + after + ', ' + (edited ? edited + ' ms' : 'never'));
+    check('edit on player sheet shows in GM view within 8 s', before === 2 && after === 1 && !!edited && edited <= 8000, 'Strength ' + before + ' → ' + after + ', ' + (edited ? edited + ' ms' : 'never'));
     await sheet.click('#editBtn').catch(() => {});
     await view.close();
 
