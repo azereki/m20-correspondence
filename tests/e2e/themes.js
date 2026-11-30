@@ -20,7 +20,7 @@ const READABLE = {
   tarot: { name: 'Marcellus', label: 'Jost', body: 'Source Serif 4' },
   awakened: { name: 'Fraunces', label: 'Atkinson Hyperlegible', body: 'Atkinson Hyperlegible' }
 };
-const LABELS = '.cap, .label, th, h3, .tag, .btn, .pillbtn, .themes summary, .tab, .fields label';
+const LABELS = '.cap, .label, th, h3, .tag, .btn, .pillbtn, .themes summary, .tab, .fields label, .portrait .ph, .frame .ph, .fine';
 const TABS = ['traits', 'magick', 'combat', 'story'];
 
 async function open(page, file) {
@@ -86,6 +86,14 @@ function audit() {
     const a = fg[3] * opacity(el);
     const worst = Math.min(...backgrounds(el).map((bg) => ratio(over([fg[0], fg[1], fg[2], a], bg), bg)));
     if (worst < 4.5) out.contrast.push(where(el) + ' "' + text + '" ' + cs.color + ' ' + worst.toFixed(2));
+  });
+  // Empty rating dots are the only sign of an unspent dot: hold them to the 3:1 non-text minimum.
+  out.dots = [];
+  document.querySelectorAll('.sheet .dots i:not(.on)').forEach((el) => {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+    const fg = parse(getComputedStyle(el).borderTopColor)[0]; if (!fg) return;
+    const worst = Math.min(...backgrounds(el.parentElement).map((bg) => ratio(over(fg, bg), bg)));
+    if (worst < 3) out.dots.push(where(el) + ' ' + getComputedStyle(el).borderTopColor + ' ' + worst.toFixed(2));
   });
   return out;
 }
@@ -163,6 +171,8 @@ function audit() {
       document.querySelector('.tab[data-tab="traits"]').click();
       document.querySelector('button.tr.pick').click();
       document.getElementById('result').innerHTML = '<span class="verdict success">2 successes</span><span class="faces"><b class="s">8</b><b>3</b><b class="o">1</b></span>';
+      // Mark bashing, lethal and aggravated damage so every health mark is measured.
+      [1, 2, 3].forEach((n, i) => { for (let k = 0; k < n; k++) document.querySelectorAll('#health .box')[i].click(); });
     });
     const modes = [
       ['light', 'light', {}],
@@ -182,15 +192,23 @@ function audit() {
         check(`${ed} ${label} fonts`, fonts.name.startsWith(want.name) && fonts.body.startsWith(want.body) && [fonts.cap, fonts.th, fonts.trait].every((x) => x.startsWith(want.label)), JSON.stringify(fonts));
         const small = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12.5).map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' ' + getComputedStyle(el).fontSize), LABELS);
         check(`${ed} ${label} label sizes`, small.length === 0, [...new Set(small)].slice(0, 8).join('; '));
-        const italic = [], contrast = [];
+        const faux = await page.evaluate(() => ['h1', 'h2', 'h3', '.btn', '.tab', '.cap', '.tr .n'].flatMap((sel) => {
+          const el = document.querySelector(sel); if (!el) return [];
+          const cs = getComputedStyle(el), fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), w = Number(cs.fontWeight);
+          const ok = [...document.fonts].some((f) => f.status === 'loaded' && f.family.replace(/["']/g, '') === fam && (() => { const [lo, hi = lo] = f.weight.split(' ').map(Number); return w >= lo && w <= hi; })());
+          return ok ? [] : [sel + ' ' + fam + ' ' + w];
+        }));
+        check(`${ed} ${label} no synthetic bold`, faux.length === 0, faux.join('; '));
+        const italic = [], contrast = [], dots = [];
         for (const tab of TABS) {
           await page.evaluate((t) => document.querySelector('.tab[data-tab="' + t + '"]').click(), tab);
           const r = await page.evaluate(audit);
-          italic.push(...r.italic); contrast.push(...r.contrast);
+          italic.push(...r.italic); contrast.push(...r.contrast); dots.push(...r.dots);
         }
         await page.evaluate(() => document.querySelector('.tab[data-tab="traits"]').click());
         check(`${ed} ${label} no italics`, italic.length === 0, [...new Set(italic)].slice(0, 6).join('; '));
         check(`${ed} ${label} contrast`, contrast.length === 0, '\n      ' + [...new Set(contrast)].slice(0, 12).join('\n      '));
+        check(`${ed} ${label} empty dots visible`, dots.length === 0, '\n      ' + [...new Set(dots)].slice(0, 6).join('\n      '));
         const bg = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.sheet')); return s.backgroundColor + ' ' + s.backgroundImage + ' ' + getComputedStyle(document.body).color; });
         if (mode === 'dark') nightBg = bg;
         else if (mode === 'auto') check(`${ed} ${label} is night`, bg === nightBg, bg + ' vs ' + nightBg);

@@ -6,7 +6,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Ada Wren</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&family=Marcellus&family=Jost:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&family=Marcellus&family=Jost:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 /* VOICE: occult-literary codex, restrained UI copy.
    IDEA: the M20 four-page character sheet as a gilt codex, one page per tab.
@@ -105,6 +105,7 @@
 :root:is([data-edition="tarot"], [data-edition="awakened"]) :is(.pillbtn, .themes summary) { font-size: 12.5px; letter-spacing: .06em; }
 :root:is([data-edition="tarot"], [data-edition="awakened"]) .tab { font-size: 13.5px; letter-spacing: .08em; }
 :root:is([data-edition="tarot"], [data-edition="awakened"]) .ic.armed { font-size: 12.5px; }
+:root:is([data-edition="tarot"], [data-edition="awakened"]) :is(.portrait .ph, .frame .ph, .fine) { font-size: 12.5px; }
 :root:is([data-edition="tarot"], [data-edition="awakened"]) .tr .n em { color: var(--ink-500); }
 :root:is([data-edition="tarot"], [data-edition="awakened"]) .fl .k { flex: none; font-family: var(--font-label); font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-700); }
 @media (max-width: 760px) {
@@ -140,11 +141,12 @@
   --tip-bg: #17131d;
 }
 :root[data-edition="tarot"] h1 { font-weight: 400; letter-spacing: .03em; }
+:root[data-edition="tarot"] h2 { font-weight: 400; }
 :root[data-edition="tarot"] .ink .ornament { color: var(--gold-400); }
 :root[data-edition="tarot"][data-mode="dark"], :root[data-edition="tarot"][data-mode="auto"][data-theme="dark"] {
   --parchment-100: #1d1826; --parchment-200: #15121b; --parchment-300: #241d30;
   --ink-900: #f7f3fa; --ink-700: #e9e4ee; --ink-500: #bdb4c9; --ink-300: #a79fb3;
-  --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0;
+  --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0; --purple-300: #b48ae0;
   --blood-500: #e0776d; --status-ok: #8fb07a;
   --surface-card: #1d1826; --border-soft: rgba(198,163,240,.28); --dot-filled: #c6a3f0;
   --sel: rgba(198,163,240,.16); --ring-focus: 0 0 0 3px rgba(198,163,240,.45);
@@ -157,7 +159,7 @@
   :root[data-edition="tarot"][data-mode="auto"]:not([data-theme="light"]) {
     --parchment-100: #1d1826; --parchment-200: #15121b; --parchment-300: #241d30;
     --ink-900: #f7f3fa; --ink-700: #e9e4ee; --ink-500: #bdb4c9; --ink-300: #a79fb3;
-    --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0;
+    --gold-700: #c6a3f0; --gold-600: #c6a3f0; --gold-500: #d8b85c; --gold-200: #c6a3f0; --purple-300: #b48ae0;
     --blood-500: #e0776d; --status-ok: #8fb07a;
     --surface-card: #1d1826; --border-soft: rgba(198,163,240,.28); --dot-filled: #c6a3f0;
     --sel: rgba(198,163,240,.16); --ring-focus: 0 0 0 3px rgba(198,163,240,.45);
@@ -174,7 +176,7 @@
   --font-serif: var(--font-label);
   --parchment-100: #f7f7f4; --parchment-200: #eeeef0; --parchment-300: #e3e4ea;
   --ink-900: #12141a; --ink-700: #23262e; --ink-500: #4c5160; --ink-300: #5c6172;
-  --gold-700: #2f3480; --gold-600: #3a3f9a; --gold-500: #8a8fc4; --gold-400: #f0c766; --gold-300: #f0c766; --gold-200: #f5d98f; --gold-100: #faeac0;
+  --gold-700: #2f3480; --gold-600: #3a3f9a; --gold-500: #6d72b0; --gold-400: #f0c766; --gold-300: #f0c766; --gold-200: #f5d98f; --gold-100: #faeac0;
   --indigo-900: #12141a;
   --blood-500: #b3261e; --status-ok: #2e7d32;
   --tex-ink-veil: #23284a;
@@ -190,10 +192,12 @@
   --jewel: #23284a;
   --rule: #c9cbd6;
   --tab-on-bg: #3a3f9a; --tab-on-ink: #ffffff; --tab-on-border: #3a3f9a;
-  --dot-empty: #8a8fc4;
+  --dot-empty: #6d72b0;
   --tip-bg: #23284a;
 }
 :root[data-edition="awakened"] h1 { font-weight: 700; letter-spacing: 0; }
+:root[data-edition="awakened"] .tr .n { font-weight: 700; }
+:root[data-edition="awakened"] .tr.zero .n { font-weight: 400; }
 :root[data-edition="awakened"] :is(.corner, .ornament) { display: none; }
 :root[data-edition="awakened"] .mast { margin-bottom: 22px; }
 :root[data-edition="awakened"] h2 span::before, :root[data-edition="awakened"] h2 span::after { content: none; }
@@ -205,24 +209,24 @@
 :root[data-edition="awakened"][data-mode="dark"], :root[data-edition="awakened"][data-mode="auto"][data-theme="dark"] {
   --parchment-100: #1f2333; --parchment-200: #181b27; --parchment-300: #262b3d;
   --ink-900: #f5f6fa; --ink-700: #e4e6ee; --ink-500: #b0b5c6; --ink-300: #9ba1b5;
-  --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #5a6096; --gold-200: #9ea4ff;
+  --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #8a90c8; --gold-200: #9ea4ff; --purple-300: #b9a6ff;
   --blood-500: #f2867c; --status-ok: #8fc79a;
   --surface-card: #1f2333; --border-soft: rgba(158,164,255,.22); --dot-filled: #9ea4ff;
   --sel: rgba(158,164,255,.16); --ring-focus: 0 0 0 3px rgba(158,164,255,.45);
   --page-bg: #181b27; --panel-ring: rgba(158,164,255,.18); --jewel: #262c4d; --tex-ink-veil: #262c4d;
-  --rule: #343a52; --dot-empty: #5a6096; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
+  --rule: #343a52; --dot-empty: #8a90c8; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
   --backdrop: #0d0f17;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-edition="awakened"][data-mode="auto"]:not([data-theme="light"]) {
     --parchment-100: #1f2333; --parchment-200: #181b27; --parchment-300: #262b3d;
     --ink-900: #f5f6fa; --ink-700: #e4e6ee; --ink-500: #b0b5c6; --ink-300: #9ba1b5;
-    --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #5a6096; --gold-200: #9ea4ff;
+    --gold-700: #9ea4ff; --gold-600: #9ea4ff; --gold-500: #8a90c8; --gold-200: #9ea4ff; --purple-300: #b9a6ff;
     --blood-500: #f2867c; --status-ok: #8fc79a;
     --surface-card: #1f2333; --border-soft: rgba(158,164,255,.22); --dot-filled: #9ea4ff;
     --sel: rgba(158,164,255,.16); --ring-focus: 0 0 0 3px rgba(158,164,255,.45);
     --page-bg: #181b27; --panel-ring: rgba(158,164,255,.18); --jewel: #262c4d; --tex-ink-veil: #262c4d;
-    --rule: #343a52; --dot-empty: #5a6096; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
+    --rule: #343a52; --dot-empty: #8a90c8; --tab-on-bg: #9ea4ff; --tab-on-ink: #12141a; --tab-on-border: #9ea4ff;
     --backdrop: #0d0f17;
   }
 }
