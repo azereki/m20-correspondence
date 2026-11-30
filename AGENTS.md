@@ -97,7 +97,7 @@ Run what CI runs and fix anything that fails:
 
 ```sh
 node scripts/changelog.mjs check
-node --test tests/m20.test.js tests/sync.test.js tests/mod.test.js tests/issue-check.test.mjs
+node --test tests/m20.test.js tests/sync.test.js tests/mod.test.js tests/background.test.js tests/issue-check.test.mjs
 npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
 node sheet/build.mjs
 node scripts/make-site.mjs

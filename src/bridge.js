@@ -3,7 +3,9 @@
  * talks to it with window.postMessage; this script forwards the request to the
  * extension and posts the answer back to the page.
  *
- *   page -> { source: 'correspondence:sheet', id, type: 'hello'|'status'|'roll'|'rollStart'|'rollResult'|'emote', request }
+ *   page -> { source: 'correspondence:sheet', id, type: 'hello'|'status'|'roll'|'rollStart'|'rollResult'|'emote'
+ *             |'syncSheet'|'syncState'|'syncBye'|'syncStatus' (table sync, open sheets)
+ *             |'tableOpen'|'tableKeep'|'tablePoll'|'tableGet'|'tableResend'|'tableRemove'|'tableClose' (the GM's Table), request }
  *   ext  -> { source: 'correspondence:ext',   id, type: 'hello'|'response', ok, result, error, ... }
  */
 (function () {
@@ -13,7 +15,11 @@
 
   var IN = 'correspondence:sheet';
   var OUT = 'correspondence:ext';
-  var ALLOWED = { status: 1, roll: 1, emote: 1, rollStart: 1, rollResult: 1 };
+  var ALLOWED = {
+    status: 1, roll: 1, emote: 1, rollStart: 1, rollResult: 1,
+    syncSheet: 1, syncState: 1, syncBye: 1, syncStatus: 1,
+    tableOpen: 1, tableKeep: 1, tablePoll: 1, tableGet: 1, tableResend: 1, tableRemove: 1, tableClose: 1
+  };
   var api = globalThis.browser || globalThis.chrome;
   var version = api.runtime.getManifest().version;
 
