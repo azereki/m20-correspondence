@@ -440,3 +440,12 @@ test('the Mod file is pure ASCII, so it pastes into the Roll20 script editor int
   const at = raw.findIndex((b) => b > 0x7f);
   assert.strictEqual(at, -1, 'non-ASCII byte at offset ' + at);
 });
+
+test('a character with an empty name is stored under its id', () => {
+  const m = load();
+  const lines = S.playerLines.sheet(PS, 'ada-wren', '', S.split(blob(1)));
+  assert.strictEqual(lines[0].split(' ').length, 6);
+  m.sendAll('p1', lines);
+  assert.deepStrictEqual(m.texts(), [`corr1 ${PS} ack ada-wren`]);
+  assert.strictEqual(m.state.Correspondence.chars.p1['ada-wren'].name, 'ada-wren');
+});

@@ -198,7 +198,8 @@
     sheet: function (secret, charId, name, pieces) {
       need(SECRET_RE, secret, 'secret');
       need(ID_RE, charId, 'character id');
-      var lines = ['!corr1 p ' + secret + ' meta ' + charId + ' ' + enc(clipName(name))];
+      // An empty name would leave the meta line one token short, so the id stands in.
+      var lines = ['!corr1 p ' + secret + ' meta ' + charId + ' ' + enc(clipName(name || '') || charId)];
       pieces.forEach(function (piece, i) {
         lines.push('!corr1 p ' + secret + ' sheet ' + charId + ' ' + (i + 1) + '/' + pieces.length + ' ' + piece);
       });

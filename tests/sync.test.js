@@ -146,6 +146,13 @@ test('a 500-entry experience log syncs', async () => {
   assert.deepStrictEqual(await S.unpackSheet(pieces.join('')), copy);
 });
 
+test('an empty name sends the character id in the meta line', () => {
+  const meta = S.playerLines.sheet('abc', 'ada-wren', '', ['a'])[0];
+  assert.strictEqual(meta, '!corr1 p abc meta ada-wren ada-wren');
+  assert.strictEqual(meta.split(' ').length, 6);
+  assert.ok(S.isSafeLine(meta));
+});
+
 test('names with lone surrogates or an emoji at the 80 boundary still encode', () => {
   const emoji = 'a'.repeat(79) + '\u{1F600}';
   const meta = S.playerLines.sheet('abc', 'x', emoji, ['a'])[0];
