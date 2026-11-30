@@ -81,7 +81,7 @@ async function roll20Status() {
 
 async function relay(type, request) {
   const settings = await getSettings();
-  if (!settings.enabled) return { ok: false, error: 'The Roll20 bridge is switched off in the extension popup.' };
+  if (!settings.enabled) return { ok: false, delivery: type === 'rollResult' ? undefined : 'not-sent', error: 'The Roll20 bridge is switched off in the extension popup.' };
   // A result is collected from the tab that started the roll.
   let tab = null;
   if (type === 'rollResult') {
@@ -90,7 +90,7 @@ async function relay(type, request) {
     if (tab && !/^https:\/\/app\.roll20\.net\/editor/.test(tab.url || '')) tab = null;
     if (!tab) return { ok: false, error: 'The Roll20 tab that made this roll was closed.' };
   } else tab = await findRoll20Tab();
-  if (!tab) return { ok: false, error: 'No Roll20 game tab is open (app.roll20.net/editor).' };
+  if (!tab) return { ok: false, delivery: 'not-sent', error: 'No Roll20 game tab is open (app.roll20.net/editor).' };
   try {
     const resp = await api.tabs.sendMessage(tab.id, { target: 'roll20', type, request, settings });
     if (resp && type === 'rollStart' && resp.ok) resp.tab = tab.id;

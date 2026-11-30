@@ -61,6 +61,14 @@ Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote,
 
 If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab. The sheet says so and waits (up to 10 minutes), and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait. If a roll does fail, the sheet offers the same roll as a chat command to paste by hand; check the Roll20 chat first, since the roll may already be there.
 
+### Spending Quintessence and Willpower
+
+On a magick roll, use the **Quintessence** stepper to select up to three available points. The preview shows difficulty before and after the spend, including the ±3 net modifier cap and the 3–10 difficulty bounds. The separate difficulty modifier costs nothing. For a pool or magick roll, select **Willpower +1** to spend one current point for an uncancellable success. Combat attacks and defenses offer the same choice per action.
+
+The sheet reserves the selected points when you submit. A confirmed result, including a failure or botch, deducts the submitted cost and shows a receipt. You can still edit the tracks. If you correct a reserved resource, review the cost after the result and choose whether to deduct from the corrected balance or keep your correction. Keeping a correction still pays any unedited resource in that roll.
+
+Balances, the latest receipt and one outstanding spend are kept together per character, site and browser profile. Existing viewer balances initialize the record. These values stay outside character exports. On returning to a character the sheet can collect a saved tray ticket from the original Roll20 tab. Combat tickets use **Check result** in the combat console. If a result cannot be retrieved, check chat, then record or dismiss the spend. Copying a fallback command costs nothing. The sheet never resends the roll. A sandbox that blocks browser storage keeps this bookkeeping only while the page is open.
+
 ## Combat console
 
 On the Combat tab, **Combat** opens commands for attacks, defenses, reloads, weapons, initiative and other actions. **Prepare single action** uses the full pool after wounds; **Add to plan** lets you allocate a shared budget. The lowest ordinary action pool, minus wounds once, suggests the budget. Over-budget allocations warn but remain rollable. Separate allowances use their full pool after wounds with an optional adjustment.
