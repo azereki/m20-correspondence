@@ -1,13 +1,5 @@
 # Changelog
 
-## [0.7.0] - 2026-11-30
-
-### Removed
-
-- Remove support for sheets published as Claude artifacts; use the sheet app
-
-[0.7.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.7.0
-
 ## [0.6.0] - 2026-11-30
 
 ### Added

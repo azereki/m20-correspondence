@@ -649,7 +649,9 @@
           "type": "string",
           "enum": [
             "20th",
-            "35th"
+            "35th",
+            "tarot",
+            "awakened"
           ]
         },
         "mode": {

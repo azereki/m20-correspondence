@@ -1,10 +1,22 @@
 # Rebuilds and redeploys the GitHub Pages site (install page, changelog, privacy page, sheet app)
-# from main without making a release: for site, sheet-app and documentation changes.
-# The site keeps offering the latest released add-on, so main's manifest.json must match the
-# newest GitHub release. Run it from the Actions tab (Deploy site → Run workflow).
+# from main without making a release. It runs by itself whenever a change to CHANGELOG.md, the
+# site or the sheet lands on main, so the site's changelog page always matches CHANGELOG.md.
+# You can also run it from the Actions tab (Deploy site → Run workflow).
+# The site keeps offering the latest released add-on, so it deploys only while main's
+# manifest.json version has a GitHub release. After a release pull request merges, the push
+# run skips, and the Release workflow starts this one once it publishes that version.
+# The checks themselves belong to CI, which every change passes before it reaches main.
 name: Deploy site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - CHANGELOG.md
+      - site/**
+      - sheet/**
+      - scripts/make-site.mjs
+      - scripts/changelog.mjs
   workflow_dispatch:
 
 concurrency:
@@ -16,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,35 +38,40 @@ jobs:
           node-version: 22
 
       - name: Match main to the latest release
+        id: gate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./manifest.json').version")
           if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "::error::main is version $VERSION, which has no GitHub release yet. Release it with the Release workflow instead."; exit 1
+            msg="main is version $VERSION, which has no GitHub release yet. The Release workflow deploys the site when it publishes $VERSION."
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "::error::$msg"; exit 1; fi
+            echo "::notice::Skipped: $msg"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASED=$(gh release list --limit 200 --json tagName -q '[.[].tagName] | join(",")')" >> "$GITHUB_ENV"
 
-      - name: Checks
-        run: |
-          node scripts/changelog.mjs check
-          node --test tests/m20.test.js
-
       - name: Fetch the released add-on
+        if: steps.gate.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "v$VERSION" --pattern "correspondence-$VERSION.xpi" --dir dist
 
       - name: Build the site
+        if: steps.gate.outputs.deploy == 'true'
         run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi" --released "$RELEASED"
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.deploy == 'true'
         with:
           path: site-dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

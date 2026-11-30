@@ -1,9 +1,10 @@
 # Signs Correspondence with Mozilla (unlisted, private), publishes a GitHub
-# release, and updates the GitHub Pages install page plus the updates.json
-# Firefox/Zen use for automatic updates.
+# release, and starts Deploy site (pages.yml), which rebuilds the GitHub Pages
+# install page and the updates.json Firefox/Zen use for automatic updates.
 #
-# Release: bump "version" in manifest.json, add its CHANGELOG.md entry
-# (Common Changelog), commit, then push a matching tag or use "Run workflow":
+# Release: run Prepare release (it folds changes/ into CHANGELOG.md and raises
+# manifest.json's version in a pull request), merge that pull request, then use
+# "Run workflow" here or push a matching tag:
 #   git tag v0.1.1 && git push origin v0.1.1
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
@@ -27,6 +28,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
 
@@ -102,22 +104,10 @@ jobs:
           gh release create "v$VERSION" "dist/correspondence-$VERSION.xpi" "dist/correspondence-chrome-$VERSION.zip" \
             --title "Correspondence $VERSION" --notes-file release-notes.md
 
-      - name: Build the install page and update manifest
-        run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi" --released "$RELEASED,v$VERSION"
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site-dist
-
-  pages:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      # Deploy site waits for this run (they share the release concurrency group), then builds
+      # the site from main around the release just published. Dispatching with the workflow
+      # token is one of the few ways it can start another workflow.
+      - name: Deploy the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
