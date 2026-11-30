@@ -113,7 +113,7 @@ function load(opts) {
 }
 
 async function piecesOf(char) {
-  return S.split(await S.packSheet(S.stripImages(char)));
+  return S.split(await S.packSheet(S.syncCopy(char)));
 }
 
 test('syncSheet posts meta and pieces to the Roll20 tab', async () => {
@@ -140,7 +140,7 @@ test('syncSheet posts meta and pieces to the Roll20 tab', async () => {
     assert.strictEqual(t[5], (i + 1) + '/' + pieces.length);
     return t[6];
   }).join('');
-  assert.deepStrictEqual(await S.unpackSheet(blob), S.stripImages(sample));
+  assert.deepStrictEqual(await S.unpackSheet(blob), S.syncCopy(sample));
   assert.ok(lines[lines.length - 1].startsWith('!corr1 p ' + secret + ' state sample-ada-wren '));
   const stored = env.session['sync:sheets']['3:0'];
   assert.strictEqual(stored.charId, 'sample-ada-wren');
@@ -154,6 +154,20 @@ test('syncSheet rejects malformed characters', async () => {
   assert.strictEqual((await env.send('syncSheet', { char: 'nope' })).ok, false);
   await flush();
   assert.strictEqual(env.posts().length, 0);
+});
+
+test('syncSheet syncs a character with extra keys and a long experience log', async () => {
+  const env = load();
+  const c = Object.assign({ $schema: '../character.schema.json', custom: 'kept locally' }, clone(sample));
+  c.experience = Object.assign({}, c.experience, { log: [] });
+  for (let i = 0; i < 500; i++) c.experience.log.push(['Session ' + i, 2]);
+  assert.deepStrictEqual(await env.send('syncSheet', { char: c, st: ST }), { ok: true });
+  await flush();
+  const blob = env.session['sync:sheets']['3:0'].blob;
+  const sent = await S.unpackSheet(blob);
+  assert.ok(!('$schema' in sent) && !('custom' in sent));
+  assert.strictEqual(sent.experience.log.length, 500);
+  assert.strictEqual(env.posts().length, 1);
 });
 
 test('syncState coalesces to one post per second', async () => {
@@ -280,7 +294,8 @@ test('tableGet reassembles and validates', async () => {
   }
   const done = await env.send('tableGet', who);
   assert.strictEqual(done.state, 'done');
-  assert.deepStrictEqual(done.sheet, S.stripImages(sample));
+  assert.deepStrictEqual(done.sheet, S.syncCopy(sample));
+
 
   // A sheet that fails validation is dropped.
   const bad = S.split(await S.packSheet({ id: 'bad-one', name: 'x', evil: '<script>' }));

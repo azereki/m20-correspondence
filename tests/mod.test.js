@@ -361,7 +361,7 @@ test('an unusable stored state is reset', () => {
 
 test('fixture: lines from src/sync.js are accepted and replies parse and are safe', async () => {
   const m = load();
-  const blobStr = await S.packSheet(S.stripImages(sample));
+  const blobStr = await S.packSheet(S.syncCopy(sample));
   const pieces = S.split(blobStr);
   m.send('gm1', S.gmLine(GS, 'list'));
   m.clear();

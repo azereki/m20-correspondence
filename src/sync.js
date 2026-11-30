@@ -30,7 +30,7 @@
   var BLOB_RE = /^[A-Za-z0-9_\-]*$/;
   var PIECE_RE = /^[A-Za-z0-9_\-]{1,1000}$/;
   var STRING_MAX = 20000;
-  var ARRAY_MAX = 200;
+  var ARRAY_MAX = 2000; // entries per list or object; MAX_BLOB is the real bound
   var NAME_MAX = 80;
   var MAX_DEPTH = 12;
   var SHEET_KEYS = ['id', 'name', 'subtitle', 'fields', 'attributes', 'abilities', 'otherTraits',
@@ -91,10 +91,15 @@
     try { return decodeURIComponent(s); } catch (e) { return null; }
   }
 
-  function stripImages(char) {
-    var copy = JSON.parse(JSON.stringify(char));
-    delete copy.portrait;
-    delete copy.token;
+  // The copy a sheet syncs as: the character file's own keys only (no `$schema` or
+  // custom fields), without images, and with the name clipped to NAME_MAX.
+  function syncCopy(char) {
+    var src = JSON.parse(JSON.stringify(char));
+    var copy = {};
+    SHEET_KEYS.forEach(function (k) {
+      if (k !== 'portrait' && k !== 'token' && Object.prototype.hasOwnProperty.call(src, k)) copy[k] = src[k];
+    });
+    if (typeof copy.name === 'string') copy.name = clipName(copy.name);
     return copy;
   }
 
@@ -309,7 +314,7 @@
     MAX_BLOB: MAX_BLOB,
     isSafeLine: isSafeLine,
     newSecret: newSecret,
-    stripImages: stripImages,
+    syncCopy: syncCopy,
     packSheet: packSheet,
     unpackSheet: unpackSheet,
     split: split,

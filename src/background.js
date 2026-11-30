@@ -257,7 +257,7 @@ async function syncSheet(req, sender) {
   if (!where || !char || typeof char !== 'object' || Array.isArray(char)) return { ok: false, error: 'No character to sync.' };
   let stripped, blob;
   try {
-    stripped = Sync.stripImages(char);
+    stripped = Sync.syncCopy(char);
     if (!Sync.validateSheet(stripped)) return { ok: false, error: 'This character cannot be synced.' };
     blob = await Sync.packSheet(stripped);
     Sync.split(blob);

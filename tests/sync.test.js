@@ -8,10 +8,10 @@ const SECRET = 'abcdefghij012345';
 const NASTY = '[[1d10]] {{x}} @{y} %{z} ?{q} #m "quote" a_b!*\'()';
 const ST = { health: [0, 1, 2, 3, 0, 0, 1], wp: 5, q: 3, px: 1, name: NASTY };
 
-async function blobOf(c) { return S.packSheet(S.stripImages(c)); }
+async function blobOf(c) { return S.packSheet(S.syncCopy(c)); }
 
 test('round-trips sample.json through pack/split/join/unpack', async () => {
-  const stripped = S.stripImages(sample);
+  const stripped = S.syncCopy(sample);
   assert.ok(!('portrait' in stripped) && !('token' in stripped));
   const pieces = S.split(await S.packSheet(stripped));
   assert.deepStrictEqual(await S.unpackSheet(pieces.join('')), stripped);
@@ -106,7 +106,7 @@ test('parses each reply kind', () => {
 });
 
 test('validateSheet rejects oversized and malformed sheets', () => {
-  assert.ok(S.validateSheet(S.stripImages(sample)));
+  assert.ok(S.validateSheet(S.syncCopy(sample)));
   assert.ok(S.validateSheet(sample));
   const c = () => JSON.parse(JSON.stringify(sample));
   const mut = (f) => { const o = c(); f(o); return o; };
@@ -119,8 +119,31 @@ test('validateSheet rejects oversized and malformed sheets', () => {
   assert.ok(!S.validateSheet(mut(o => { o.name = 5; })));
   assert.ok(!S.validateSheet(mut(o => { o.evil = 1; })));
   assert.ok(!S.validateSheet(mut(o => { o.story = 'x'.repeat(20001); })));
-  assert.ok(!S.validateSheet(mut(o => { o.merits = new Array(201).fill('a'); })));
+  assert.ok(S.validateSheet(mut(o => { o.merits = new Array(2000).fill('a'); })));
+  assert.ok(!S.validateSheet(mut(o => { o.merits = new Array(2001).fill('a'); })));
   assert.ok(S.validateSheet(mut(o => { o.name = '<script>alert(1)</script>'; })));
+});
+
+test('syncCopy keeps only the character file keys, without images, and clips the name', () => {
+  const c = Object.assign({ $schema: '../character.schema.json', homebrew: { x: 1 } }, JSON.parse(JSON.stringify(sample)));
+  c.name = 'n'.repeat(79) + '\u{1F600}';
+  const copy = S.syncCopy(c);
+  assert.ok(!('$schema' in copy) && !('homebrew' in copy));
+  assert.ok(!('portrait' in copy) && !('token' in copy));
+  assert.strictEqual(copy.name, 'n'.repeat(79));
+  assert.deepStrictEqual(copy.spheres, sample.spheres);
+  assert.ok(S.validateSheet(copy));
+  assert.ok('$schema' in c && c.name.length === 81, 'the original is untouched');
+});
+
+test('a 500-entry experience log syncs', async () => {
+  const c = JSON.parse(JSON.stringify(sample));
+  c.experience = Object.assign({}, c.experience, { log: [] });
+  for (let i = 0; i < 500; i++) c.experience.log.push(['Session ' + i + ' award', 3]);
+  const copy = S.syncCopy(c);
+  assert.ok(S.validateSheet(copy));
+  const pieces = S.split(await S.packSheet(copy));
+  assert.deepStrictEqual(await S.unpackSheet(pieces.join('')), copy);
 });
 
 test('names with lone surrogates or an emoji at the 80 boundary still encode', () => {
