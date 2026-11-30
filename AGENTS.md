@@ -26,7 +26,7 @@ Rules that trip people up:
 - `src/` is the extension (Manifest V3, Firefox and Chrome). `src/m20.js` holds the dice rules and the Roll20 command builder; `tests/m20.test.js` covers it (`node --test tests/m20.test.js`).
 - `sheet/engine.html` is the whole sheet in one file. It runs as a built standalone sheet (character embedded) or inside the sheet app (`sheet/app/index.html`, character loaded from the browser's storage). Keep it a single self-contained file.
 - Escape everything from a character file before it reaches HTML (`esc()` in the engine and the library). Character files come from other people.
-- End-to-end tests drive real Chrome with the extension against mock Roll20 and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
+- End-to-end tests drive real Chrome with the extension against mock Roll20 and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js`, `tests/e2e/app.js` and `tests/e2e/sync.js` (Table sync, with the real Mod running in the mock Roll20 game in `tests/e2e/server.js`).
 - Versions follow semver; small fixes are patch releases. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format; `node scripts/changelog.mjs check` enforces it, and CI runs it.
 - Never commit real characters, the M20 rulebook or any official art, fonts or logos.
 

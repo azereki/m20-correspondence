@@ -140,10 +140,11 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   }
 
   // Redraw only when something shown has changed, so buttons keep focus and clicks land.
-  let drawn = '';
+  let drawn = '', shownState = null;
   function render() {
     const msg = message();
-    $('state').innerHTML = msg; $('state').hidden = !msg;
+    // Rewritten only when it changes, so a click on its link isn't lost to a redraw.
+    if (msg !== shownState) { shownState = msg; $('state').innerHTML = msg; $('state').hidden = !msg; }
     const snap = JSON.stringify([msg, rows.map((r) => Object.assign({}, r, { updated: 0 })), mod, opened, armed, Object.keys(busy)]);
     if (snap === drawn) { document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = ago(+e.dataset.t); }); return; }
     drawn = snap;

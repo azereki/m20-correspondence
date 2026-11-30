@@ -69,6 +69,28 @@ Plans and results stay in this browser, separate from character exports. Only on
 
 See [combat console notes](docs/combat-console.md) for state handling and test commands.
 
+## Table sync
+
+While you play, the GM can see every player's character, live, on the **Table** in the sheet app (**https://azereki.github.io/m20-correspondence/sheets/table.html**, or **Table** at the top of the library).
+
+There's nothing to switch on. A character syncs to your Roll20 game whenever its sheet is open in the sheet app, Correspondence is switched on, and the game is open in another tab. The sheet's status pill then says **Synced to GM**. Close the sheet and it stops; the popup's on/off switch turns syncing off along with everything else. Portraits and tokens stay in your browser.
+
+The Table shows one row per synced character: its name and player, health, Willpower, Quintessence and Paradox, when it last changed, and whether its sheet is open. Changes to the tracks show within a couple of seconds, and edits (traits, experience, notes) a few seconds after the player stops typing. **View** opens the full sheet, read-only, and keeps it up to date. **Ask to resend** asks the player's sheet to send itself again, and **Remove** clears the stored copy (an open sheet comes back with its next change).
+
+The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. Nothing shows in the game's chat.
+
+Table sync needs the **Correspondence Mod** in the game. Without it, sheets work as before and the pill says **Correspondence Mod not installed in this game**.
+
+## Installing the Mod
+
+Mods need a Roll20 **Pro** subscription on the account that created the game (players and other GMs don't need one). The game's creator does this once per game:
+
+1. Open [`mod/correspondence.js`](mod/correspondence.js) and copy the whole file.
+2. In Roll20, open the game's page, then **Settings → Mod (API) Scripts**.
+3. Choose **New Script**, name it `Correspondence`, paste the file, and click **Save Script**.
+
+That's all; there's nothing to configure. When a new version of the Mod comes out, paste it over the old one the same way.
+
 ## Dice rules
 
 | Roll | Rules |
@@ -88,7 +110,13 @@ sheet (the sheet app)                                Roll20 game tab
   window.postMessage ──► src/bridge.js ──► src/background.js ──► src/roll20.js
                                                                    types into chat, sends,
                                                                    reads the dice back
+                                                                        │  !corr1 lines   ▲ whispers
+                                                                        ▼                 │
+                                                              Correspondence Mod (mod/correspondence.js)
+                                                              in the Roll20 game: stores synced sheets
 ```
+
+Table sync uses the same path. The sheet hands its character to the extension, which posts it as `!corr1` command lines; Roll20 shows `!` commands to nobody and passes them to the Mod. The Mod answers with whispers that start with `corr1` and a secret only that browser knows (to the GMs with `/w gm`, kept out of the chat archive). The extension hides those whispers and hands them to the Table or the sheet.
 
 The extension never forwards chat text from a page. It builds every Roll20 command itself from a structured request and strips Roll20 markup (`[[ ]]`, `{{ }}`, `@{}`, `%{}`, `#macro`, `?{}`, leading `/` or `!`), so a page cannot run API commands or macros through it. Each roll carries a short random tag in its tooltip, so the extension never confuses it with older rolls Roll20 redraws.
 
@@ -128,7 +156,7 @@ node scripts/make-site.mjs             # build the Pages site and sheet app into
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `sync.js` runs Table sync in two Chrome instances, a player and a GM, against a mock game that runs the real Mod in a `vm` (live tracks and edits, viewing, removing, closing, a late GM, escaping, and no sync lines left in chat). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -136,6 +164,7 @@ node scripts/make-site.mjs
 node tests/e2e/server.js sheet/dist/<character>.html &
 node tests/e2e/run.js
 node tests/e2e/app.js
+node tests/e2e/sync.js
 ```
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.
@@ -170,6 +199,10 @@ To publish site, sheet-app or documentation changes without a new version, run t
 - Works with sheets in the sheet app (`azereki.github.io/m20-correspondence`) only.
 - One roll at a time. Browsers hold back background tabs, so a Roll20 tab in the background can delay a roll until you look at it.
 - The sheet app keeps characters in one browser's storage. Download them to back them up or to move them.
+- Table sync needs the Correspondence Mod in the game, and Mods need Roll20 Pro on the game creator's account.
+- Table sync reads the Mod's whispers from Roll20's classic chat, with the same selectors as rolling.
+- Sheets are sent in pieces of up to 1,000 characters. How long a `!` command Roll20 accepts in a real game is still to be confirmed.
+- Sync starts a few seconds after the Roll20 tab loads, once Roll20 has finished replaying earlier chat.
 - Experience costs and dice rules follow the M20 core book as summarised here; house rules can change experience costs with `xpCosts`.
 
 ## Credits
