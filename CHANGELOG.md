@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- Add a combat action picker and melee weapon reference to the sheet
+
+[0.5.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.5.0
+
 ## [0.4.0] - 2026-11-30
 
 ### Changed

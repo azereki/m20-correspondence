@@ -225,9 +225,16 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     check('text edits save', (await stored()).fields.Concept === 'Ward sister');
     check('trait clicks do not load rolls while editing', await page.evaluate(() => { document.querySelector('#clear').click(); document.querySelector('button.pick[data-n="Wits"] .n').click(); return document.querySelector('#chipA').textContent === 'Attribute'; }));
 
+    // Combat choices must follow edits to the character without a page reload.
+    await page.click('.tab[data-tab="combat"]');
+    await page.click('#combatActionsBtn');
+    check('missing Dodge disables its action', await page.$eval('[data-action="3"]', (e) => e.disabled));
+    check('split-pool actions require manual resolution', await page.$eval('[data-action="14"]', (e) => e.disabled) && await page.$eval('[data-action="17"]', (e) => e.disabled));
+    await page.click('#closeCombatActions');
+
     // Data editor.
     await page.click('#dataBtn'); await sleep(100);
-    await page.$eval('#dataText', (e) => { const d = JSON.parse(e.value); d.rotes.push({ name: 'Test Rote', spheres: 'Forces 1', highest: 1, type: 'vulgar' }); d.id = 'hijack'; e.value = JSON.stringify(d); });
+    await page.$eval('#dataText', (e) => { const d = JSON.parse(e.value); d.rotes.push({ name: 'Test Rote', spheres: 'Forces 1', highest: 1, type: 'vulgar' }); d.id = 'hijack'; d.abilities.Talents.Dodge = 2; d.specialties.Firearms = 'Pistols'; e.value = JSON.stringify(d); });
     await page.click('#dataSave'); await sleep(150);
     c = await stored();
     check('data editor saves and keeps the id', c.rotes.some((r) => r.name === 'Test Rote') && c.id === 'sample-ada-wren');
@@ -236,6 +243,15 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.keyboard.press('Escape');
     await page.click('#doneBtn'); await sleep(100);
     check('done leaves edit mode', await page.$eval('#editbar', (e) => e.hidden) && !(await page.$('[contenteditable="plaintext-only"]')));
+
+    await page.click('#combatActionsBtn');
+    check('added Dodge is available without reload', !(await page.$eval('[data-action="3"]', (e) => e.disabled)));
+    await page.click('[data-action="13"]');
+    check('automatic fire loads its bonus and difficulty', await page.$eval('#poolNum', (e) => +e.textContent >= 10) && await page.$eval('#diffNum', (e) => e.textContent === '8'));
+    check('combat actions do not automatically enable specialties', await page.$eval('#spec', (e) => e.getAttribute('aria-pressed') === 'false'));
+    await page.click('.tab[data-tab="traits"]');
+    await page.$eval('button.pick[data-n="Wits"]', (e) => e.click());
+    check('manual trait selection resets combat difficulty', await page.$eval('#diffNum', (e) => e.textContent === '6'));
 
     await page.reload({ waitUntil: 'load' }); await sleep(300);
     check('edits survive a reload', (await page.$eval('#areteTop', (e) => e.querySelectorAll('i.on').length)) === 3);

@@ -55,7 +55,7 @@ If Roll20 is in a background tab, the browser may hold the roll back until you l
 
 When a newer Correspondence is out, the sheet shows an **Update** notice and the extension's popup shows your version; the [install page](https://azereki.github.io/m20-correspondence/#update) says how to update.
 
-Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
+Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). On the Combat tab, **Combat actions** opens a maneuver and weapon reference; Load selects the action’s traits and fixed modifiers. Actions requiring a missing trait are disabled. Multiple Shots and Two Weapons must be resolved manually. The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
 
 ## Dice rules
 
