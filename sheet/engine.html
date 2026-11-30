@@ -239,6 +239,12 @@ td.act { white-space: nowrap; text-align: right; }
 .step button { border: 0; background: transparent; width: 34px; min-height: 34px; cursor: pointer; font-size: 17px; color: var(--ink-900); }
 .step span { min-width: 30px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--ink-900); font-variant-numeric: tabular-nums; }
 
+/* ---- Combat reference ---- */
+.combat-dialog { width: min(960px, calc(100vw - 24px)); max-height: 85vh; overflow: auto; border: 2px solid var(--gold-600); border-radius: 4px; background: var(--surface-card); color: var(--ink-900); padding: 20px; }
+.combat-dialog::backdrop { background: rgba(0,0,0,.7); }
+.combat-dialog h2 { margin-top: 0; }
+.combat-dialog .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
 /* ---- Portrait & token ---- */
 .media { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 260px)); gap: 22px 32px; justify-content: center; }
 .frame { aspect-ratio: 4 / 5; border-radius: 3px; border: 1.5px solid var(--gold-600); background: var(--jewel); overflow: hidden; display: grid; place-items: center; color: var(--gold-200); box-shadow: inset 0 0 0 3px rgba(0,0,0,.25), inset 0 0 0 4px var(--gold-500); }
@@ -401,7 +407,7 @@ button[data-tip] { cursor: pointer; }
         </div>
       </div>
       <div class="panel"><h2><span>Weapons</span></h2><div class="scroll" id="weapons"></div></div>
-      <div class="panel"><h2><span>Maneuvers</span></h2><div class="scroll" id="maneuvers"></div></div>
+      <div class="panel"><h2><span>Maneuvers</span></h2><p><button class="btn gold" type="button" id="combatActionsBtn">Combat actions</button></p><div class="scroll" id="maneuvers"></div></div>
     </section>
 
     <!-- STORY -->
@@ -432,6 +438,22 @@ button[data-tip] { cursor: pointer; }
     <p class="muted" style="text-align:center;margin:0">Reference notes paraphrase the M20 core rules from memory. If the book says otherwise, the book wins.</p>
   </div>
 </main>
+
+<dialog id="combatActions" class="combat-dialog" aria-labelledby="combatActionsTitle">
+  <div class="dialog-head"><h2 id="combatActionsTitle">Combat actions</h2><button class="btn sm" id="closeCombatActions" type="button">Close</button></div>
+  <p class="note">Choose an action to load its dice pool. Normal difficulty starts at 6; adjust it in the roll tray for your situation. Special accuracy and effects require the Storyteller’s ruling. Actions with missing character traits are disabled.</p>
+  <div id="combatActionsList"></div>
+  <h3>Melee weapons reference</h3>
+  <div class="scroll"><table><thead><tr><th>Weapon</th><th>Damage</th><th>Difficulty</th><th>Conceal</th></tr></thead><tbody>
+    <tr><td>Sap</td><td>Strength +1 B</td><td>Normal</td><td>P</td></tr><tr><td>Club</td><td>Strength +1 B</td><td>Normal</td><td>T</td></tr>
+    <tr><td>Knife</td><td>Strength +1 L</td><td>Normal</td><td>J</td></tr><tr><td>Saber</td><td>Strength +2 L</td><td>Normal</td><td>T</td></tr>
+    <tr><td>Katana</td><td>Strength +3 L</td><td>Normal</td><td>T</td></tr><tr><td>Axe</td><td>Strength +3 L</td><td>Normal</td><td>N</td></tr>
+    <tr><td>Butterfly Knife</td><td>Strength +2 L</td><td>+1 in pairs</td><td>J</td></tr><tr><td>Nunchaku</td><td>Strength +2 B</td><td>+1 in pairs</td><td>J</td></tr>
+    <tr><td>Tonfa</td><td>Strength +1 B</td><td>−1 to Block</td><td>T</td></tr><tr><td>Sai</td><td>Strength +1 L</td><td>−2 to disarm</td><td>J</td></tr>
+    <tr><td>Fighting Chain</td><td>Strength +2 B</td><td>+1</td><td>T</td></tr>
+  </tbody></table></div><p class="note">B: bashing · L: lethal. Weapon stats are reference only; use the sheet’s Weapons section for weapon-specific rolls.</p>
+  <p class="note">C: continues on successive turns · K: knockdown · R: reduces an opponent’s attack successes. Brawling damage is bashing except when striking the head; melee damage depends on the weapon.</p>
+</dialog>
 
 <div class="tray" id="tray" aria-label="Roll tray">
   <div class="tray-in">
@@ -616,7 +638,7 @@ button[data-tip] { cursor: pointer; }
   document.addEventListener('click', (e) => { const d = $('themes'); if (d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('themes').open = false; });
 
-  const S = { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, sphere: 2, vulgar: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, busy: false };
+  const S = { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, sphere: 2, vulgar: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '', busy: false };
 
   /* ================= Traits index ================= */
   const traits = {};
@@ -804,8 +826,8 @@ button[data-tip] { cursor: pointer; }
       o.rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0)); o.base = 1; o.label = 'Initiative'; o.penApplies = false;
     } else {
       const a = S.attr, b = S.abil; let mod = 0;
-      o.base = (a ? a.v : 0) + (b ? b.v : 0);
-      o.label = [a && a.name, b && b.name].filter(Boolean).join(' + ');
+      o.base = (a ? a.v : 0) + (b ? b.v : 0) + S.combatBonus;
+      o.label = (S.combatName ? S.combatName + ': ' : '') + [a && a.name, b && b.name].filter(Boolean).join(' + ') + (S.combatBonus ? ' +' + S.combatBonus : '');
       if (b && b.v === 0 && b.group === 'Skills') { mod = 1; o.notes.push('untrained Skill +1'); }
       if (b && b.v === 0 && b.group === 'Knowledges') o.notes.push('untrained Knowledge: usually no roll allowed');
       o.diff = clamp(S.diff + mod, 2, 10);
@@ -827,7 +849,8 @@ button[data-tip] { cursor: pointer; }
     else if (m === 'initiative') { chip($('chipA'), 'Dexterity + Wits ' + c.rating, true); chip($('chipB'), '1 die', true); }
     else { chip($('chipA'), S.attr ? S.attr.name + ' ' + S.attr.v : 'Attribute', !!S.attr); chip($('chipB'), S.abil ? S.abil.name + ' ' + S.abil.v + (S.abil.spec ? ' (' + S.abil.spec + ')' : '') : 'Ability', !!S.abil); }
     $('chipB').hidden = m === 'soak';
-    $('penNote').textContent = c.incap && m !== 'soak' ? 'Incapacitated' : c.pen && c.penApplies ? 'wounded ' + c.pen : '';
+    $('penNote').textContent = S.mode === 'pool' && S.combatBonus ? '+' + S.combatBonus + ' accuracy' : '';
+    $('penNote').textContent += (S.mode === 'pool' && S.combatBonus && (c.incap || (c.pen && c.penApplies)) ? ' · ' : '') + (c.incap && m !== 'soak' ? 'Incapacitated' : c.pen && c.penApplies ? 'wounded ' + c.pen : '');
     $('poolNum').textContent = m === 'initiative' ? c.rating : c.pool;
     $('poolUnit').textContent = m === 'initiative' ? '+ 1 die' : 'dice';
     $('diffLine').hidden = m === 'magick' || m === 'initiative';
@@ -854,14 +877,50 @@ button[data-tip] { cursor: pointer; }
   const open = () => { if (P.min) { P.min = false; save(); } };
   function loadPool(spec, diff) {
     const r = resolve(spec); const a = r.used.find((t) => t.kind === 'attr') || null; const b = r.used.find((t) => t.kind === 'abil') || null;
-    Object.assign(S, { mode: 'pool', attr: a, abil: b, diff: diff || 6, rote: null, spec: !!(b && b.spec) });
+    Object.assign(S, { mode: 'pool', attr: a, abil: b, diff: diff || 6, rote: null, combatBonus: 0, combatName: '', spec: !!(b && b.spec) });
     open(); update();
   }
+  // Chart modifiers are relative to the normal difficulty of 6. Special
+  // accuracy and weapon-dependent damage are shown for the player to resolve.
+  const combatActions = [
+    ['Close combat', 'Block', 'Dexterity + Brawl', 0, 0, 'Special', 'R'],
+    ['Close combat', 'Clinch', 'Strength + Brawl', 0, 0, 'Normal', 'Strength (C)'],
+    ['Close combat', 'Disarm', 'Dexterity + Melee', 0, 1, 'Normal', 'Special'],
+    ['Close combat', 'Dodge', 'Dexterity + Dodge', 0, 0, 'Special', 'R'],
+    ['Close combat', 'Hold', 'Strength + Brawl', 0, 0, 'Normal', 'C'],
+    ['Close combat', 'Jab Pistol', 'Dexterity + Melee', 0, 0, 'Normal', 'Weapon +2'],
+    ['Close combat', 'Kick', 'Dexterity + Brawl', 0, 1, 'Normal', 'Strength +1 or 5'],
+    ['Close combat', 'Parry', 'Dexterity + Melee', 0, 0, 'Special', 'R'],
+    ['Close combat', 'Strike', 'Dexterity + Brawl', 0, 0, 'Normal', 'Strength or 4'],
+    ['Close combat', 'Sweep (Brawl)', 'Dexterity + Brawl', 0, 1, 'Normal', 'Strength (K)'],
+    ['Close combat', 'Sweep (Melee)', 'Dexterity + Melee', 0, 1, 'Normal', 'Strength (K)'],
+    ['Close combat', 'Tackle', 'Strength + Brawl', 0, 1, 'Normal', 'Strength +1 (K)'],
+    ['Close combat', 'Weapon Strike', 'Dexterity + Melee', 0, 0, 'Normal', 'Weapon'],
+    ['Ranged combat', 'Automatic Fire', 'Dexterity + Firearms', 10, 2, '+10', 'Weapon'],
+    ['Ranged combat', 'Multiple Shots', 'Dexterity + Firearms', 0, 0, 'Special', 'Weapon'],
+    ['Ranged combat', 'Strafing', 'Dexterity + Firearms', 10, 2, '+10', 'Weapon'],
+    ['Ranged combat', '3-Round Burst', 'Dexterity + Firearms', 2, 1, '+2', 'Weapon'],
+    ['Ranged combat', 'Two Weapons', 'Dexterity + Firearms', 0, 0, 'Special', 'Weapon; +1 difficulty off-hand']
+  ];
+  $('combatActionsList').innerHTML = ['Close combat', 'Ranged combat'].map((group) =>
+    '<h3>' + group + '</h3><div class="scroll"><table><thead><tr><th>Action</th><th>Traits</th><th>Accuracy</th><th>Difficulty</th><th>Damage / effect</th><th></th></tr></thead><tbody>' +
+    combatActions.map((a, i) => a[0] !== group ? '' : '<tr><td>' + esc(a[1]) + '</td><td>' + esc(a[2]) + '</td><td>' + esc(a[5]) + '</td><td>' + (a[3] === 0 && a[1] === 'Two Weapons' ? 'Normal / +1 off-hand' : a[4] ? '+' + a[4] : 'Normal') + '</td><td>' + esc(a[6]) + '</td><td class="act"><button class="btn sm" type="button" data-action="' + i + '"' + (resolve(a[2]).used.some((t) => t.missing) ? ' disabled title="Add the missing trait to the character file"' : '') + '>Load</button></td></tr>').join('') + '</tbody></table></div>'
+  ).join('');
+  $('combatActionsBtn').onclick = () => $('combatActions').showModal();
+  $('closeCombatActions').onclick = () => $('combatActions').close();
+  $('combatActionsList').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-action]'); if (!button) return;
+    const action = combatActions[+button.dataset.action];
+    loadPool(action[2], 6 + action[4]);
+    S.combatBonus = action[3]; S.combatName = action[1]; update();
+    $('combatActions').close();
+  });
   document.querySelector('.sheet').addEventListener('click', (e) => {
     const b = e.target.closest('button.pick');
     if (b) {
       const t = traits[b.dataset.k + ':' + b.dataset.n];
       if (S.mode !== 'pool') Object.assign(S, { mode: 'pool', rote: null, diff: 6 });
+      S.combatBonus = 0; S.combatName = '';
       if (t.kind === 'attr') S.attr = S.attr === t ? null : t; else { S.abil = S.abil === t ? null : t; S.spec = !!(S.abil && S.abil.spec); }
       open(); update(); return;
     }
@@ -888,7 +947,7 @@ button[data-tip] { cursor: pointer; }
   $('spec').onclick = () => { S.spec = !S.spec; update(); };
   $('wpBtn').onclick = () => { S.wp = !S.wp; update(); };
   $('gm').onclick = () => { P.gm = !P.gm; save(); update(); };
-  $('clear').onclick = () => { Object.assign(S, { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0 }); update(); };
+  $('clear').onclick = () => { Object.assign(S, { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '' }); update(); };
   $('minBtn').onclick = () => { P.min = !P.min; save(); update(); };
 
   /* ================= Bridge to the Correspondence extension ================= */

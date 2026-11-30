@@ -43,7 +43,7 @@ To set the default a character's sheet opens with, add `"theme": { "edition": "3
 
 **Rolling**
 
-Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
+Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). On the Combat tab, **Combat actions** opens a maneuver and weapon reference; Load selects the action’s traits and fixed modifiers. Actions requiring a trait missing from the character file are disabled. Special effects, off-hand difficulty and weapon damage are resolved separately. The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
 
 ## Dice rules
 
