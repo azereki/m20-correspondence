@@ -2,6 +2,10 @@
 
 ## [0.5.0] - 2026-11-30
 
+### Changed
+
+- Reorganize the install page into install, sheet and play steps, with this release's notes
+
 ### Added
 
 - Add a combat action picker and melee weapon reference to the sheet

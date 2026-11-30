@@ -26,28 +26,54 @@
   code { font-size: 15px; background: rgba(138,109,30,.12); padding: 1px 5px; border-radius: 3px; }
   .muted { color: var(--muted); font-size: 15px; }
   a { color: #8a6d1e; }
+  h3 { font: 700 13px/1.2 'Cinzel', serif; letter-spacing: .1em; text-transform: uppercase; color: #5f4a12; margin: 18px 0 6px; }
+  ul { padding-left: 22px; margin: 6px 0; }
+  .notes h3 { margin-top: 12px; }
 </style>
 </head>
 <body>
 <main>
   <div class="k">Mage: The Ascension · Roll20</div>
   <h1>Correspondence</h1>
-  <p class="lead">Roll M20 dice pools from your character sheet straight into your Roll20 game. Every die is rolled by Roll20, and the successes come back to your sheet.</p>
+  <p class="lead">Roll M20 dice pools from your character sheet straight into your Roll20 game. Every die is rolled by Roll20, everyone at the table sees it, and the successes, botches and damage come back to your sheet.</p>
 
-  <h2>Zen and Firefox</h2>
+  <h2>1 · Install the extension</h2>
+  <h3>Zen and Firefox</h3>
   <div class="row"><a class="btn" href="{{XPI}}">Install version {{VERSION}}</a><span class="muted">Firefox 140 or newer. Updates install automatically.</span></div>
   <p class="muted">Your browser asks once whether to allow installs from this site; choose Allow, then Add.</p>
 
-  <h2>Chrome and Edge</h2>
+  <h3>Chrome and Edge</h3>
+  <p>Correspondence is in review for the Chrome Web Store; this page will link to it once Google approves it. Until then:</p>
   <ol>
     <li><a href="{{CHROME_ZIP}}">Download the Chrome package</a> and unzip it.</li>
     <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and turn on Developer mode.</li>
     <li>Click <b>Load unpacked</b> and pick the unzipped folder.</li>
   </ol>
-  <p class="muted">Chrome does not update unpacked extensions; download the new package when a release comes out.</p>
+
+  <h2>2 · Get your character sheet</h2>
+  <div class="row"><a class="btn" href="sheets/">Open your sheets</a><span class="muted">Free, in your browser. Nothing is uploaded.</span></div>
+  <ul>
+    <li><b>Start from the sample</b>, open or drop a character file, or paste one.</li>
+    <li><b>Have any AI make it</b> from your existing sheet, a PDF or a photo of your paper sheet: <b>Copy the prompt</b> in the sheet app works with Claude, ChatGPT, Grok and Gemini.</li>
+    <li><b>Edit as you play:</b> click dots to raise traits and spend experience at M20 costs, and add rotes, weapons, specialties, merits and more.</li>
+    <li><b>Share it:</b> download the character file, or save a single-page sheet to publish as a Claude artifact for your Storyteller.</li>
+    <li>Two looks, 20th and 35th Anniversary, each by day and by night.</li>
+  </ul>
+
+  <h2>3 · Play</h2>
+  <ol>
+    <li>Open your Roll20 game, then your sheet. Reload both if they were open before you installed.</li>
+    <li>The sheet's status pill should read <b>Connected to Roll20</b>.</li>
+    <li>Pick an Attribute and an Ability, then press Roll. The roll appears in the Roll20 chat and the result comes back to the sheet.</li>
+  </ol>
+  <p class="muted">Tip: keep Roll20 in its own window. Browsers hold back background tabs, so a roll can wait until you look at a Roll20 tab that's hidden behind your sheet.</p>
+
+  <h2>What’s new in {{VERSION}}</h2>
+  <div class="notes">{{NOTES}}</div>
+  <p class="muted"><a href="{{REPO}}/blob/main/CHANGELOG.md">All changes</a> · <a href="{{REPO}}/releases">Releases</a></p>
 
   <h2 id="update">Updating</h2>
-  <p>The newest version is <b>{{VERSION}}</b>. The extension's popup shows the version you have, and sheets say when a newer one is out.</p>
+  <p>The newest version is <b>{{VERSION}}</b>. The extension's popup shows the version you have, and sheets show an <b>Update</b> notice when a newer one is out.</p>
   <ul>
     <li><b>Zen and Firefox:</b> updates install on their own within a day. To update now, open <code>about:addons</code>, click the gear menu, then <b>Check for Updates</b>. If nothing comes, use the Install button above.</li>
     <li><b>Chrome and Edge from the Chrome Web Store:</b> Chrome updates within a few hours of Google approving a release, which can take a day or two. To check now, open <code>chrome://extensions</code>, turn on Developer mode and click <b>Update</b>.</li>
@@ -55,17 +81,7 @@
   </ul>
   <p class="muted">After updating, reload your Roll20 game tab and your sheet.</p>
 
-  <h2>Your character sheets</h2>
-  <div class="row"><a class="btn" href="sheets/">Open your sheets</a><span class="muted">Start from the sample, import a character file, or have any AI make one from your existing sheet.</span></div>
-
-  <h2>Then</h2>
-  <ol>
-    <li>Reload your Roll20 game tab and your character sheet.</li>
-    <li>The sheet's status pill should read <b>Connected to Roll20</b>.</li>
-    <li>Pick an Attribute and an Ability, then press Roll.</li>
-  </ol>
-
-  <p class="muted" style="margin-top:28px">Source, sheet template and docs: <a href="{{REPO}}">{{REPO}}</a>. Unofficial fan tool, not affiliated with Paradox Interactive, Onyx Path or Roll20. It collects no data.</p>
+  <p class="muted" style="margin-top:28px">Source and docs: <a href="{{REPO}}">{{REPO}}</a> · <a href="privacy.html">Privacy</a>. Unofficial fan tool, not affiliated with Paradox Interactive, Onyx Path or Roll20. It collects no data.</p>
 </main>
 </body>
 </html>
