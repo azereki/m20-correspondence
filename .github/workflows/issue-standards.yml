@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   issue:
-    if: github.event_name == 'issues' && github.event.issue.state == 'open'
+    if: github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     permissions:
       contents: read
