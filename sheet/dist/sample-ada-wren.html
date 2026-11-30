@@ -985,7 +985,7 @@ sheet: {
     st.possessions = Object.assign({}, obj(st.possessions)); st.possessions.gear = strs(st.possessions.gear); st.possessions.equipment = strs(st.possessions.equipment);
     c.experience = Object.assign({}, obj(c.experience)); c.experience.log = Array.isArray(c.experience.log) ? c.experience.log.filter(Array.isArray) : [];
     c.arete = int(c.arete, 1, 10); c.willpower = int(c.willpower, 1, 10); c.quintessence = int(c.quintessence, 0, 20); c.paradox = int(c.paradox, 0, 20);
-    ['portrait', 'token'].forEach((k) => { if (typeof c[k] !== 'string') delete c[k]; });
+    delete c.portrait; delete c.token; // never fetch an image URL someone else put in their sheet
     return c;
   }
   if (VIEW) C = viewSheet(C);
@@ -1794,17 +1794,19 @@ sheet: {
     }
     // Table sync: an open sheet in the sheet app sends itself to the Roll20 game once Roll20 is connected
     // (again after a reconnect), and the pill says whether the Correspondence Mod has acknowledged it.
-    let syncState = '', wasReady = false; const onReady = [];
+    // syncErr: why the last sheet sent, or the last status asked, failed ('' when it didn't).
+    let syncState = '', wasReady = false; const onReady = [], syncErr = { sheet: '', status: '' };
     async function poll() {
       if (!ext) return;
       const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null;
       const ready = !!(roll20 && roll20.connected && roll20.enabled);
       if (ready && !wasReady) onReady.forEach((f) => f());
       wasReady = ready;
-      if (syncing()) { const s = await send('syncStatus', { charId: C.id }, 4000); syncState = s && s.ok ? s.state : ''; }
-      else syncState = '';
+      if (syncing()) { const s = await send('syncStatus', { charId: C.id }, 4000); syncState = s && s.ok ? s.state : ''; syncErr.status = s && s.ok ? '' : String((s && s.error) || 'Correspondence did not answer.'); }
+      else { syncState = ''; syncErr.status = ''; }
       paint(); checkUpdate();
     }
+    const sheetSent = (r) => { syncErr.sheet = r && r.ok ? '' : String((r && r.error) || 'Correspondence did not answer.'); paint(); };
     // Says when a newer Correspondence is out. Extensions from 0.4.0 report the latest version in their
     // status; for older ones the sheet asks the site itself (which may be blocked in some browsers).
     let latest = '', asked = false;
@@ -1821,7 +1823,9 @@ sheet: {
       if (!$('link')) return; // a viewed sheet that couldn't be displayed
       $('link').className = 'link' + (ext && roll20 && roll20.connected && roll20.enabled ? ' ok' : ext ? ' half' : '');
       $('linkText').textContent = !ext ? (location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/') ? 'Correspondence not detected' : 'Rolling works from the sheet app') : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
-      if (ext && syncState === 'synced') $('linkText').textContent += ' · Synced to GM';
+      const err = syncing() ? syncErr.sheet || syncErr.status : '';
+      if (err) $('linkText').textContent += ' · Can’t sync: ' + err; // textContent: the message is never markup
+      else if (ext && syncState === 'synced') $('linkText').textContent += ' · Synced to GM';
       else if (ext && syncState === 'no-mod') $('linkText').textContent += ' · Correspondence Mod not installed in this game';
     }
     const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
@@ -1832,7 +1836,7 @@ sheet: {
     const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
     // Sync needs 0.7.0, and only an editable sheet in the sheet app syncs; a viewed one never does.
     function syncing() { return !!(ext && APP && !VIEW && atLeast('0.7.0')); }
-    return { send, poll, syncing, onReady: (f) => onReady.push(f), get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
+    return { send, poll, syncing, sheetSent, onReady: (f) => onReady.push(f), get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
   })();
 
   /* Same roll as a plain Roll20 command, for pasting by hand. */
@@ -2262,7 +2266,7 @@ sheet: {
       const char = fileData(), text = JSON.stringify(char), st = tracks();
       if (!again && text === sentSheet) return;
       sentSheet = text; sentState = JSON.stringify(st);
-      Bridge.send('syncSheet', { char, st }, 8000);
+      Bridge.send('syncSheet', { char, st }, 8000).then(Bridge.sheetSent);
     };
     // The sheet carries the tracks, so there is nothing to update until it has gone.
     const sendState = () => {
@@ -2314,9 +2318,10 @@ sheet: {
         if (r.ok ? r.state === 'done' : Bridge.ext) break;
         await sleep(1000);
       }
-      fetching = false; shown = target;
+      fetching = false;
       if (dead) return;
       if (r && r.ok && r.state === 'done' && r.sheet && r.sheet.id === VIEW.charId) {
+        shown = target; // only now, so a failed refetch is tried again on the next tick
         C = viewSheet(r.sheet); normalize(); VIEW.loaded = true;
         try { rerender(); renderHealth(); } catch (e) { broken(); return; }
         document.body.classList.remove('view-loading');

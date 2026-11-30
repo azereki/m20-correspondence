@@ -2069,9 +2069,10 @@ sheet: {
         if (r.ok ? r.state === 'done' : Bridge.ext) break;
         await sleep(1000);
       }
-      fetching = false; shown = target;
+      fetching = false;
       if (dead) return;
       if (r && r.ok && r.state === 'done' && r.sheet && r.sheet.id === VIEW.charId) {
+        shown = target; // only now, so a failed refetch is tried again on the next tick
         C = viewSheet(r.sheet); normalize(); VIEW.loaded = true;
         try { rerender(); renderHealth(); } catch (e) { broken(); return; }
         document.body.classList.remove('view-loading');
