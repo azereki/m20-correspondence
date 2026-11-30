@@ -1,0 +1,47 @@
+# Writes the sections the Issue standards workflow checks (AGENTS.md, Contributing → Issues).
+name: Improvement
+description: "A change to something that already works."
+title: "Improvement: "
+labels: [improvement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write this so someone can work on it without asking you anything. Finish the title after `Improvement:` with a short, specific description in sentence case.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: "What works today and what should change."
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: "Why the change is worth making."
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: "What's in and what's out. Name the files, screens or commands involved if you know them, or write Unknown."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: "Checkable statements that are all true when the work is done, one per line."
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing
+      description: "Which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome)."
+    validations:
+      required: true

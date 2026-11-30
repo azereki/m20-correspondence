@@ -34,6 +34,48 @@ Rules that trip people up:
 
 Follow these rules for every change, whichever agent you are.
 
+### Issues
+
+Write every issue so that whoever picks it up can work from the issue alone, without asking the person who filed it.
+
+Start the title with one of these types, then a colon and a short, specific description in sentence case:
+
+- `Bug:` something that is broken or behaves wrongly
+- `Security:` a vulnerability or a risk to users' data (for a vulnerability that others could exploit, contact the maintainer privately instead of filing a public issue)
+- `Feature:` new behaviour that doesn't exist yet
+- `Improvement:` a change to something that already works
+- `Suggestion:` an idea that needs discussion before anyone builds it
+
+For example: `Bug: Rolls from background Roll20 tabs never arrive`.
+
+Give the description these sections, in this order, as `##` headings:
+
+```markdown
+## Summary
+What this is about, in two or three sentences. For a bug: what happens, what should happen, and how to reproduce it (steps, browser, extension version).
+
+## Goal
+Why it matters: the outcome for players or maintainers once it's done.
+
+## Scope
+What's in and what's out. Name the files, screens or commands involved, if known.
+
+## Acceptance criteria
+- [ ] Checkable statements that are all true when the work is done.
+
+## Testing
+How to prove it: which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome).
+```
+
+Keep every heading, even if you have little to put under it. Scope may say `Unknown`. Summary, Goal and Testing need real text, and Acceptance criteria needs at least one `- [ ]` item. A `Suggestion:` may leave Acceptance criteria and Testing as `To be decided` until it is agreed.
+
+How the standard is enforced:
+
+- On GitHub the issue forms ask for these sections; blank issues are turned off. When you file with `gh issue create` or the API the forms don't apply, so check your draft first: `node scripts/issue-check.mjs --title "<title>" --body-file <file>`. To check an existing issue, run `node scripts/issue-check.mjs --issue <number>`.
+- The Issue standards workflow runs the same check whenever an issue is opened or edited. It adds the type label, then labels the issue `agent-ready`, or `needs-info` with a comment listing what's missing.
+- **Only start work on an issue labelled `agent-ready`.** If it is labelled `needs-info`, first edit it to meet the standard: fill the gaps from the code and the discussion, and mark anything you had to guess. If the scope or acceptance criteria are still unclear, ask in the issue and wait.
+- A pull request must close its issue in the description (`Closes #12`), and every issue it closes must be `agent-ready`. CI fails otherwise, unless the maintainer labels the pull request `no-issue`. Use the pull request template, and tick off each acceptance criterion from the issue.
+
 ### Branches and pull requests
 
 - Never push to `main`. Branch from an up-to-date `main` and open a pull request.
@@ -55,7 +97,7 @@ Run what CI runs and fix anything that fails:
 
 ```sh
 node scripts/changelog.mjs check
-node --test tests/m20.test.js
+node --test tests/m20.test.js tests/issue-check.test.mjs
 npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
 node sheet/build.mjs
 node scripts/make-site.mjs

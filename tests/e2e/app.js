@@ -227,10 +227,10 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
 
     // Combat choices must follow edits to the character without a page reload.
     await page.click('.tab[data-tab="combat"]');
-    await page.click('#combatActionsBtn');
+    await page.click('#combatActionsBtn'); await page.click('[data-command="reference"]');
     check('missing Dodge disables its action', await page.$eval('[data-action="3"]', (e) => e.disabled));
     check('split-pool actions require manual resolution', await page.$eval('[data-action="14"]', (e) => e.disabled) && await page.$eval('[data-action="17"]', (e) => e.disabled));
-    await page.click('#closeCombatActions');
+    await page.click('#closeCombatActions'); await page.click('#consoleClose');
 
     // Data editor.
     await page.click('#dataBtn'); await sleep(100);
@@ -244,7 +244,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.click('#doneBtn'); await sleep(100);
     check('done leaves edit mode', await page.$eval('#editbar', (e) => e.hidden) && !(await page.$('[contenteditable="plaintext-only"]')));
 
-    await page.click('#combatActionsBtn');
+    await page.click('#combatActionsBtn'); await page.click('[data-command="reference"]');
     check('added Dodge is available without reload', !(await page.$eval('[data-action="3"]', (e) => e.disabled)));
     await page.click('[data-action="13"]');
     check('automatic fire loads its bonus and difficulty', await page.$eval('#poolNum', (e) => +e.textContent >= 10) && await page.$eval('#diffNum', (e) => e.textContent === '8'));

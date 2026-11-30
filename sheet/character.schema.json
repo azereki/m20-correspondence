@@ -398,6 +398,28 @@
               },
               "note": {
                 "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "category": {
+                "type": "string"
+              },
+              "reloadTiming": {
+                "type": "string"
+              },
+              "ammoCapacity": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ammoLoaded": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ammoReserve": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -442,6 +464,12 @@
               },
               "effect": {
                 "type": "string"
+              },
+              "difficultyModifier": {
+                "type": "integer",
+                "minimum": -8,
+                "maximum": 8,
+                "description": "Relative modifier applied to the weapon difficulty in the combat console. Overrides legacy absolute difficulty when present."
               }
             }
           }

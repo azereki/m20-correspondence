@@ -1,16 +1,19 @@
 # Changelog
 
-## [0.5.1] - 2026-11-30
+## [0.6.0] - 2026-11-30
 
 ### Added
 
-- Add two easier-to-read sheet themes, Modern Tarot and Awakened, each with day and night modes
+- Add a combat console with quick actions, advisory split-pool planning, reserved defenses and separate damage rolls
+- Track weapon ammunition, complete reloads explicitly and reconcile uncertain rolls without automatically firing again
+- Preserve turn plans and results locally and prevent simultaneous combat edits from multiple views
+- Add two easier-to-read sheet themes, Modern Tarot and Awakened, each with day and night modes, also used by the character library
 
 ### Fixed
 
 - Show the fields and hints in the sheet’s add and edit forms in the body font at a readable size
 
-[0.5.1]: https://github.com/azereki/m20-correspondence/releases/tag/v0.5.1
+[0.6.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.6.0
 
 ## [0.5.0] - 2026-11-30
 
