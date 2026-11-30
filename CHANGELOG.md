@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0] - 2026-11-30
+
+### Changed
+
+- Wait for a Roll20 tab in the background instead of giving up after 25 seconds, and tell the player why the roll is waiting
+- Collect roll results by polling, so a long wait doesn't depend on the browser keeping a message open
+- Prefer a visible, connected Roll20 tab when several game tabs are open
+- Charge experience by the M20 chart: Knowledges ×1, Talents and Skills ×2, and no XP for Backgrounds
+- Word the manual fallback so a roll that did go through isn't pasted a second time
+
+### Added
+
+- Add forms to add, edit and remove rotes, Wonders, weapons, maneuvers, dice pools, merits, flaws, specialties, Backgrounds and extra Abilities in edit mode
+- Add one-per-line editing for Practices, Instruments, gear and equipment, and editable notes for every Background
+- Add a JSON button to every sheet to view, copy or download the character file
+- Add a Characters menu to every sheet: switch characters in the sheet app, or add a shared sheet's character to the app
+- Add update notices: the popup shows the installed version, and the popup and sheets say when a newer release is out
+- Add update instructions to the install page
+
+[0.4.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.4.0
+
 ## [0.3.0] - 2026-11-30
 
 _Your browser may ask once to allow access to azereki.github.io, where the new sheet app lives._

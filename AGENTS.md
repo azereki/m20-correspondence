@@ -19,6 +19,7 @@ Rules that trip people up:
 - Dice pools, weapon attacks and damage are trait names joined with `+`, spelled exactly as on the sheet: `"Dexterity + Firearms"`, `"Strength + 1"`.
 - A rote's `highest` is the highest Sphere rank it uses; `type` is `coincidental` or `vulgar`.
 - Experience log entries are `["Forces 1 → 2", 8]`. The sheet app writes them in that form and refunds a purchase only when it is the last matching entry.
+- M20 experience costs: new Ability 3, new Sphere 10; then × current rating: Willpower 1, Knowledges 1, Talents and Skills 2, Attributes 4, affinity Sphere 7, other Spheres 8, Arete 8. Backgrounds aren't on the chart. `xpCosts` overrides these.
 
 ## Changing the code
 

@@ -4,7 +4,7 @@
  * talks to it with window.postMessage; this script forwards the request to the
  * extension and posts the answer back to the page.
  *
- *   page -> { source: 'correspondence:sheet', id, type: 'hello'|'status'|'roll'|'emote', request }
+ *   page -> { source: 'correspondence:sheet', id, type: 'hello'|'status'|'roll'|'rollStart'|'rollResult'|'emote', request }
  *   ext  -> { source: 'correspondence:ext',   id, type: 'hello'|'response', ok, result, error, ... }
  */
 (function () {
@@ -14,7 +14,7 @@
 
   var IN = 'correspondence:sheet';
   var OUT = 'correspondence:ext';
-  var ALLOWED = { status: 1, roll: 1, emote: 1 };
+  var ALLOWED = { status: 1, roll: 1, emote: 1, rollStart: 1, rollResult: 1 };
   var api = globalThis.browser || globalThis.chrome;
   var version = api.runtime.getManifest().version;
 

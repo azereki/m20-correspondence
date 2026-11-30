@@ -18,7 +18,7 @@ document.querySelector('#textchat-input .btn').addEventListener('click', () => {
     old.innerHTML = '<div class="sheet-rolltemplate-default">old card <span class="inlinerollresult showtip" title="Rolling 1d10 = (4)">4</span></div>';
     document.querySelector('#textchat .content').appendChild(old);
   }
-  setTimeout(() => {
+  const render = () => setTimeout(() => {
     const m = document.createElement('div'); m.className = 'message general';
     const parts = v.split(/(\\[\\[\\d+d10(?:>\\d+)?(?:f1)?(?:\\[[^\\]]*\\])?\\]\\])/);
     if (parts.length > 1) {
@@ -38,6 +38,9 @@ document.querySelector('#textchat-input .btn').addEventListener('click', () => {
     } else m.textContent = v;
     document.querySelector('#textchat .content').appendChild(m);
   }, window.__archiveFirst ? 2000 : 200);
+  // Like a throttled background tab: nothing shows until the tab is looked at.
+  if (window.__holdWhileHidden && document.hidden) document.addEventListener('visibilitychange', function go() { if (!document.hidden) { document.removeEventListener('visibilitychange', go); render(); } });
+  else render();
 });
 </script></body></html>`;
 

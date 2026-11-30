@@ -268,8 +268,27 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
 
   /* ---------- Start ---------- */
   render();
+  function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  // A shared sheet's "Add to the sheet app" link carries the character in the address (#add=…).
+  if (h.get('add')) {
+    history.replaceState(null, '', location.pathname);
+    let data = null;
+    try {
+      const b64 = h.get('add').replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+      data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
+    } catch (e) { flash('That link doesn’t hold a readable character.', true); }
+    if (data) {
+      flash('Add <b>' + esc(data.name || 'this character') + '</b> to your sheets?<div class="row"><button class="btn sm go" type="button" id="yes">Add</button><button class="btn sm" type="button" id="no">Cancel</button></div>');
+      $('yes').onclick = () => add([data], 'The shared sheet');
+      $('no').onclick = () => flash('');
+    }
+  }
   if (h.get('missing')) flash('That character (<code>' + esc(h.get('missing')) + '</code>) isn’t in this browser. Sheets are kept per browser: download it where you made it and add the file here.', true);
+  }
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
   const q = new URLSearchParams(location.search);
   if (q.get('import')) { fromUrl(q.get('import'), true); history.replaceState(null, '', location.pathname); }
 }

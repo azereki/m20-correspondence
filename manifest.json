@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Correspondence",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Roll Mage: The Ascension (M20) dice from your character sheet straight into your Roll20 game chat.",
   "homepage_url": "https://github.com/azereki/m20-correspondence",
   "browser_specific_settings": {

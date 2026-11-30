@@ -49,6 +49,8 @@ const fill = (text) => text
   .replaceAll('{{XPI}}', file)
   .replaceAll('{{CHROME_ZIP}}', `${repo}/releases/download/v${version}/correspondence-chrome-${version}.zip`)
   .replaceAll('{{REPO}}', repo);
+// Extensions and sheets read this to tell people an update is out.
+writeFileSync(join(out, 'version.json'), JSON.stringify({ version }) + '\n');
 writeFileSync(join(out, 'index.html'), fill(readFileSync(join(root, 'site', 'index.html'), 'utf8')));
 writeFileSync(join(out, 'privacy.html'), fill(readFileSync(join(root, 'site', 'privacy.html'), 'utf8')));
 

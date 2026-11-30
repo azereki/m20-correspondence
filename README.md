@@ -22,7 +22,9 @@ A character is one JSON file. The format is [`sheet/character.schema.json`](shee
 
 - **Add a character:** start from the sample, open or drop a `.json` file, paste one, or add one from a link (a GitHub Gist's Raw link works). A link like `…/sheets/?import=<url>` offers that character to whoever opens it.
 - **Make one with any AI:** **Copy the prompt** gives you instructions plus the sample. Paste them into Claude, ChatGPT, Grok or Gemini with your existing sheet, PDF or a photo of your paper sheet, then paste the JSON it returns back into the app. Coding agents can follow [`AGENTS.md`](AGENTS.md) in this repository.
-- **Edit:** click dots to set ratings and text to change it. With **Spend XP** on, raising a trait charges M20 experience costs and logs the purchase; lowering it right after refunds it. **Edit data…** opens the whole character as JSON for anything else (rotes, weapons, specialties, merits). A character file can override the costs with `xpCosts` for house rules.
+- **Edit:** click dots to set ratings and text to change it. Rotes, Wonders, weapons, maneuvers, dice pools, merits, flaws, specialties, Backgrounds and extra Abilities each get edit (✎), remove (✕) and **+ Add** buttons with a small form; dice pools are checked against the sheet's trait names. Lists such as Practices and gear are edited one item per line. **Edit data…** opens the whole character as JSON.
+- **Experience:** with **Spend XP** on, raising a trait charges the M20 chart and logs the purchase: new Ability 3, new Sphere 10, Knowledges ×1, Talents and Skills ×2, Attributes ×4, the Tradition specialty (affinity) Sphere ×7, other Spheres ×8, Arete ×8, Willpower ×1 (all × the current rating). Backgrounds aren't on the chart, so they change without XP. Lowering a trait right after a purchase refunds it. A character file can override the costs with `xpCosts` for house rules.
+- **On every sheet:** **⤓ JSON** shows the character file to copy or download, and **Characters** switches between the characters in this browser. On a sheet published as a Claude artifact, **Characters** offers to add that character to the sheet app in one click.
 - **Export:** **Download** saves the character file (keep a backup: characters live in this browser only). **For Claude** saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller.
 
 **Building a sheet by hand**
@@ -48,6 +50,10 @@ Both looks from the design system are built in: **20th Anniversary** (navy and g
 To set the default a character's sheet opens with, add `"theme": { "edition": "35th", "mode": "auto" }` to the JSON (`edition` is `20th` or `35th`; `mode` is `auto`, `light` or `dark`). A viewer's own choice still wins.
 
 **Rolling**
+
+If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab; the sheet says so and waits, and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait.
+
+When a newer Correspondence is out, the sheet shows an **Update** notice and the extension's popup shows your version; the [install page](https://azereki.github.io/m20-correspondence/#update) says how to update.
 
 Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
 

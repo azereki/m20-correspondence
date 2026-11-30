@@ -147,12 +147,39 @@ body.editing #areteRow { cursor: default; }
 p[contenteditable] { display: block; min-height: 1.6em; }
 #name[contenteditable="plaintext-only"], #subtitle[contenteditable="plaintext-only"] { display: block; width: fit-content; }
 [contenteditable]:focus { outline: 2px solid var(--gold-500); background: var(--sel); }
+.edc { display: inline-flex; gap: 4px; margin-left: 8px; flex: none; }
+.ic { width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 3px; border: 1px solid var(--gold-600); background: var(--surface-card); color: var(--ink-700); cursor: pointer; font-size: 13px; line-height: 1; }
+.ic:hover { border-color: var(--gold-500); color: var(--ink-900); }
+.ic.armed { background: #9b2c1f; border-color: #9b2c1f; color: #fff; width: auto; padding: 0 7px; font: 700 10px/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; }
+.ink .ic { background: rgba(20,17,39,.45); color: var(--gold-200); border-color: var(--gold-500); }
+.btn.add { margin-top: 8px; }
+.edrow { display: flex; align-items: center; }
+.edrow button.tr { flex: 1; }
+.prose.lines { white-space: pre-wrap; }
+dialog#itemDlg { width: min(560px, 94vw); max-height: 90vh; border: 0; border-radius: 6px; padding: 0; background: var(--surface-card); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--panel-ring), 0 20px 60px rgba(0,0,0,.5); }
+dialog#itemDlg::backdrop { background: rgba(14,12,18,.6); }
+.fields { display: grid; gap: 10px; }
+.fields label { display: grid; gap: 3px; font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-700); }
+.fields input, .fields select, .fields textarea { font: 16px/1.4 var(--font-body); color: var(--ink-900); background: var(--page-bg); border: 1px solid var(--border-soft); border-radius: 4px; padding: 7px 9px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.fields textarea { min-height: 84px; resize: vertical; }
+.fields .hint { font: italic 13px/1.3 var(--font-body); color: var(--ink-500); letter-spacing: 0; text-transform: none; font-weight: 400; }
+.fields .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 dialog#dataDlg { width: min(860px, 94vw); max-height: 90vh; border: 0; border-radius: 6px; padding: 0; background: var(--surface-card); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--panel-ring), 0 20px 60px rgba(0,0,0,.5); }
 dialog#dataDlg::backdrop { background: rgba(14,12,18,.6); }
 .dlg { padding: 18px 20px; display: grid; gap: 10px; }
 .dlg h2 { margin: 0; }
 #dataText { width: 100%; height: 56vh; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink-900); background: var(--page-bg); border: 1px solid var(--border-soft); border-radius: 4px; padding: 10px; resize: vertical; }
 .dlg-row { display: flex; gap: 8px; align-items: center; }
+.menu { position: relative; }
+.menu summary { list-style: none; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menupop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; min-width: 240px; max-width: 320px; padding: 8px; border-radius: 6px; background: var(--surface-card); box-shadow: inset 0 0 0 1px var(--panel-ring), 0 10px 30px rgba(14,12,18,.35); display: grid; gap: 2px; text-align: left; }
+.menupop a { display: block; padding: 6px 8px; border-radius: 3px; color: var(--ink-900); text-decoration: none; font-size: 15px; }
+.menupop a:hover, .menupop a:focus { background: var(--sel); }
+.menupop a.cur { font-weight: 600; box-shadow: inset 3px 0 0 var(--gold-500); }
+.menupop .sub { display: block; font-size: 12.5px; color: var(--ink-500); font-style: italic; }
+.menupop hr { border: 0; border-top: 1px solid var(--border-soft); margin: 4px 0; }
+.menupop .fine { padding: 2px 8px 4px; }
 .themes { position: relative; }
 .themes summary { list-style: none; cursor: pointer; font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-500); border: 1px solid var(--gold-600); border-radius: 999px; padding: 4px 11px; background: var(--surface-card); user-select: none; }
 .themes summary::-webkit-details-marker { display: none; }
@@ -167,6 +194,8 @@ dialog#dataDlg::backdrop { background: rgba(14,12,18,.6); }
 .sw20 { background: linear-gradient(135deg, #f4ecd8 0 48%, #1c2a4a 52%); box-shadow: inset 0 0 0 1.5px #b08d2a; }
 .sw35 { background: linear-gradient(135deg, #fffdf8 0 48%, #4a2a6b 52%); box-shadow: inset 0 0 0 2px #0e0c12; }
 .fine { margin: 2px 0 0; font-size: 12px; color: var(--ink-500); }
+.link.upd { border-color: var(--gold-500); background: var(--grad-gold-soft); color: var(--indigo-900); text-decoration: none; font-weight: 600; }
+.link.upd:hover { filter: brightness(1.05); }
 .link i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-300); display: block; }
 .link.ok i { background: var(--status-ok); } .link.half i { background: var(--gold-400); }
 .ornament { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--gold-500); }
@@ -598,8 +627,13 @@ button[data-tip] { cursor: pointer; }
       <div class="aside">
         <div><div class="cap">Arete</div><span id="areteTop"></span></div>
         <span class="link" id="link"><i></i><span id="linkText">Looking for Correspondence…</span></span>
+        <a class="link upd" id="updLink" href="https://azereki.github.io/m20-correspondence/#update" target="_blank" rel="noopener" hidden></a>
         <div class="mastbtns">
-        <a class="pillbtn" id="libLink" href="./" hidden>All characters</a>
+        <details class="menu" id="charMenu">
+          <summary class="pillbtn" aria-label="Characters">Characters ▾</summary>
+          <div class="menupop" id="charList"></div>
+        </details>
+        <button class="pillbtn" id="jsonBtn" type="button" title="See, copy or download this character file">⤓ JSON</button>
         <button class="pillbtn" id="editBtn" type="button" aria-pressed="false" hidden>✎ Edit</button>
         <details class="themes" id="themes">
           <summary aria-label="Sheet theme" title="Sheet theme">◐ Theme</summary>
@@ -648,6 +682,7 @@ button[data-tip] { cursor: pointer; }
     <section class="stack" data-panel="traits" role="tabpanel">
       <div class="panel"><h2><span>Attributes</span></h2><div class="note">Click an Attribute and an Ability to load a roll.</div><div class="cols3" id="attributes"></div></div>
       <div class="panel"><h2><span>Abilities</span></h2><div class="cols3" id="abilities"></div></div>
+      <div class="panel" id="specPanel" hidden><h2><span>Specialties</span></h2><div id="specList"></div></div>
       <div class="grid2">
         <div class="panel"><h2><span>Other Traits</span></h2><div id="otherTraits"></div></div>
         <div class="panel"><h2><span>Dice Pools</span></h2><div id="pools"></div></div>
@@ -763,7 +798,7 @@ button[data-tip] { cursor: pointer; }
     </div>
     <div class="result full" id="result" aria-live="polite"><span class="lbl">Pick traits, then Roll. Results come back from Roll20.</span></div>
     <div class="fallback full" id="fallback" hidden>
-      <span class="lbl">Correspondence is not connected. Paste this into the Roll20 chat instead:</span>
+      <span class="lbl" id="fbLabel">Correspondence is not connected. Paste this into the Roll20 chat instead:</span>
       <textarea id="cmd" readonly></textarea>
       <div><button class="btn sm" id="copy" type="button">Copy command</button> <span class="lbl" id="copied"></span></div>
     </div>
@@ -774,12 +809,22 @@ button[data-tip] { cursor: pointer; }
 <dialog id="dataDlg" aria-labelledby="dataTitle">
   <form method="dialog" class="dlg">
     <h2 id="dataTitle">Character data</h2>
-    <p class="lbl">Everything on the sheet, as JSON. Change anything here, such as rotes, weapons, specialties and merits, then Save. Keep the <code>"id"</code> as it is.</p>
+    <p class="lbl" id="dataIntro"></p>
     <textarea id="dataText" spellcheck="false" aria-label="Character JSON"></textarea>
     <p class="err" id="dataErr" hidden></p>
-    <div class="dlg-row"><button class="btn sm" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn sm" id="dataCopy" type="button">Copy</button><button class="btn sm go" id="dataSave" type="button">Save</button></div>
+    <div class="dlg-row"><button class="btn sm" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn sm" id="dataCopy" type="button">Copy</button><button class="btn sm" id="dataDown" type="button">Download .json</button><button class="btn sm go" id="dataSave" type="button">Save</button></div>
   </form>
 </dialog>
+
+<dialog id="itemDlg" aria-labelledby="itemTitle">
+  <form method="dialog" class="dlg" id="itemForm">
+    <h2 id="itemTitle"></h2>
+    <div class="fields" id="itemFields"></div>
+    <p class="err" id="itemErr" hidden></p>
+    <div class="dlg-row"><button class="btn sm" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn sm go" id="itemSave" type="button">Save</button></div>
+  </form>
+</dialog>
+<datalist id="traitNames"></datalist>
 
 <script>
 sheet: {
@@ -932,7 +977,7 @@ sheet: {
     try { localStorage.setItem(THEME_KEY, JSON.stringify(T)); } catch (err) {}
   }));
   document.addEventListener('click', (e) => { const d = $('themes'); if (d.open && !d.contains(e.target)) d.open = false; });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('themes').open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('themes').open = false; $('charMenu').open = false; } });
 
   const S = { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, sphere: 2, vulgar: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, busy: false };
 
@@ -961,6 +1006,10 @@ sheet: {
   // Attributes that make an element editable in place while editing; path is where the text lives in C.
   const ce = (path, multi) => E.on ? ' contenteditable="plaintext-only" spellcheck="true" data-edit="' + esc(JSON.stringify(path)) + '"' + (multi ? ' data-multi="1"' : '') : '';
 
+  // Edit and remove buttons for one list item, and an Add button for a list (edit mode only).
+  const edc = (list, i) => E.on ? '<span class="edc"><button type="button" class="ic" data-ed="' + list + ':' + i + '" aria-label="Edit" title="Edit">✎</button><button type="button" class="ic" data-del="' + list + ':' + i + '" aria-label="Remove" title="Remove">✕</button></span>' : '';
+  const addBtn = (list, what) => E.on ? '<button type="button" class="btn sm add" data-add="' + list + '">+ Add ' + esc(what) + '</button>' : '';
+
   function renderSheet() {
   indexTraits();
   /* ================= Render: header ================= */
@@ -976,15 +1025,19 @@ sheet: {
   const groupCol = (kind, g, o) => '<div><h3>' + esc(g) + '</h3>' + Object.keys(o).map((n) => pickRow(traits[kind + ':' + n])).join('') + '</div>';
   $('attributes').innerHTML = Object.entries(C.attributes).map(([g, o]) => groupCol('attr', g, o)).join('');
   $('abilities').innerHTML = Object.entries(C.abilities).map(([g, o]) => groupCol('abil', g, o)).join('');
-  $('otherTraits').innerHTML = C.otherTraits.length ? C.otherTraits.map((t) => pickRow(traits['abil:' + t.name])).join('') : empty('No extra traits. Add Abilities your table uses here.');
+  $('otherTraits').innerHTML = (C.otherTraits.length ? C.otherTraits.map((t, i) => E.on ? '<div class="edrow">' + pickRow(traits['abil:' + t.name]) + edc('otherTraits', i) + '</div>' : pickRow(traits['abil:' + t.name])).join('') : empty('No extra traits. Add Abilities your table uses here.')) + addBtn('otherTraits', 'trait');
   $('pools').innerHTML = C.pools.length ? C.pools.map((p, i) => {
     const r = resolve(p.pool);
-    return '<div class="pool"><span' + tipAttr(p.tip) + '>' + esc(p.pool) + ' <span class="ex">(' + r.used.map((u) => u.v).join(' + ') + ')</span></span><span class="num">' + r.total + '</span><button class="btn sm" type="button" data-pool="' + i + '">Load</button></div>';
+    return '<div class="pool"><span' + tipAttr(p.tip) + '>' + esc(p.pool) + ' <span class="ex">(' + r.used.map((u) => u.v).join(' + ') + ')</span></span><span class="num">' + r.total + '</span>' + (E.on ? edc('pools', i) : '<button class="btn sm" type="button" data-pool="' + i + '">Load</button>') + '</div>';
   }).join('') : empty();
+  $('pools').innerHTML += addBtn('pools', 'pool');
   $('freebies').textContent = C.freebieNote || '';
-  const mf = (m) => '<li><span' + tipAttr(m.tip) + '>' + esc(m.name) + (m.type ? ' <span class="muted">· ' + esc(m.type) + '</span>' : '') + '</span><span class="muted">' + esc(D(m.cost, '')) + '</span></li>';
-  $('merits').innerHTML = C.merits.length ? C.merits.map(mf).join('') : '<li class="empty">None.</li>';
-  $('flaws').innerHTML = C.flaws.length ? C.flaws.map(mf).join('') : '<li class="empty">None.</li>';
+  const mf = (list) => (m, i) => '<li><span' + tipAttr(m.tip) + '>' + esc(m.name) + (m.type ? ' <span class="muted">· ' + esc(m.type) + '</span>' : '') + '</span><span class="muted">' + esc(D(m.cost, '')) + edc(list, i) + '</span></li>';
+  $('merits').innerHTML = (C.merits.length ? C.merits.map(mf('merits')).join('') : '<li class="empty">None.</li>') + (E.on ? '<li>' + addBtn('merits', 'merit') + '</li>' : '');
+  $('flaws').innerHTML = (C.flaws.length ? C.flaws.map(mf('flaws')).join('') : '<li class="empty">None.</li>') + (E.on ? '<li>' + addBtn('flaws', 'flaw') + '</li>' : '');
+  $('specPanel').hidden = !E.on;
+  const specs = Object.entries(C.specialties);
+  $('specList').innerHTML = E.on ? (specs.length ? '<ul class="list">' + specs.map(([k, v], i) => '<li><span><b>' + esc(k) + '</b> <span class="muted">· ' + esc(v) + '</span></span>' + edc('specialties', i) + '</li>').join('') + '</ul>' : empty('No specialties. A specialty lets 10s count twice on that trait’s rolls.')) + addBtn('specialties', 'specialty') : '';
 
   /* ================= Render: magick ================= */
   const SPHERES = ['Correspondence', 'Entropy', 'Forces', 'Life', 'Matter', 'Mind', 'Prime', 'Spirit', 'Time'];
@@ -993,26 +1046,29 @@ sheet: {
   $('areteDots').innerHTML = dots(C.arete, 10, 'sm');
   $('areteRow').setAttribute('data-tip', tip('Arete') + ' Click to load a magick roll.');
   $('wpPerm').innerHTML = dots(C.willpower, 10, 'sm');
-  const bgRow = (kind) => ([n, v]) => '<div class="tr" data-' + kind + '="' + esc(n) + '"><span class="n"' + tipAttr(tip(n)) + '>' + esc(n) + '</span><span class="lead"></span>' + dots(num(v), 5, 'sm') + '</div>';
-  $('backgrounds').innerHTML = entries(C.backgrounds).length ? entries(C.backgrounds).map(bgRow('bg')).join('') : empty();
+  const bgRow = (kind) => ([n, v], i) => '<div class="tr" data-' + kind + '="' + esc(n) + '"><span class="n"' + tipAttr(tip(n)) + '>' + esc(n) + '</span><span class="lead"></span>' + dots(num(v), 5, 'sm') + (kind === 'bg' ? edc('backgrounds', i) : '') + '</div>';
+  $('backgrounds').innerHTML = (entries(C.backgrounds).length ? entries(C.backgrounds).map(bgRow('bg')).join('') : empty()) + addBtn('backgrounds', 'background');
   $('resonance').innerHTML = entries(C.resonance).map(bgRow('res')).join('') + (C.resonanceNote ? '<p class="muted" style="margin:4px 0 0">' + esc(C.resonanceNote) + '</p>' : '');
   const F = C.focus;
-  const listOr = (arr, e) => arr && arr.length ? '<ul class="list">' + arr.map((x) => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul>' : empty(e);
-  $('focus').innerHTML = '<div><div class="label">Paradigm</div>' + (F.paradigm ? '<p class="prose">' + esc(F.paradigm) + '</p>' : empty()) + '<div class="label">Practice</div>' + listOr(F.practices) + '</div><div><div class="label">Instruments</div>' + listOr(F.instruments) + '</div>';
-  $('rotes').innerHTML = C.rotes.length ? '<ul class="list">' + C.rotes.map((r, i) => '<li><span><b>' + esc(r.name) + '</b> <span class="muted">· ' + esc(r.spheres || '') + ' · ' + esc(r.type || 'coincidental') + '</span>' + (r.effect ? '<br><span class="muted">' + esc(r.effect) + '</span>' : '') + '</span><button class="btn sm" type="button" data-rote="' + i + '">Load</button></li>').join('') + '</ul>' : empty('No rotes yet. Add Effects your mage casts often.');
-  $('wonders').innerHTML = C.wonders.length ? '<ul class="list">' + C.wonders.map((w) => '<li><span><b>' + esc(w.name) + '</b> <span class="muted">· ' + esc(w.type || '') + (w.rating ? ' ' + esc(w.rating) : '') + '</span>' + (w.effect ? '<br><span class="muted">' + esc(w.effect) + '</span>' : '') + '</span></li>').join('') + '</ul>' : empty('No Wonders.');
+  const listOr = (arr, e, path) => E.on && path ? '<p class="prose lines"' + ce(path, true) + ' data-lines="1" aria-label="One per line">' + esc((arr || []).join('\n')) + '</p>' : arr && arr.length ? '<ul class="list">' + arr.map((x) => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul>' : empty(e);
+  $('focus').innerHTML = '<div><div class="label">Paradigm</div>' + (F.paradigm || E.on ? '<p class="prose"' + ce(['focus', 'paradigm'], true) + '>' + esc(F.paradigm || '') + '</p>' : empty()) + '<div class="label">Practice</div>' + listOr(F.practices, '', ['focus', 'practices']) + '</div><div><div class="label">Instruments</div>' + listOr(F.instruments, '', ['focus', 'instruments']) + '</div>';
+  $('rotes').innerHTML = (C.rotes.length ? '<ul class="list">' + C.rotes.map((r, i) => '<li><span><b>' + esc(r.name) + '</b> <span class="muted">· ' + esc(r.spheres || '') + ' · ' + esc(r.type || 'coincidental') + '</span>' + (r.effect ? '<br><span class="muted">' + esc(r.effect) + '</span>' : '') + '</span>' + (E.on ? edc('rotes', i) : '<button class="btn sm" type="button" data-rote="' + i + '">Load</button>') + '</li>').join('') + '</ul>' : empty('No rotes yet. Add Effects your mage casts often.'));
+  $('rotes').innerHTML += addBtn('rotes', 'rote');
+  $('wonders').innerHTML = (C.wonders.length ? '<ul class="list">' + C.wonders.map((w, i) => '<li><span><b>' + esc(w.name) + '</b> <span class="muted">· ' + esc(w.type || '') + (w.rating ? ' ' + esc(w.rating) : '') + '</span>' + (w.effect ? '<br><span class="muted">' + esc(w.effect) + '</span>' : '') + '</span>' + edc('wonders', i) + '</li>').join('') + '</ul>' : empty('No Wonders.')) + addBtn('wonders', 'Wonder');
 
   /* ================= Render: combat ================= */
   const CB = C.combat; W = D(CB.weapons, []); M = D(CB.maneuvers, []); AR = D(CB.armor, {});
   $('armor').innerHTML = '<div class="pool"><span>' + esc(AR.class || 'None') + '</span><span class="muted">Rating ' + num(AR.rating) + ' · Penalty ' + num(AR.penalty) + '</span><span></span></div>';
   $('weapons').innerHTML = W.length ? '<table><thead><tr><th>Weapon</th><th>Attack</th><th class="num">Diff</th><th>Damage</th><th class="num">Range</th><th class="num">Rate</th><th class="num">Clip</th><th>Conceal</th><th></th></tr></thead><tbody>' + W.map((w, i) => {
     const a = resolve(w.attack), d = resolve(w.damage);
-    return '<tr><td' + tipAttr(w.note) + '><b>' + esc(w.name) + '</b></td><td>' + esc(w.attack || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(w.difficulty, 6)) + '</td><td>' + (d.ok ? esc(w.damage) + ' ' + esc(w.damageType || '') + ' <span class="muted">(' + d.total + ')</span>' : '<span class="muted">—</span>') + '</td><td class="num">' + esc(w.range || '—') + '</td><td class="num">' + esc(w.rate || '—') + '</td><td class="num">' + esc(w.clip || '—') + '</td><td>' + esc(w.conceal || '—') + '</td><td class="act"><button class="btn sm" type="button" data-atk="' + i + '"' + (a.ok ? '' : ' disabled') + '>Attack</button> <button class="btn sm" type="button" data-dmg="' + i + '"' + (d.ok ? '' : ' disabled title="Add this weapon’s damage to the character file"') + '>Damage</button></td></tr>';
+    return '<tr><td' + tipAttr(w.note) + '><b>' + esc(w.name) + '</b></td><td>' + esc(w.attack || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(w.difficulty, 6)) + '</td><td>' + (d.ok ? esc(w.damage) + ' ' + esc(w.damageType || '') + ' <span class="muted">(' + d.total + ')</span>' : '<span class="muted">—</span>') + '</td><td class="num">' + esc(w.range || '—') + '</td><td class="num">' + esc(w.rate || '—') + '</td><td class="num">' + esc(w.clip || '—') + '</td><td>' + esc(w.conceal || '—') + '</td><td class="act">' + (E.on ? edc('weapons', i) : '<button class="btn sm" type="button" data-atk="' + i + '"' + (a.ok ? '' : ' disabled') + '>Attack</button> <button class="btn sm" type="button" data-dmg="' + i + '"' + (d.ok ? '' : ' disabled title="Add this weapon’s damage to the character file"') + '>Damage</button>') + '</td></tr>';
   }).join('') + '</tbody></table>' : empty('No weapons.');
+  $('weapons').innerHTML += addBtn('weapons', 'weapon');
   $('maneuvers').innerHTML = M.length ? '<table><thead><tr><th>Maneuver</th><th>Roll</th><th class="num">Diff</th><th>Damage / Effect</th><th></th></tr></thead><tbody>' + M.map((m, i) => {
     const a = resolve(m.roll), d = resolve(m.damage);
-    return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.roll || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(m.difficulty, 6)) + '</td><td>' + esc([m.damage, m.effect].filter(Boolean).join(' · ') || '—') + '</td><td class="act"><button class="btn sm" type="button" data-man="' + i + '"' + (a.ok ? '' : ' disabled') + '>Load</button>' + (d.ok ? ' <button class="btn sm" type="button" data-mdmg="' + i + '">Damage</button>' : '') + '</td></tr>';
+    return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.roll || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(m.difficulty, 6)) + '</td><td>' + esc([m.damage, m.effect].filter(Boolean).join(' · ') || '—') + '</td><td class="act">' + (E.on ? edc('maneuvers', i) : '<button class="btn sm" type="button" data-man="' + i + '"' + (a.ok ? '' : ' disabled') + '>Load</button>' + (d.ok ? ' <button class="btn sm" type="button" data-mdmg="' + i + '">Damage</button>' : '')) + '</td></tr>';
   }).join('') + '</tbody></table>' : empty('No maneuvers recorded.');
+  $('maneuvers').innerHTML += addBtn('maneuvers', 'maneuver');
 
   /* ================= Render: story ================= */
   const ST = C.story;
@@ -1020,10 +1076,10 @@ sheet: {
   $('description').innerHTML = Object.entries(desc).map(([k, v]) => fieldHtml(k, v, ['story', 'description', k])).join('');
   const para = (label, text, path) => '<div class="label">' + esc(label) + '</div>' + (text || (E.on && path) ? '<p class="prose"' + (path ? ce(path, true) : '') + '>' + esc(text || '') + '</p>' : empty('Not written yet.'));
   $('history').innerHTML = para('Awakening', ST.awakening, ['story', 'awakening']) + para('Goals / Destiny', ST.goals, ['story', 'goals']) + para('Seekings', ST.seekings, ['story', 'seekings']) + para('Quiets', ST.quiets, ['story', 'quiets']) + (ST.history || E.on ? para('History', ST.history, ['story', 'history']) : '');
-  const xb = D(ST.expandedBackgrounds, {});
+  const xb = Object.assign(E.on ? Object.fromEntries(entries(C.backgrounds).map(([n]) => [n, ''])) : {}, D(ST.expandedBackgrounds, {}));
   $('expanded').innerHTML = Object.keys(xb).length ? Object.entries(xb).map(([k, v]) => para(k + (C.backgrounds[k] !== undefined ? ' ' + C.backgrounds[k] : ''), v, ['story', 'expandedBackgrounds', k])).join('') : empty('Notes on each Background go here.');
   const PO = D(ST.possessions, {});
-  $('possessions').innerHTML = '<div class="label">Gear (carried)</div>' + listOr(PO.gear) + '<div class="label">Equipment (owned)</div>' + listOr(PO.equipment) + para('Familiar', PO.familiar, ['story', 'possessions', 'familiar']) + para('Grimoire', PO.grimoire, ['story', 'possessions', 'grimoire']);
+  $('possessions').innerHTML = '<div class="label">Gear (carried)</div>' + listOr(PO.gear, '', ['story', 'possessions', 'gear']) + '<div class="label">Equipment (owned)</div>' + listOr(PO.equipment, '', ['story', 'possessions', 'equipment']) + para('Familiar', PO.familiar, ['story', 'possessions', 'familiar']) + para('Grimoire', PO.grimoire, ['story', 'possessions', 'grimoire']);
   const CH = D(ST.chantry, {});
   $('chantry').innerHTML = para('Location', CH.location, ['story', 'chantry', 'location']) + para('Description', CH.description, ['story', 'chantry', 'description']);
   const XP = C.experience; const log = D(XP.log, []); const spent = log.reduce((a, x) => a + num(x[1]), 0); const total = num(D(XP.total, spent));
@@ -1230,10 +1286,10 @@ sheet: {
 
   /* ================= Bridge to the Correspondence extension ================= */
   const Bridge = (() => {
-    let ext = false, roll20 = null, seq = 0; const pending = {};
+    let ext = false, version = '', roll20 = null, seq = 0; const pending = {};
     window.addEventListener('message', (ev) => {
       const d = ev.data; if (!d || d.source !== 'correspondence:ext') return;
-      if (d.type === 'hello') { if (!ext) { ext = true; poll(); } return; }
+      if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; if (!ext) { ext = true; poll(); } return; }
       if (d.type === 'response' && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
     });
     function send(type, request, ms) {
@@ -1243,7 +1299,19 @@ sheet: {
         setTimeout(() => { if (pending[id]) { delete pending[id]; resolve({ ok: false, error: ext ? 'Correspondence did not answer in time.' : 'Correspondence not detected.' }); } }, ms || 4000);
       });
     }
-    async function poll() { if (!ext) return; const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null; paint(); }
+    async function poll() { if (!ext) return; const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null; paint(); checkUpdate(); }
+    // Says when a newer Correspondence is out. Extensions from 0.4.0 report the latest version in their
+    // status; for older ones the sheet asks the site itself (which may be blocked inside an artifact).
+    let latest = '', asked = false;
+    const newerThan = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+    async function checkUpdate() {
+      if (!version) return;
+      if (roll20 && roll20.latest) latest = roll20.latest;
+      else if (!asked) { asked = true; try { const j = await (await fetch('https://azereki.github.io/m20-correspondence/version.json', { cache: 'no-cache' })).json(); if (j && typeof j.version === 'string') latest = j.version; } catch (e) {} }
+      const show = !!latest && newerThan(latest, version);
+      $('updLink').hidden = !show;
+      if (show) { $('updLink').textContent = 'Update: Correspondence ' + latest + ' is out'; $('updLink').title = 'You have ' + version + '. Click for how to update.'; }
+    }
     function paint() {
       $('link').className = 'link' + (ext && roll20 && roll20.connected && roll20.enabled ? ' ok' : ext ? ' half' : '');
       $('linkText').textContent = !ext ? 'Correspondence not detected' : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
@@ -1251,7 +1319,10 @@ sheet: {
     const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
     hello(); setTimeout(hello, 600); setTimeout(() => { hello(); paint(); }, 2000);
     setInterval(poll, 8000);
-    return { send, poll, get ext() { return ext; }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
+    // Extensions from 0.4.0 start a roll and let the sheet collect the result, so a roll can wait
+    // for a background Roll20 tab without holding a message open.
+    const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
+    return { send, poll, get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
   })();
 
   /* Same roll as a plain Roll20 command, for pasting by hand. */
@@ -1272,6 +1343,23 @@ sheet: {
     rollHist.unshift(r.meta.label + ': ' + r.text);
     $('hist').textContent = rollHist.slice(1, 5).map((h) => 'earlier · ' + h).join('   ');
   }
+  function showWaiting() { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'lbl'; s.textContent = 'Waiting for Roll20. Its tab is in the background, and browsers hold background tabs back, so the result comes through when you switch to Roll20. Keeping Roll20 in its own window avoids the wait.'; $('result').appendChild(s); }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function rollPolled(req) {
+    const st = await Bridge.send('rollStart', req, 8000);
+    if (!st.ok) return st;
+    const ticket = { rollId: st.rollId, tab: st.tab };
+    let hidden = !!st.hidden, misses = 0; const t0 = Date.now();
+    while (Date.now() - t0 < 11 * 60 * 1000) {
+      if (hidden) showWaiting();
+      await sleep(hidden ? 1500 : 600);
+      const r = await Bridge.send('rollResult', ticket, 6000);
+      if (r.ok && r.state === 'done') return r;
+      if (r.ok && r.state === 'pending') { hidden = !!r.hidden; misses = 0; continue; }
+      if (r.state === 'error' || ++misses > 4) return r;
+    }
+    return { ok: false, error: 'No result from Roll20 after 11 minutes. Check the Roll20 chat before rolling again: if the roll is there, it went through.' };
+  }
   function showError(msg) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('result').appendChild(s); }
   $('rollBtn').onclick = async () => {
     const c = compute(); if (S.busy) return;
@@ -1284,13 +1372,14 @@ sheet: {
     $('fallback').hidden = true;
     if (!Bridge.ready) await Bridge.poll();
     if (!Bridge.ready) {
+      $('fbLabel').textContent = 'Correspondence is not connected. Paste this into the Roll20 chat instead:';
       $('cmd').value = manualCommand(req); $('fallback').hidden = false;
       showError(Bridge.ext ? 'Roll20 is not connected: ' + $('linkText').textContent : 'Correspondence is not installed, or this page loaded before it.');
       return;
     }
     S.busy = true; update();
     try {
-      const r = await Bridge.send('roll', req, 35000);
+      const r = Bridge.polled ? await rollPolled(req) : await Bridge.send('roll', req, 35000);
       if (r.ok && r.result && Array.isArray(r.result.dice)) {
         let changed = false;
         if (req.willpower) { P.wp = Math.max(0, P.wp - 1); S.wp = false; changed = true; }
@@ -1299,6 +1388,7 @@ sheet: {
         showResult(r.result);
       } else {
         showError(r.error || 'The roll failed.');
+        $('fbLabel').textContent = 'Only if the roll is not in the Roll20 chat, paste this there instead:';
         $('cmd').value = manualCommand(req); $('fallback').hidden = false;
       }
     } catch (e) {
@@ -1309,16 +1399,19 @@ sheet: {
 
 
   /* ================= Editing (sheet app only) ================= */
-  // Experience costs from the M20 core book; a character file can override any of them with "xpCosts".
-  const XPC = Object.assign({ attribute: 4, abilityNew: 3, ability: 2, sphereNew: 10, sphere: 8, affinitySphere: 7, arete: 8, willpower: 1, backgroundNew: 3, background: 3 }, C.xpCosts || {});
-  function stepCost(kind, name, v) { // XP to raise from v to v + 1; null when experience does not buy it
-    switch (kind) {
-      case 'attr': return Math.max(1, v) * XPC.attribute;
-      case 'abil': return v === 0 ? XPC.abilityNew : v * XPC.ability;
-      case 'sph': return v === 0 ? XPC.sphereNew : v * (name === C.affinity ? XPC.affinitySphere : XPC.sphere);
-      case 'arete': return v * XPC.arete;
-      case 'wp': return v * XPC.willpower;
-      case 'bg': return v === 0 ? XPC.backgroundNew : v * XPC.background;
+  // M20 experience costs (multipliers of the current rating). Backgrounds aren't on the M20 chart, so
+  // they change without spending XP unless a character file sets them. "xpCosts" overrides any of these.
+  const XPC = Object.assign({ attribute: 4, abilityNew: 3, ability: 2, knowledge: 1, sphereNew: 10, sphere: 8, affinitySphere: 7, arete: 8, willpower: 1, backgroundNew: null, background: null }, C.xpCosts || {});
+  function stepCost(tg, v) { // XP to raise from v to v + 1; null when experience does not buy it
+    const per = (k) => (typeof XPC[k] === 'number' ? XPC[k] : null);
+    const times = (k) => (per(k) === null ? null : v * per(k));
+    switch (tg.kind) {
+      case 'attr': return Math.max(1, v) * per('attribute');
+      case 'abil': return v === 0 ? per('abilityNew') : times(tg.group === 'Knowledges' ? 'knowledge' : 'ability');
+      case 'sph': return v === 0 ? per('sphereNew') : times(tg.name === C.affinity ? 'affinitySphere' : 'sphere');
+      case 'arete': return times('arete');
+      case 'wp': return times('willpower');
+      case 'bg': return v === 0 ? per('backgroundNew') : times('background');
       default: return null;
     }
   }
@@ -1350,9 +1443,9 @@ sheet: {
       const n = pick.dataset.n;
       if (pick.dataset.k === 'attr') { const g = Object.keys(C.attributes).find((k) => C.attributes[k][n] !== undefined); return g && { kind: 'attr', name: n, max: 5, min: 1, get: () => num(C.attributes[g][n]), set: (v) => { C.attributes[g][n] = v; } }; }
       const g = Object.keys(C.abilities).find((k) => C.abilities[k][n] !== undefined);
-      if (g) return { kind: 'abil', name: n, max: 5, min: 0, get: () => num(C.abilities[g][n]), set: (v) => { C.abilities[g][n] = v; } };
+      if (g) return { kind: 'abil', group: g, name: n, max: 5, min: 0, get: () => num(C.abilities[g][n]), set: (v) => { C.abilities[g][n] = v; } };
       const o = C.otherTraits.find((t) => t.name === n);
-      return o && { kind: 'abil', name: n, max: 5, min: 0, get: () => num(o.value), set: (v) => { o.value = v; } };
+      return o && { kind: 'abil', group: o.group || 'Other', name: n, max: 5, min: 0, get: () => num(o.value), set: (v) => { o.value = v; } };
     }
     const row = dotsEl.closest('[data-sph],[data-bg],[data-res]');
     if (row && row.dataset.sph) { const n = row.dataset.sph; return { kind: 'sph', name: n, max: 5, min: 0, get: () => num(C.spheres[n]), set: (v) => { C.spheres[n] = v; } }; }
@@ -1370,15 +1463,18 @@ sheet: {
     const from = tg.get(); const to = clamp(want, tg.min, tg.max);
     if (to === from) return;
     const log = C.experience.log;
-    if (to > from && E.xp && tg.kind !== 'res') {
+    const free = stepCost(tg, from) === null;
+    if (to > from && E.xp && free) {
+      tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + '. ' + (tg.kind === 'bg' ? 'Backgrounds aren’t bought with experience in M20, so no XP was spent.' : 'No XP spent.'));
+    } else if (to > from && E.xp) {
       if (tg.kind === 'sph' && to > C.arete) { editMsg('A Sphere cannot go above Arete (' + C.arete + '). Raise Arete first, or turn off Spend XP.', true); return; }
       let cost = 0; const steps = [];
-      for (let v = from; v < to; v++) { const c = stepCost(tg.kind, tg.name, v); cost += c; steps.push([tg.name + ' ' + v + ' → ' + (v + 1), c]); }
+      for (let v = from; v < to; v++) { const c = stepCost(tg, v) || 0; cost += c; steps.push([tg.name + ' ' + v + ' → ' + (v + 1), c]); }
       const t = xpTotals(); const left = t.total - t.spent;
       if (cost > left) { editMsg(tg.name + ' ' + from + ' → ' + to + ' costs ' + cost + ' XP; ' + left + ' unspent. Add earned XP on the Story tab, or turn off Spend XP.', true); return; }
       steps.forEach((x) => log.push(x));
       tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + ' for ' + cost + ' XP.');
-    } else if (to < from && E.xp) {
+    } else if (to < from && E.xp && !free) {
       // Lowering undoes the matching purchases at the end of the log, so a misclick costs nothing.
       let refund = 0;
       for (let v = from; v > to; v--) { const last = log[log.length - 1]; if (last && last[0] === tg.name + ' ' + (v - 1) + ' → ' + v) { refund += num(last[1]); log.pop(); } else break; }
@@ -1386,6 +1482,128 @@ sheet: {
     } else { tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + '.'); }
     saveChar(); rerender();
   }
+
+  /* ---- List items: rotes, weapons, merits, specialties and the rest ---- */
+  const fld = (key, label, o) => Object.assign({ key, label, type: 'text' }, o || {});
+  const POOL_HINT = 'Trait names joined with +, e.g. Dexterity + Firearms or Strength + 1.';
+  const arrayList = (get, set) => ({ load: () => JSON.parse(JSON.stringify(get() || [])), store: set });
+  const combat = () => { C.combat = C.combat || {}; return C.combat; };
+  const LISTS = {
+    rotes: Object.assign(arrayList(() => C.rotes, (a) => { C.rotes = a; }), { one: 'rote', fields: [
+      fld('name', 'Name', { required: true }), fld('spheres', 'Spheres', { hint: 'e.g. Life 2, Prime 1' }),
+      fld('highest', 'Highest Sphere rank', { type: 'number', min: 1, max: 5, def: 1, hint: 'Sets the difficulty: rank + 3 coincidental, + 4 vulgar.' }),
+      fld('type', 'Type', { type: 'select', opts: [['coincidental', 'Coincidental'], ['vulgar', 'Vulgar']] }), fld('effect', 'Effect', { type: 'area' })] }),
+    wonders: Object.assign(arrayList(() => C.wonders, (a) => { C.wonders = a; }), { one: 'Wonder', fields: [
+      fld('name', 'Name', { required: true }), fld('type', 'Type', { hint: 'e.g. Talisman, Fetish, Charm, Artifact' }),
+      fld('rating', 'Rating', { type: 'number', min: 1, max: 10 }), fld('effect', 'Effect', { type: 'area' })] }),
+    merits: Object.assign(arrayList(() => C.merits, (a) => { C.merits = a; }), { one: 'merit', fields: [
+      fld('name', 'Name', { required: true }), fld('type', 'Type', { type: 'select', opts: [['', '—'], ['Physical', 'Physical'], ['Mental', 'Mental'], ['Social', 'Social'], ['Supernatural', 'Supernatural']] }),
+      fld('cost', 'Cost', { type: 'number', min: 0, max: 10 }), fld('tip', 'Notes', { type: 'area', hint: 'Shown when you hover over it.' })] }),
+    flaws: null,
+    pools: Object.assign(arrayList(() => C.pools, (a) => { C.pools = a; }), { one: 'dice pool', fields: [
+      fld('pool', 'Pool', { type: 'pool', required: true, hint: POOL_HINT }), fld('tip', 'When to use it', { type: 'area' })] }),
+    otherTraits: Object.assign(arrayList(() => C.otherTraits, (a) => { C.otherTraits = a; }), { one: 'trait', unique: 'name', fields: [
+      fld('name', 'Name', { required: true }), fld('group', 'Group', { type: 'select', opts: [['Talents', 'Talent'], ['Skills', 'Skill'], ['Knowledges', 'Knowledge']] }),
+      fld('value', 'Rating', { type: 'number', min: 0, max: 5, def: 1, hint: 'Set it here; Spend XP does not charge for adding a trait this way.' })] }),
+    weapons: Object.assign(arrayList(() => combat().weapons, (a) => { combat().weapons = a; }), { one: 'weapon', fields: [
+      fld('name', 'Name', { required: true }), fld('attack', 'Attack roll', { type: 'pool', hint: POOL_HINT }),
+      fld('difficulty', 'Difficulty', { type: 'number', min: 2, max: 10, def: 6 }), fld('damage', 'Damage', { type: 'pool', hint: 'e.g. Strength + 1 for a knife, or 4 for a pistol.' }),
+      fld('damageType', 'Damage type', { type: 'select', opts: [['', '—'], ['B', 'Bashing'], ['L', 'Lethal'], ['A', 'Aggravated']] }),
+      fld('range', 'Range'), fld('rate', 'Rate'), fld('clip', 'Clip'), fld('conceal', 'Conceal', { type: 'select', opts: [['', '—'], ['P', 'Pocket'], ['J', 'Jacket'], ['T', 'Trenchcoat'], ['N', 'Not concealable']] }),
+      fld('note', 'Notes', { type: 'area' })] }),
+    maneuvers: Object.assign(arrayList(() => combat().maneuvers, (a) => { combat().maneuvers = a; }), { one: 'maneuver', fields: [
+      fld('name', 'Name', { required: true }), fld('roll', 'Roll', { type: 'pool', hint: POOL_HINT }),
+      fld('difficulty', 'Difficulty', { type: 'number', min: 2, max: 10, def: 6 }), fld('damage', 'Damage', { type: 'pool', hint: 'Leave empty if it does no damage.' }),
+      fld('effect', 'Effect', { type: 'area' })] }),
+    specialties: { one: 'specialty', unique: 'trait',
+      load: () => Object.entries(C.specialties).map(([trait, text]) => ({ trait, text })),
+      store: (a) => { C.specialties = Object.fromEntries(a.map((x) => [x.trait, x.text])); },
+      fields: [fld('trait', 'Trait', { type: 'trait', required: true }), fld('text', 'Specialty', { required: true, hint: 'e.g. Emergency care. 10s count twice when it applies.' })] },
+    backgrounds: { one: 'Background', unique: 'name',
+      load: () => entries(C.backgrounds).map(([name, value]) => ({ name, value: num(value) })),
+      store: (a) => {
+        const old = C.backgrounds;
+        if (Array.isArray(old)) C.backgrounds = a.map((x) => ({ name: x.name, value: x.value }));
+        else C.backgrounds = Object.fromEntries(a.map((x) => [x.name, x.value]));
+      },
+      fields: [fld('name', 'Name', { required: true, hint: 'e.g. Avatar, Allies, Arcane, Library, Node, Resources' }), fld('value', 'Rating', { type: 'number', min: 0, max: 5, def: 1 })] }
+  };
+  LISTS.flaws = Object.assign(arrayList(() => C.flaws, (a) => { C.flaws = a; }), { one: 'flaw', fields: LISTS.merits.fields });
+
+  let editing = null; // { list, index }
+  function openItem(list, index) {
+    const L = LISTS[list]; if (!L) return;
+    const items = L.load(); const it = index === null ? {} : items[index]; if (!it) return;
+    if ($('itemDlg').open) $('itemDlg').close();
+    editing = { list, index };
+    $('traitNames').innerHTML = Object.values(traits).map((t) => '<option value="' + esc(t.name) + '">').join('');
+    $('itemTitle').textContent = (index === null ? 'Add ' : 'Edit ') + L.one;
+    $('itemErr').hidden = true;
+    $('itemFields').innerHTML = L.fields.map((f, i) => {
+      const v = it[f.key] !== undefined ? it[f.key] : (index === null && f.def !== undefined ? f.def : '');
+      const id = 'if' + i; let input;
+      if (f.type === 'area') input = '<textarea id="' + id + '">' + esc(v) + '</textarea>';
+      else if (f.type === 'select') input = '<select id="' + id + '">' + f.opts.map(([val, lab]) => '<option value="' + esc(val) + '"' + (String(v) === val ? ' selected' : '') + '>' + esc(lab) + '</option>').join('') + '</select>';
+      else if (f.type === 'number') input = '<input id="' + id + '" type="number" inputmode="numeric" min="' + f.min + '" max="' + f.max + '" value="' + esc(v) + '">';
+      else if (f.type === 'trait') input = '<select id="' + id + '">' + Object.values(traits).map((t) => '<option' + (t.name === v ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>';
+      else input = '<input id="' + id + '" type="text" value="' + esc(v) + '"' + (f.type === 'pool' ? ' list="traitNames" autocomplete="off"' : '') + '>';
+      return '<label for="' + id + '">' + esc(f.label) + input + (f.hint ? '<span class="hint">' + esc(f.hint) + '</span>' : '') + '</label>';
+    }).join('');
+    $('itemDlg').showModal();
+    const first = $('itemFields').querySelector('input, select, textarea'); if (first) first.focus();
+  }
+  function saveItem() {
+    const L = LISTS[editing.list]; const items = L.load();
+    const it = editing.index === null ? {} : items[editing.index];
+    const err = (t) => { $('itemErr').textContent = t; $('itemErr').hidden = false; };
+    for (let i = 0; i < L.fields.length; i++) {
+      const f = L.fields[i]; const el = $('if' + i); let v = el.value.trim();
+      if (f.required && v === '') return err(f.label + ' is required.');
+      if (f.type === 'number') {
+        if (v === '') { delete it[f.key]; continue; }
+        const n = Math.round(Number(v));
+        if (!isFinite(n) || n < f.min || n > f.max) return err(f.label + ' must be from ' + f.min + ' to ' + f.max + '.');
+        it[f.key] = n; continue;
+      }
+      if (f.type === 'pool' && v) {
+        const bad = v.split('+').map((x) => x.trim()).filter((x) => x && !/^-?\d+$/.test(x) && !find(x));
+        if (bad.length) return err(f.label + ': “' + bad[0] + '” isn’t a trait on this sheet. Check the spelling.');
+      }
+      it[f.key] = v;
+    }
+    if (L.unique) {
+      const clash = items.some((x, i) => i !== editing.index && String(x[L.unique]).toLowerCase() === String(it[L.unique]).toLowerCase());
+      if (clash) return err('There is already a ' + L.one + ' called “' + it[L.unique] + '”.');
+    }
+    if (editing.list === 'otherTraits' && (C.attributes && Object.values(C.attributes).some((g) => g[it.name] !== undefined) || Object.values(C.abilities).some((g) => g[it.name] !== undefined))) return err('“' + it.name + '” is already on the sheet.');
+    if (editing.list === 'rotes' && !it.type) it.type = 'coincidental';
+    if (editing.index === null) items.push(it);
+    L.store(items);
+    $('itemDlg').close();
+    saveChar(); rerender(); editMsg((editing.index === null ? 'Added ' : 'Saved ') + L.one + '.');
+  }
+  function removeItem(list, index, btn) {
+    const L = LISTS[list]; if (!L) return;
+    if (!btn.classList.contains('armed')) {
+      btn.classList.add('armed'); btn.textContent = 'Remove?';
+      setTimeout(() => { if (btn.isConnected) { btn.classList.remove('armed'); btn.textContent = '✕'; } }, 4000);
+      return;
+    }
+    const items = L.load(); items.splice(index, 1); L.store(items);
+    saveChar(); rerender(); editMsg('Removed ' + L.one + '.');
+  }
+  // Runs before the dot handler below, so list controls work while editing.
+  document.querySelector('.sheet').addEventListener('click', (e) => {
+    if (!E.on) return;
+    const b = e.target.closest('[data-ed],[data-del],[data-add]'); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    if (b.dataset.add) return openItem(b.dataset.add, null);
+    const [list, i] = (b.dataset.ed || b.dataset.del).split(':');
+    if (b.dataset.ed) openItem(list, +i); else removeItem(list, +i, b);
+  }, true);
+  $('itemSave').onclick = saveItem;
+  $('itemForm').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveItem(); } });
+
   // Runs before the rolling handlers: while editing, dots set ratings and traits do not load rolls.
   document.querySelector('.sheet').addEventListener('click', (e) => {
     if (!E.on) return;
@@ -1417,8 +1635,9 @@ sheet: {
     const text = el.innerText.split(String.fromCharCode(160)).join(' ').replace(/\n{3,}/g, '\n\n').trim();
     if (path[0] === 'name' && !text) { editMsg('A character needs a name.', true); el.textContent = C.name; return; }
     const old = path.reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), C);
-    if ((old || '') === text) return;
-    setPath(path, text); saveChar(); rerender(); refocus();
+    const value = el.dataset.lines ? text.split('\n').map((x) => x.trim()).filter(Boolean) : text;
+    if (JSON.stringify(old === undefined ? (el.dataset.lines ? [] : '') : old) === JSON.stringify(value)) return;
+    setPath(path, value); saveChar(); rerender(); refocus();
   });
   document.addEventListener('keydown', (e) => {
     const el = e.target; if (!E.on || !el || !el.dataset) return;
@@ -1426,14 +1645,58 @@ sheet: {
     if (e.key === 'Escape' && (el.dataset.edit || el.dataset.xptotal)) { rerender(); }
   });
   function setEditing(on) { E.on = on; editMsg(''); rerender(); }
+  /* ---- Character file: view, copy, download (and edit in the app) ---- */
+  const APP_URL = 'https://azereki.github.io/m20-correspondence/sheets/';
+  const fileData = () => { const out = JSON.parse(JSON.stringify(C)); delete out.updated; return out; };
+  const dlg = $('dataDlg');
+  function openData(editable) {
+    $('dataTitle').textContent = 'Character file';
+    $('dataIntro').textContent = editable
+      ? 'Everything on the sheet, as JSON. Change anything here, then Save. Keep the "id" as it is.'
+      : 'Everything on this sheet, as JSON. Download it or copy it to keep a backup, or add it to the Correspondence sheet app in another browser.';
+    $('dataText').value = JSON.stringify(editable ? C : fileData(), null, 2);
+    $('dataText').readOnly = !editable; $('dataSave').hidden = !editable; $('dataErr').hidden = true;
+    dlg.showModal();
+  }
+  $('jsonBtn').onclick = () => openData(false);
+  $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').focus(); $('dataText').select(); $('dataErr').textContent = 'Copying isn’t allowed here. The text is selected: press Ctrl+C (⌘C on a Mac).'; $('dataErr').hidden = false; } };
+  $('dataDown').onclick = () => {
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(fileData(), null, 2)], { type: 'application/json' }));
+      a.download = (C.id || 'character') + '.json'; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    } catch (err) { $('dataErr').textContent = 'Downloads aren’t allowed here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false; }
+  };
+
+  /* ---- Characters menu ---- */
+  // In the app it lists the characters kept in this browser. On a shared sheet it links to the app,
+  // carrying this character in the link (#add=…) so it can be added there in one click.
+  function addLink() {
+    const data = fileData();
+    for (const k of ['portrait', 'token']) if (typeof data[k] === 'string' && data[k].length > 60000) data[k] = '';
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return APP_URL + '#add=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function renderMenu() {
+    if (APP) {
+      const list = [];
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(LIB) === 0) { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) list.push(c); } } } catch (e) {}
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      $('charList').innerHTML = list.map((c) => '<a href="sheet.html?id=' + encodeURIComponent(c.id) + '"' + (c.id === APP.id ? ' class="cur" aria-current="page"' : '') + '>' + esc(c.name) + (c.subtitle ? '<span class="sub">' + esc(c.subtitle) + '</span>' : '') + '</a>').join('') + '<hr><a href="./">All characters, add or import…</a>';
+    } else {
+      $('charList').innerHTML = '<a href="' + esc(addLink()) + '" target="_blank" rel="noopener">Add ' + esc(C.name) + ' to the sheet app</a><a href="' + APP_URL + '" target="_blank" rel="noopener">Open the sheet app</a><p class="fine">The sheet app keeps your characters in your browser, where you can edit them and spend experience.</p>';
+    }
+  }
+  $('charMenu').addEventListener('toggle', () => { if ($('charMenu').open) renderMenu(); });
+  document.addEventListener('click', (e) => { const d = $('charMenu'); if (d.open && !d.contains(e.target)) d.open = false; });
+
   if (APP) {
-    $('libLink').hidden = false; $('editBtn').hidden = false;
+    $('editBtn').hidden = false;
     $('editBtn').onclick = () => setEditing(!E.on);
     $('doneBtn').onclick = () => setEditing(false);
     $('xpToggle').onclick = () => { E.xp = !E.xp; editMsg(''); paintEdit(); };
-    const dlg = $('dataDlg');
-    $('dataBtn').onclick = () => { $('dataText').value = JSON.stringify(C, null, 2); $('dataErr').hidden = true; dlg.showModal(); };
-    $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').select(); } };
+    $('dataBtn').onclick = () => openData(true);
     $('dataSave').onclick = () => {
       let next; try { next = JSON.parse($('dataText').value); } catch (err) { $('dataErr').textContent = 'That is not valid JSON: ' + err.message; $('dataErr').hidden = false; return; }
       if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.name !== 'string' || !next.name.trim()) { $('dataErr').textContent = 'The data needs to be an object with a "name".'; $('dataErr').hidden = false; return; }

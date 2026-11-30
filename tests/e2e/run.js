@@ -144,10 +144,12 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await r20.evaluate(() => { window.__noRender = true; });
     await frame.$eval('#result', (e) => { e.innerHTML = ''; });
     await click('#rollBtn');
+    await r20.bringToFront(); // a visible Roll20 tab gives up after 25 seconds
     let err = '';
     for (let i = 0; i < 160 && !err; i++) { await sleep(250); err = await frame.$eval('#result', (e) => (e.querySelector('.err') || {}).textContent || ''); }
-    check('timeout error carries debug info', /Debug: tab \w+→\w+; new messages \d+; new rolls 0/.test(err), err.slice(0, 160));
+    check('timeout error carries debug info', /Debug: tab \w+→\w+; url \S+; new messages \d+; new rolls 0/.test(err), err.slice(0, 160));
     check('button not stuck after error', (await frame.$eval('#rollBtn', (e) => e.textContent)).startsWith('Roll '));
+    await page.bringToFront();
     await r20.evaluate(() => { window.__noRender = false; });
 
     // Popup test button

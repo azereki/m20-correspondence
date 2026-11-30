@@ -22,6 +22,10 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     ]
   });
   const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'corr-dl-'));
+  // Pretend a newer release is out, to see the update notices.
+  const versionFile = path.join(__dirname, '../../site-dist/version.json');
+  const realVersion = fs.readFileSync(versionFile, 'utf8');
+  fs.writeFileSync(versionFile, JSON.stringify({ version: '9.9.9' }));
   try {
     await browser.waitForTarget((t) => t.type() === 'service_worker', { timeout: 10000 });
     const r20 = await browser.newPage();
@@ -68,19 +72,52 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     // The sheet, loaded from the library on a top-level github.io page.
     const page = await browser.newPage();
     await page.setViewport({ width: 1100, height: 1000 });
+    await (await page.target().createCDPSession()).send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dl });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(BASE + 'sheet.html?id=sample-ada-wren#traits', { waitUntil: 'load' });
     check('sheet loads the character', (await page.$eval('#name', (e) => e.textContent)) === 'Ada Wren');
-    check('app shows Edit and All characters', await page.$eval('#editBtn', (e) => !e.hidden) && await page.$eval('#libLink', (e) => !e.hidden));
+    check('app shows Edit', await page.$eval('#editBtn', (e) => !e.hidden));
+    await page.click('#charMenu summary'); await sleep(100);
+    const menu = await page.$$eval('#charList a', (as) => as.map((a) => a.textContent + '|' + a.getAttribute('href')));
+    check('characters menu lists the library', menu.some((m) => m.startsWith('Ada Wren') && m.endsWith('sheet.html?id=sample-ada-wren')) && menu.some((m) => m.startsWith('<img')) && menu.some((m) => m.endsWith('|./')), JSON.stringify(menu));
+    await page.click('#charMenu summary');
+    await page.click('#jsonBtn'); await sleep(100);
+    const shown = await page.$eval('#dataText', (e) => ({ ro: e.readOnly, v: JSON.parse(e.value) }));
+    check('JSON button shows the character file read-only', shown.ro && shown.v.id === 'sample-ada-wren' && !('updated' in shown.v) && await page.$eval('#dataSave', (e) => e.hidden));
+    await page.click('#dataDown'); await sleep(500);
+    check('JSON downloads from the sheet', fs.existsSync(path.join(dl, 'sample-ada-wren.json')));
+    await page.click('#dataDlg button[value="cancel"]');
     let link = '';
     for (let i = 0; i < 30 && !/Connected/.test(link); i++) { await sleep(300); link = await page.$eval('#linkText', (e) => e.textContent); }
     check('extension bridge works on the sheet app', link === 'Connected to Roll20', link);
+    let upd = ''; for (let i = 0; i < 20 && !upd; i++) { await sleep(300); upd = await page.$eval('#updLink', (e) => (e.hidden ? '' : e.textContent)); }
+    check('sheet says a newer extension is out', upd === 'Update: Correspondence 9.9.9 is out', upd);
+    const extId = new URL((await browser.waitForTarget((t) => t.type() === 'service_worker')).url()).host;
+    const pop = await browser.newPage();
+    await pop.goto(`chrome-extension://${extId}/popup.html`); await sleep(800);
+    check('popup shows the version and the update', /^Version \d+\.\d+\.\d+$/.test(await pop.$eval('#ver', (e) => e.textContent)) && /9\.9\.9 is out/.test(await pop.$eval('#update', (e) => (e.hidden ? '' : e.textContent))));
+    await pop.close(); await page.bringToFront();
 
     await r20.evaluate(() => { window.__forced = [10, 8, 7, 3, 1]; });
     await page.click('button.pick[data-n="Perception"]'); await page.click('button.pick[data-n="Alertness"]');
     await page.click('#rollBtn');
-    let v = null; for (let i = 0; i < 60 && !v; i++) { v = await page.$('.verdict'); if (!v) await sleep(200); }
+    let v = null; for (let i = 0; i < 60 && !v; i++) { v = await page.$('#result .verdict'); if (!v) await sleep(200); }
     check('roll from the sheet app', v && (await page.$eval('.verdict', (e) => e.textContent)) === '2 successes');
+
+    // Roll20 in a background tab: the sheet waits, says why, and gets the result once Roll20 is looked at.
+    await page.bringToFront(); await sleep(200);
+    check('Roll20 tab is hidden behind the sheet', await r20.evaluate(() => document.hidden));
+    await r20.evaluate(() => { window.__holdWhileHidden = true; window.__forced = [9, 9, 9, 2, 2]; });
+    await page.click('#rollBtn');
+    let waitText = ''; for (let i = 0; i < 20 && !/background/.test(waitText); i++) { await sleep(250); waitText = await page.$eval('#result', (e) => e.textContent); }
+    check('sheet explains the background-tab wait', /Waiting for Roll20/.test(waitText), waitText);
+    await sleep(3000);
+    check('still waiting after the old 25-second budget would matter', !(await page.$('#result .verdict')) && !(await page.$('#result .err')));
+    await r20.bringToFront(); await sleep(200);
+    v = null; for (let i = 0; i < 40 && !v; i++) { v = await page.$('#result .verdict'); if (!v) await sleep(250); }
+    check('result arrives once Roll20 is visible', v && (await page.$eval('#result .verdict', (e) => e.textContent)) === '3 successes');
+    await r20.evaluate(() => { window.__holdWhileHidden = false; });
+    await page.bringToFront();
 
     // Editing.
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')));
@@ -121,6 +158,64 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.click('#xpToggle');
     check('Arete dots are editable', await page.$$eval('#areteDots i', (d) => { d[2].click(); return true; }) && (await stored()).arete === 3 && (await stored()).experience.log.slice(-1)[0][1] === 16);
 
+    // Knowledges cost the current rating, Talents and Skills twice that (M20 chart).
+    await page.click('.tab[data-tab="traits"]');
+    const logLen = (await stored()).experience.log.length;
+    await page.$$eval('button.pick[data-n="Esoterica"] .dots i', (d) => d[2].click()); await sleep(100);
+    await page.$$eval('button.pick[data-n="Alertness"] .dots i', (d) => d[2].click()); await sleep(100);
+    c = await stored();
+    check('Knowledge 2→3 costs 2, Talent 2→3 costs 4', JSON.stringify(c.experience.log.slice(logLen)) === JSON.stringify([['Esoterica 2 → 3', 2], ['Alertness 2 → 3', 4]]), JSON.stringify(c.experience.log.slice(logLen)));
+    await page.click('.tab[data-tab="magick"]');
+    await page.$$eval('[data-bg="Mentor"] .dots i', (d) => d[2].click()); await sleep(100);
+    c = await stored();
+    check('Backgrounds change without spending XP', c.backgrounds.Mentor === 3 && c.experience.log.length === logLen + 2 && /aren’t bought with experience/.test(await page.$eval('#editMsg', (e) => e.textContent)));
+
+    // List editors.
+    const fill = async (pairs) => { for (const [label, value] of pairs) await page.evaluate((l, v) => { const lab = Array.from(document.querySelectorAll('#itemFields label')).find((x) => x.firstChild.textContent === l); const el = lab.querySelector('input, select, textarea'); el.value = v; }, label, value); };
+    await page.$eval('[data-add="rotes"]', (e) => e.click()); await sleep(100);
+    check('add-rote form opens', await page.$eval('#itemDlg', (d) => d.open) && (await page.$eval('#itemTitle', (e) => e.textContent)) === 'Add rote');
+    await fill([['Name', 'Spark Gap'], ['Spheres', 'Forces 1'], ['Highest Sphere rank', '1'], ['Type', 'vulgar'], ['Effect', 'A small arc of current.']]);
+    await page.click('#itemSave'); await sleep(150);
+    c = await stored();
+    check('rote added from the form', c.rotes.some((r) => r.name === 'Spark Gap' && r.highest === 1 && r.type === 'vulgar' && r.effect === 'A small arc of current.'));
+    const ri = c.rotes.findIndex((r) => r.name === 'Spark Gap');
+    await page.$eval(`[data-ed="rotes:${ri}"]`, (e) => e.click()); await sleep(100);
+    await fill([['Highest Sphere rank', '9']]); await page.click('#itemSave'); await sleep(100);
+    check('form checks number ranges', await page.$eval('#itemErr', (e) => !e.hidden && /from 1 to 5/.test(e.textContent)));
+    const cancel = () => page.click('#itemForm button[value="cancel"]');
+    await cancel();
+    await page.$eval('[data-add="backgrounds"]', (e) => e.click()); await fill([['Name', 'Library'], ['Rating', '2']]); await page.click('#itemSave'); await sleep(150);
+    check('background added', (await stored()).backgrounds.Library === 2);
+    await page.$eval('[data-add="backgrounds"]', (e) => e.click()); await fill([['Name', 'avatar']]); await page.click('#itemSave'); await sleep(100);
+    check('duplicate background refused', await page.$eval('#itemErr', (e) => !e.hidden && /already/.test(e.textContent)));
+    await cancel(); await sleep(100);
+    check('cancel closes the form', await page.$eval('#itemDlg', (d) => !d.open));
+    const lines = await page.$('#focus [data-lines]');
+    // (The sticky edit bar can sit over the element, so focus it directly.)
+    await lines.evaluate((e) => { e.focus(); const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); });
+    await page.keyboard.press('Enter'); await page.keyboard.type('Thunder'); await lines.evaluate((e) => e.blur()); await sleep(150);
+    check('one-per-line lists save as lists', JSON.stringify((await stored()).focus.practices) === JSON.stringify(['Witchcraft', 'Medicine-Work', 'Thunder']), JSON.stringify((await stored()).focus.practices));
+
+    await page.click('.tab[data-tab="combat"]');
+    await page.$eval('[data-ed="weapons:0"]', (e) => e.click()); await sleep(100);
+    await fill([['Attack roll', 'Dexterity + Meele']]); await page.click('#itemSave'); await sleep(100);
+    check('misspelled traits in a pool are caught', /“Meele” isn’t a trait/.test(await page.$eval('#itemErr', (e) => e.textContent)));
+    await fill([['Attack roll', 'Dexterity + Melee'], ['Damage', 'Strength + 2'], ['Damage type', 'L']]); await page.click('#itemSave'); await sleep(150);
+    check('weapon edited', (await stored()).combat.weapons[0].damage === 'Strength + 2');
+    await page.$eval('[data-del="weapons:0"]', (e) => e.click()); await sleep(50);
+    check('first remove click only arms it', (await stored()).combat.weapons.length === 1 && /Remove\?/.test(await page.$eval('[data-del="weapons:0"]', (e) => e.textContent)));
+    await page.$eval('[data-del="weapons:0"]', (e) => e.click()); await sleep(150);
+    check('second click removes it', (await stored()).combat.weapons.length === 0);
+
+    await page.click('.tab[data-tab="traits"]');
+    check('specialties panel shows while editing', await page.$eval('#specPanel', (e) => !e.hidden));
+    await page.$eval('[data-add="specialties"]', (e) => e.click()); await sleep(100);
+    await page.$eval('#if0', (e) => { e.value = 'Crafts'; }); await page.$eval('#if1', (e) => { e.value = 'Herbal remedies'; });
+    await page.click('#itemSave'); await sleep(150);
+    check('specialty added and shown on the trait', (await stored()).specialties.Crafts === 'Herbal remedies' && /Herbal remedies/.test(await page.$eval('button.pick[data-n="Crafts"]', (e) => e.textContent)));
+    await page.$eval('[data-add="pools"]', (e) => e.click()); await fill([['Pool', 'Wits + Crafts']]); await page.click('#itemSave'); await sleep(150);
+    check('dice pool added', (await stored()).pools.some((p) => p.pool === 'Wits + Crafts'));
+
     // Text.
     await page.click('.tab[data-tab="traits"]');
     const concept = await page.$$eval('#ids [data-edit]', (els) => els.findIndex((e) => e.dataset.edit === '["fields","Concept"]'));
@@ -154,6 +249,20 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     const html = file ? fs.readFileSync(path.join(dl, file), 'utf8') : '';
     check('export makes a standalone sheet', /<title>Ada Wren<\/title>/.test(html) && html.includes('"Ward sister"') && !html.includes('__CHARACTER__') && !html.includes('"updated"'));
 
+    // A standalone sheet's menu carries the character to the app.
+    const solo = await browser.newPage();
+    await solo.goto('file://' + path.join(dl, 'sample-ada-wren.html'), { waitUntil: 'load' });
+    await solo.click('#charMenu summary'); await sleep(100);
+    const addHref = await solo.$eval('#charList a', (a) => a.href);
+    check('standalone sheet offers Add to the sheet app', addHref.startsWith(BASE + '#add='), addHref.slice(0, 80));
+    await solo.close();
+    await lib.bringToFront();
+    await lib.evaluate(() => localStorage.removeItem('correspondence:char:sample-ada-wren'));
+    await lib.goto('about:blank'); await lib.goto(addHref, { waitUntil: 'load' }); await sleep(300);
+    check('app asks to add the shared character', /Add <b>Ada Wren<\/b>/.test(await lib.$eval('#flash', (e) => e.innerHTML)) && !lib.url().includes('#add='));
+    await lib.click('#yes'); await sleep(200);
+    check('shared character added with its edits', ((await lib.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')))) || {}).fields?.Concept === 'Ward sister');
+
     // Missing character goes back to the library with a note.
     await lib.goto(BASE + 'sheet.html?id=nobody', { waitUntil: 'load' }); await sleep(400);
     check('unknown id returns to the library', lib.url().startsWith(BASE + '#missing=nobody') && /isn’t in this browser/.test(await lib.$eval('#flash', (e) => e.textContent)));
@@ -162,6 +271,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
   } catch (e) {
     results.push('ERROR ' + (e && e.stack || e));
   } finally {
+    fs.writeFileSync(versionFile, realVersion);
     await browser.close();
     console.log(results.join('\n'));
     const failed = results.filter((r) => !r.startsWith('PASS')).length;
