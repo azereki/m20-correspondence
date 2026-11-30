@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0] - 2026-11-30
+
+### Changed
+
+- Reorganize the install page into install, sheet and play steps, with this release's notes
+
+### Added
+
+- Add a combat action picker and melee weapon reference to the sheet
+
+[0.5.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.5.0
+
 ## [0.4.0] - 2026-11-30
 
 ### Changed
@@ -17,7 +29,7 @@
 - Add a JSON button to every sheet to view, copy or download the character file
 - Add a Characters menu to every sheet: switch characters in the sheet app, or add a shared sheet's character to the app
 - Add update notices: the popup shows the installed version, and the popup and sheets say when a newer release is out
-- Add update instructions and this release's notes to the install page, and reorganize it into install, sheet and play steps
+- Add update instructions to the install page
 
 [0.4.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.4.0
 

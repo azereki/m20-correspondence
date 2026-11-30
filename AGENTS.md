@@ -29,3 +29,49 @@ Rules that trip people up:
 - End-to-end tests drive real Chrome with the extension against mock Roll20, claude.ai and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
 - Versions follow semver; small fixes are patch releases. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format; `node scripts/changelog.mjs check` enforces it, and CI runs it.
 - Never commit real characters, the M20 rulebook or any official art, fonts or logos.
+
+## Contributing
+
+Follow these rules for every change, whichever agent you are.
+
+### Branches and pull requests
+
+- Never push to `main`. Branch from an up-to-date `main` and open a pull request.
+- Keep one topic per branch and per pull request. Name the branch after the change in kebab case (`combat-action-picker`). An agent prefix such as `codex/` or `claude/` is fine.
+- Head branches are deleted automatically when a pull request merges. Don't push to a merged branch or reuse its name. Start a fresh branch from `main` for follow-up work.
+- Bring a branch up to date by rebasing on `main` or merging `main` into it. Never force-push a branch someone else is working on, and never force-push `main`.
+- In the pull request description, say what changed and why, how you checked it, and anything a reviewer must test by hand (for example in real Roll20 or a real Claude artifact).
+- Leave merging to the maintainer unless they ask you to merge.
+
+### Commits
+
+- Write the subject in the imperative, in sentence case, with no type prefix and no trailing period, and keep it under about 72 characters: `Wait for background Roll20 tabs`. Use the body to explain why.
+- Keep each commit to one logical change that builds and passes tests on its own.
+- Don't commit build output (`site-dist/`, `web-ext-artifacts/`, `.zip`, `.xpi`), secrets, local paths, or session links. The one exception is `sheet/dist/sample-ada-wren.html`: commit it rebuilt when the engine or the sample changes.
+
+### Before you open a pull request
+
+Run what CI runs and fix anything that fails:
+
+```sh
+node scripts/changelog.mjs check
+node --test tests/m20.test.js
+npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
+node sheet/build.mjs
+node scripts/make-site.mjs
+npx --yes web-ext@8 lint --self-hosted
+```
+
+If you changed the extension's messaging, the sheet engine or the sheet app, also run the end-to-end tests in `tests/e2e/`.
+
+### Versions and the changelog
+
+- For a change that users will notice, bump `version` in `manifest.json` (patch for fixes, minor for features) and add a matching `CHANGELOG.md` entry in Common Changelog form. Use the groups `Changed`, `Added`, `Removed` and `Fixed`, with one imperative line per change, written for players rather than developers.
+- If several open pull requests target the same next version, add your lines to that version's entry instead of starting another one.
+- Don't create release tags. A `v*` tag publishes a signed release, so the maintainer pushes it.
+
+### Scope and safety
+
+- Don't change files outside your task. If you notice something else that needs fixing, mention it in the pull request instead of fixing it there.
+- Don't add dependencies or build steps. The extension and the sheet ship as plain files.
+- Don't edit `.github/workflows/`, repository settings or secrets unless the task is about them.
