@@ -1728,7 +1728,7 @@ sheet: {
     }
     function paint() {
       $('link').className = 'link' + (ext && roll20 && roll20.connected && roll20.enabled ? ' ok' : ext ? ' half' : '');
-      $('linkText').textContent = !ext ? 'Correspondence not detected' : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
+      $('linkText').textContent = !ext ? (location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/') ? 'Correspondence not detected' : 'Rolling works from the sheet app') : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
     }
     const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
     hello(); setTimeout(hello, 600); setTimeout(() => { hello(); paint(); }, 2000);
@@ -1774,7 +1774,8 @@ sheet: {
     }
     return { ok: false, error: 'No result from Roll20 after 11 minutes. Check the Roll20 chat before rolling again: if the roll is there, it went through.' };
   }
-  function showError(msg) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('result').appendChild(s); }
+  function showError(msg, link) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the sheet app'; s.append(' Open ', a, '.'); } $('result').appendChild(s); }
+  const onSheetApp = () => location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/');
   $('rollBtn').onclick = async () => {
     const c = compute(); if (S.busy) return;
     if (S.mode !== 'initiative' && c.pool < 1) return;
@@ -1788,7 +1789,9 @@ sheet: {
     if (!Bridge.ready) {
       $('fbLabel').textContent = 'Correspondence is not connected. Paste this into the Roll20 chat instead:';
       $('cmd').value = manualCommand(req); $('fallback').hidden = false;
-      showError(Bridge.ext ? 'Roll20 is not connected: ' + $('linkText').textContent : 'Correspondence is not installed, or this page loaded before it.');
+      if (Bridge.ext) showError('Roll20 is not connected: ' + $('linkText').textContent);
+      else if (!onSheetApp()) showError('Rolling works from the sheet app, not from this standalone file.', APP_URL);
+      else showError('Correspondence is not installed, or this page loaded before it.');
       return;
     }
     S.busy = true; update();

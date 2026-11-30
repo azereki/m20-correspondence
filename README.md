@@ -43,7 +43,7 @@ Characters you keep in `sheet/characters/private/` stay out of git.
 - **Combat:** Health with wound penalties, initiative and soak, weapons (attack and damage), armor, maneuvers.
 - **Story:** portrait and tabletop token, description, Awakening, Goals, Seekings and Quiets, expanded Backgrounds, possessions, chantry, experience log.
 
-Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image file published alongside the page, or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
+Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image URL or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
 **Themes**
 
@@ -65,7 +65,7 @@ Review each action’s actual dice, difficulty, timing and ammunition cost befor
 
 **Weapons** edits saved defaults and optional ammunition. Missing ammunition is untracked. Planning spends nothing; firing spends rounds even on a miss, and **Complete reload** transfers available reserve rounds up to capacity. Set the ammunition cost explicitly for each tracked attack. If delivery is uncertain, check Roll20 chat and confirm whether it happened; never automatically reroll.
 
-Plans and results stay in this browser, separate from character exports. Only one same-site view can control combat for a character at a time. In shared sheets, weapon changes are local to that viewer; use **Export current ammunition** to carry them into a character file. A sandbox that blocks storage uses session-only state with a warning. Other browsers and origins do not synchronize. The console requires extension 0.6.0 or newer; existing sheet rolls remain available with older extensions.
+Plans and results stay in this browser, separate from character exports. Only one same-site view can control combat for a character at a time. In shared sheets, weapon changes are local to that viewer; use **Export current ammunition** to carry them into a character file. A browser that blocks storage uses session-only state with a warning. Other browsers and origins do not synchronize. The console requires extension 0.6.0 or newer; existing sheet rolls remain available with older extensions.
 
 See [combat console notes](docs/combat-console.md) for state handling and test commands.
 

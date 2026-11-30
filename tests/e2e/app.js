@@ -260,7 +260,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
 
     // The library has no single-page sheet export.
     await lib.bringToFront(); await lib.reload({ waitUntil: 'load' });
-    check('no single-page sheet export', !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
+    check('no single-page sheet export', !!(await lib.$('.card[data-id="sample-ada-wren"] [data-act="json"]')) && !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
 
     // A standalone sheet's menu carries the character to the app.
     const solo = await browser.newPage();
@@ -268,6 +268,8 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await solo.click('#charMenu summary'); await sleep(100);
     const addHref = await solo.$eval('#charList a', (a) => a.href);
     check('standalone sheet offers Add to the sheet app', addHref.startsWith(BASE + '#add='), addHref.slice(0, 80));
+    await sleep(2200);
+    check('standalone sheet points to the sheet app for rolling', /sheet app/.test(await solo.$eval('#linkText', (e) => e.textContent)));
     await solo.close();
     await lib.bringToFront();
     await lib.evaluate(() => localStorage.removeItem('correspondence:char:sample-ada-wren'));
