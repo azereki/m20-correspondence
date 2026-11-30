@@ -1,5 +1,4 @@
-<!-- Say which issue this closes. It must be labelled agent-ready (see AGENTS.md, Contributing → Issues). -->
-Closes #
+<!-- If this fixes an issue, close it here (Closes #12). A pull request doesn't need an issue. -->
 
 ## What and why
 
@@ -7,7 +6,7 @@ Closes #
 
 ## Acceptance criteria
 
-<!-- Copy the issue's checklist and tick what this pull request meets. Explain anything left unticked. -->
+<!-- If this closes an issue, copy its checklist and tick what this pull request meets, explaining anything left unticked. Otherwise list what a reviewer should check, or delete this section. -->
 - [ ] 
 
 ## How I checked it
