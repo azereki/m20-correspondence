@@ -74,7 +74,6 @@ jobs:
             echo "After merging, run the Release workflow, or push the tag v$VERSION."
           } > "$RUNNER_TEMP/body.md"
           if url=$(gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "Release $VERSION" --body-file "$RUNNER_TEMP/body.md"); then
-            gh pr edit "$url" --add-label no-issue || echo "::warning::Couldn't label $url no-issue."
             echo "Opened the release pull request for $VERSION: $url" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Couldn't open the pull request. Allow GitHub Actions to create pull requests in Settings → Actions → General."
