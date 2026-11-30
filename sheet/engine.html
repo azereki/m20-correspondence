@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="claude:viewport-fit-sides" content="cover">
 <title>__TITLE__</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&display=swap">
@@ -1467,7 +1466,7 @@ sheet: {
     }
     async function poll() { if (!ext) return; const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null; paint(); checkUpdate(); }
     // Says when a newer Correspondence is out. Extensions from 0.4.0 report the latest version in their
-    // status; for older ones the sheet asks the site itself (which may be blocked inside an artifact).
+    // status; for older ones the sheet asks the site itself (which may be blocked in some browsers).
     let latest = '', asked = false;
     const newerThan = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
     async function checkUpdate() {
@@ -1826,20 +1825,10 @@ sheet: {
   }
   $('jsonBtn').onclick = () => openData(false);
   $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').focus(); $('dataText').select(); $('dataErr').textContent = 'Copying isn’t allowed here. The text is selected: press Ctrl+C (⌘C on a Mac).'; $('dataErr').hidden = false; } };
-  // Inside a Claude artifact, files are saved through the viewer's downloads capability.
-  let saver = null;
-  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { saver = d; }, () => {}); } catch (e) {}
   $('dataDown').onclick = async () => {
     const name = (C.id || 'character') + '.json', text = JSON.stringify(fileData(), null, 2);
-    if (saver) {
-      try { await saver.save({ filename: name, data: text }); } catch (err) {
-        if (err && err.code === 'declined') return;
-        $('dataErr').textContent = 'Saving isn’t available here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false;
-      }
-      return;
-    }
     try {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(fileData(), null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       a.download = name; document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     } catch (err) { $('dataErr').textContent = 'Downloads aren’t allowed here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false; }
