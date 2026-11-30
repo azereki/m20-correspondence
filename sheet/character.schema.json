@@ -1,0 +1,187 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://azereki.github.io/m20-correspondence/sheets/character.schema.json",
+  "title": "Correspondence character",
+  "description": "One Mage: The Ascension 20th Anniversary (M20) character for the Correspondence sheet. Only id and name are required; leave anything unknown empty rather than guessing.",
+  "type": "object",
+  "required": ["id", "name"],
+  "definitions": {
+    "rating": { "type": "integer", "minimum": 0, "maximum": 5 },
+    "ratingGroup": {
+      "type": "object",
+      "description": "Trait name → rating. Keep every standard trait, including those at 0, so the sheet can show them.",
+      "additionalProperties": { "$ref": "#/definitions/rating" }
+    },
+    "text": { "type": "string" },
+    "textList": { "type": "array", "items": { "type": "string" } },
+    "pool": {
+      "type": "string",
+      "description": "Traits and numbers joined with +, e.g. \"Dexterity + Firearms\" or \"Strength + 2\". Trait names must match the sheet exactly."
+    },
+    "meritFlaw": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "description": "Physical, Mental, Social or Supernatural." },
+        "cost": { "type": ["integer", "string"] },
+        "tip": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$", "description": "Lowercase letters, digits and hyphens. Never changes once the sheet exists." },
+    "name": { "type": "string", "minLength": 1 },
+    "subtitle": { "type": "string", "description": "One line under the name, e.g. \"Verbena · Lantern House cabal\"." },
+    "fields": {
+      "type": "object",
+      "description": "Identity block, shown in this order. Usual keys: Player, Chronicle, Concept, Nature, Demeanor, Essence, Affiliation, Sect, Cabal.",
+      "additionalProperties": { "type": "string" }
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Groups Physical, Social, Mental. Ratings 1-5.",
+      "properties": {
+        "Physical": { "$ref": "#/definitions/ratingGroup" },
+        "Social": { "$ref": "#/definitions/ratingGroup" },
+        "Mental": { "$ref": "#/definitions/ratingGroup" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/ratingGroup" }
+    },
+    "abilities": {
+      "type": "object",
+      "description": "Groups Talents, Skills, Knowledges. Ratings 0-5.",
+      "properties": {
+        "Talents": { "$ref": "#/definitions/ratingGroup" },
+        "Skills": { "$ref": "#/definitions/ratingGroup" },
+        "Knowledges": { "$ref": "#/definitions/ratingGroup" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/ratingGroup" }
+    },
+    "otherTraits": {
+      "type": "array",
+      "description": "Abilities outside the standard lists.",
+      "items": {
+        "type": "object",
+        "required": ["name", "value"],
+        "properties": { "name": { "type": "string" }, "value": { "$ref": "#/definitions/rating" }, "group": { "type": "string", "enum": ["Talents", "Skills", "Knowledges", "Other"] } }
+      }
+    },
+    "specialties": { "type": "object", "description": "Trait name → specialty, e.g. {\"Medicine\": \"Emergency care\"}.", "additionalProperties": { "type": "string" } },
+    "spheres": {
+      "type": "object",
+      "description": "All nine Spheres, 0-5.",
+      "properties": {
+        "Correspondence": { "$ref": "#/definitions/rating" }, "Entropy": { "$ref": "#/definitions/rating" }, "Forces": { "$ref": "#/definitions/rating" },
+        "Life": { "$ref": "#/definitions/rating" }, "Matter": { "$ref": "#/definitions/rating" }, "Mind": { "$ref": "#/definitions/rating" },
+        "Prime": { "$ref": "#/definitions/rating" }, "Spirit": { "$ref": "#/definitions/rating" }, "Time": { "$ref": "#/definitions/rating" }
+      },
+      "additionalProperties": false
+    },
+    "affinity": { "type": "string", "enum": ["", "Correspondence", "Entropy", "Forces", "Life", "Matter", "Mind", "Prime", "Spirit", "Time"] },
+    "arete": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "willpower": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "quintessence": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "paradox": { "type": "integer", "minimum": 0, "maximum": 20 },
+    "backgrounds": { "$ref": "#/definitions/ratingGroup" },
+    "resonance": { "type": "object", "description": "Dynamic, Entropic, Static.", "additionalProperties": { "$ref": "#/definitions/rating" } },
+    "resonanceNote": { "type": "string" },
+    "merits": { "type": "array", "items": { "$ref": "#/definitions/meritFlaw" } },
+    "flaws": { "type": "array", "items": { "$ref": "#/definitions/meritFlaw" } },
+    "freebieNote": { "type": "string" },
+    "pools": {
+      "type": "array",
+      "description": "Dice pools the player rolls often.",
+      "items": { "type": "object", "required": ["pool"], "properties": { "pool": { "$ref": "#/definitions/pool" }, "tip": { "type": "string" } } }
+    },
+    "focus": {
+      "type": "object",
+      "properties": { "paradigm": { "type": "string" }, "practices": { "$ref": "#/definitions/textList" }, "instruments": { "$ref": "#/definitions/textList" } }
+    },
+    "rotes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "spheres": { "type": "string", "description": "e.g. \"Life 2, Prime 1\"." },
+          "highest": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Highest Sphere rank the rote uses; sets its difficulty." },
+          "type": { "type": "string", "enum": ["coincidental", "vulgar"] },
+          "effect": { "type": "string" }
+        }
+      }
+    },
+    "wonders": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "rating": { "type": ["integer", "string"] }, "effect": { "type": "string" } } }
+    },
+    "combat": {
+      "type": "object",
+      "properties": {
+        "weapons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "attack": { "$ref": "#/definitions/pool" },
+              "difficulty": { "type": "integer", "minimum": 2, "maximum": 10 },
+              "damage": { "$ref": "#/definitions/pool" },
+              "damageType": { "type": "string", "enum": ["", "B", "L", "A"] },
+              "range": { "type": ["string", "integer"] }, "rate": { "type": ["string", "integer"] }, "clip": { "type": ["string", "integer"] },
+              "conceal": { "type": "string", "description": "P, J, T or N." },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "armor": { "type": "object", "properties": { "class": { "type": "string" }, "rating": { "type": "integer", "minimum": 0 }, "penalty": { "type": "integer", "minimum": 0 } } },
+        "maneuvers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": { "name": { "type": "string" }, "roll": { "$ref": "#/definitions/pool" }, "difficulty": { "type": "integer", "minimum": 2, "maximum": 10 }, "damage": { "$ref": "#/definitions/pool" }, "effect": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "properties": {
+        "description": { "type": "object", "description": "Age, Apparent Age, Date of Birth, Age of Awakening, Hair, Eyes, Height, Nationality, Avatar.", "additionalProperties": { "type": "string" } },
+        "expandedBackgrounds": { "type": "object", "description": "Background name → notes.", "additionalProperties": { "type": "string" } },
+        "awakening": { "type": "string" }, "goals": { "type": "string" }, "seekings": { "type": "string" }, "quiets": { "type": "string" }, "history": { "type": "string" },
+        "possessions": { "type": "object", "properties": { "gear": { "$ref": "#/definitions/textList" }, "equipment": { "$ref": "#/definitions/textList" }, "familiar": { "type": "string" }, "grimoire": { "type": "string" } } },
+        "chantry": { "type": "object", "properties": { "location": { "type": "string" }, "description": { "type": "string" } } }
+      }
+    },
+    "experience": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "minimum": 0, "description": "Experience earned so far." },
+        "log": { "type": "array", "description": "Purchases as [label, cost], e.g. [\"Forces 1 → 2\", 8].", "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": [{ "type": "string" }, { "type": "integer" }] } }
+      }
+    },
+    "xpCosts": {
+      "type": "object",
+      "description": "Override the M20 experience costs for house rules.",
+      "properties": {
+        "attribute": { "type": "integer" }, "abilityNew": { "type": "integer" }, "ability": { "type": "integer" }, "sphereNew": { "type": "integer" }, "sphere": { "type": "integer" },
+        "affinitySphere": { "type": "integer" }, "arete": { "type": "integer" }, "willpower": { "type": "integer" }, "backgroundNew": { "type": "integer" }, "background": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "description": "The look the sheet opens with; each viewer can change it.",
+      "properties": { "edition": { "type": "string", "enum": ["20th", "35th"] }, "mode": { "type": "string", "enum": ["auto", "light", "dark"] } },
+      "additionalProperties": false
+    },
+    "portrait": { "type": "string", "description": "Image URL or data: URI." },
+    "token": { "type": "string", "description": "Image URL or data: URI; round tabletop token." },
+    "tips": { "type": "object", "description": "Trait name → tooltip text, overriding the built-in tips.", "additionalProperties": { "type": "string" } },
+    "updated": { "type": "string", "description": "Set by the sheet app when it saves." }
+  }
+}

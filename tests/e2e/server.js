@@ -1,4 +1,5 @@
-// Mock HTTPS host for the e2e test: a fake Roll20 editor, a fake claude.ai wrapper, and the sheet.
+// Mock HTTPS host for the e2e tests: a fake Roll20 editor, a fake claude.ai wrapper, the sheet,
+// and the GitHub Pages site from site-dist (build it first: node scripts/make-site.mjs).
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
@@ -48,5 +49,15 @@ https.createServer({ key: fs.readFileSync(path.join(__dirname, 'key.pem')), cert
   if (host === 'app.roll20.net') return res.end(roll20);
   if (host === 'claude.ai') return res.end(wrap);
   if (host.endsWith('claudeusercontent.com')) return res.end(fs.readFileSync(SHEET));
+  if (host === 'azereki.github.io') {
+    const site = path.join(__dirname, '../../site-dist');
+    let rel = decodeURIComponent(new URL(req.url, 'https://x').pathname).replace(/^\/m20-correspondence\//, '');
+    if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+    const file = path.join(site, rel);
+    if (!file.startsWith(site) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; return res.end('not found'); }
+    const types = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8' };
+    res.setHeader('content-type', types[path.extname(file)] || 'application/octet-stream');
+    return res.end(fs.readFileSync(file));
+  }
   res.statusCode = 404; res.end('nope');
 }).listen(8443, () => console.log('listening'));

@@ -1,5 +1,6 @@
 /*
- * Runs inside Claude artifact frames (*.claudeusercontent.com). A sheet page
+ * Runs on character sheet pages: Claude artifact frames (*.claudeusercontent.com)
+ * and the Correspondence sheet app (azereki.github.io/m20-correspondence). A sheet page
  * talks to it with window.postMessage; this script forwards the request to the
  * extension and posts the answer back to the page.
  *

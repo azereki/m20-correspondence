@@ -2,9 +2,9 @@
 
 *The Sphere of links between distant places — here, between your character sheet and the table.*
 
-Correspondence is a browser extension for **Mage: The Ascension 20th Anniversary (M20)** players on **Roll20**. Click traits on a character sheet built as a Claude artifact, press Roll, and the dice are rolled in your Roll20 game's chat. Each die is its own Roll20 roll, so everyone at the table sees real Roll20 dice. The successes, botches and damage come back to your sheet.
+Correspondence is a browser extension for **Mage: The Ascension 20th Anniversary (M20)** players on **Roll20**. Click traits on your character sheet, press Roll, and the dice are rolled in your Roll20 game's chat. Each die is its own Roll20 roll, so everyone at the table sees real Roll20 dice. The successes, botches and damage come back to your sheet.
 
-It ships with a **character sheet template** in the house style of the M20 sheets (parchment, gold and jewel tones), with four tabs: Traits, Magick, Combat and Story.
+It comes with an **interactive character sheet** in the house style of the M20 sheets (parchment, gold and jewel tones), with four tabs: Traits, Magick, Combat and Story. Keep your characters in the **sheet app** at **https://azereki.github.io/m20-correspondence/sheets/**, or publish a sheet as a Claude artifact to share it.
 
 ## Install
 
@@ -16,15 +16,21 @@ Then reload your Roll20 game tab and your sheet. The sheet's status pill should 
 
 ## The character sheet
 
-`sheet/engine.html` is the sheet; a character is one JSON file. `sheet/characters/sample.json` is a complete sample (Ada Wren, a Verbena); `sheet/dist/sample-ada-wren.html` is it built.
+A character is one JSON file. The format is [`sheet/character.schema.json`](sheet/character.schema.json); [`sheet/characters/sample.json`](sheet/characters/sample.json) is a complete sample (Ada Wren, a Verbena).
 
-**Make a sheet for your character**
+**The sheet app** (https://azereki.github.io/m20-correspondence/sheets/)
+
+- **Add a character:** start from the sample, open or drop a `.json` file, paste one, or add one from a link (a GitHub Gist's Raw link works). A link like `…/sheets/?import=<url>` offers that character to whoever opens it.
+- **Make one with any AI:** **Copy the prompt** gives you instructions plus the sample. Paste them into Claude, ChatGPT, Grok or Gemini with your existing sheet, PDF or a photo of your paper sheet, then paste the JSON it returns back into the app. Coding agents can follow [`AGENTS.md`](AGENTS.md) in this repository.
+- **Edit:** click dots to set ratings and text to change it. With **Spend XP** on, raising a trait charges M20 experience costs and logs the purchase; lowering it right after refunds it. **Edit data…** opens the whole character as JSON for anything else (rotes, weapons, specialties, merits). A character file can override the costs with `xpCosts` for house rules.
+- **Export:** **Download** saves the character file (keep a backup: characters live in this browser only). **For Claude** saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller.
+
+**Building a sheet by hand**
 
 1. Copy `sheet/characters/sample.json` and fill in your character. Every section is optional except `id` and `name`.
-2. Build it: `node sheet/build.mjs path/to/your-character.json` → `sheet/dist/<id>.html`.
-3. Publish that HTML as a Claude artifact (or ask Claude to: "publish this sheet as an artifact").
+2. Build it: `node sheet/build.mjs path/to/your-character.json` → `sheet/dist/<id>.html`. The page works on its own and can be published as a Claude artifact.
 
-Asking Claude to fill the JSON from your existing sheet or PDF works well. Characters you keep in `sheet/characters/private/` stay out of git.
+Characters you keep in `sheet/characters/private/` stay out of git.
 
 **What's on it**
 
@@ -33,7 +39,7 @@ Asking Claude to fill the JSON from your existing sheet or PDF works well. Chara
 - **Combat:** Health with wound penalties, initiative and soak, weapons (attack and damage), armor, maneuvers.
 - **Story:** portrait and tabletop token, description, Awakening, Goals, Seekings and Quiets, expanded Backgrounds, possessions, chantry, experience log.
 
-Health, current Willpower, Quintessence, Paradox and uploaded images are kept per viewer in the browser. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image file published alongside the page, or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
+Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image file published alongside the page, or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
 **Themes**
 
@@ -60,7 +66,7 @@ These are paraphrases of M20 from memory. If your book or table says otherwise, 
 ## How it works
 
 ```
-sheet (Claude artifact, sandboxed frame)            Roll20 game tab
+sheet (sheet app, or a Claude artifact frame)       Roll20 game tab
   window.postMessage ──► src/bridge.js ──► src/background.js ──► src/roll20.js
                                                                    types into chat, sends,
                                                                    reads the dice back
@@ -94,15 +100,18 @@ Other request types: `status` and `emote` (`{ text, whisper }`).
 node --test tests/m20.test.js          # dice rules, parsing, sanitizer
 node scripts/changelog.mjs check       # Common Changelog format and version entry
 node sheet/build.mjs                   # build every sheet in sheet/characters
+node scripts/make-site.mjs             # build the Pages site and sheet app into site-dist/
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (33 checks). It needs `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (34 checks: library, import, rolling, editing with experience, export, escaping). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
+node scripts/make-site.mjs
 node tests/e2e/server.js sheet/dist/<character>.html &
 node tests/e2e/run.js
+node tests/e2e/app.js
 ```
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.

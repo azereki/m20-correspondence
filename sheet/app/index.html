@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-edition="20th" data-mode="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Correspondence · Your sheets</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+:root {
+  --font-display: 'Cinzel', 'Trajan Pro', Georgia, serif; --font-body: 'EB Garamond', Garamond, Georgia, serif;
+  --gold-200: #f2e2a8; --gold-400: #d4af37; --gold-500: #c9a227; --gold-600: #a9831c; --gold-700: #8a6d1e; --gold-800: #5f4a12;
+  --ink-900: #1c150e; --ink-700: #2e2419; --ink-500: #6f5f47; --ink-300: #9a8a70;
+  --grad-gold: linear-gradient(160deg, #f6e6b4, #d4af37 38%, #a9831c 62%, #e8cf85);
+  --backdrop: radial-gradient(120% 90% at 50% -10%, rgba(74,42,107,.7), transparent 55%), linear-gradient(160deg, #2a1740, #1a1124 55%, #0e0c12);
+  --page: radial-gradient(120% 80% at 50% -10%, rgba(255,252,242,.9), transparent 60%), linear-gradient(180deg, #fbf7ec, #f4ecd8 55%, #ecddc0);
+  --card: #fffbf1; --soft: rgba(138,109,30,.28);
+  --frame: 1.5px solid #8a6d1e; --frame-gap: #fbf7ec; --frame-inner: var(--gold-400);
+  --jewel: linear-gradient(165deg, #2a2f55 0%, #1c2140 60%, #141127 100%);
+  color-scheme: light;
+}
+:root[data-edition="35th"] {
+  --backdrop: radial-gradient(55% 40% at 18% 12%, rgba(176,122,224,.55), transparent 60%), radial-gradient(45% 55% at 88% 68%, rgba(140,84,196,.5), transparent 62%), linear-gradient(135deg, #3c1e5e 0%, #21113a 42%, #4a2a6b 68%, #160a25 100%);
+  --page: linear-gradient(180deg, #fffdf8, #f7f2e8); --card: #fffdf9; --frame: 5px solid #0e0c12; --frame-gap: #fffdf8;
+  --jewel: linear-gradient(165deg, #4a2a6b 0%, #34204c 60%, #20132f 100%);
+}
+:root[data-mode="dark"] {
+  --page: linear-gradient(180deg, #221e33, #1a1726 60%, #13111d); --card: #211d30; --soft: rgba(212,175,55,.3); --frame-gap: #221e33;
+  --ink-900: #f4ecd8; --ink-700: #ddd2bd; --ink-500: #ab9f88; --ink-300: #847a68; color-scheme: dark;
+}
+:root[data-mode="dark"][data-edition="35th"] { --page: linear-gradient(180deg, #17121f, #110d17); --card: #1c1624; --frame: 5px solid var(--gold-500); --frame-gap: #17121f; }
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="auto"] { --page: linear-gradient(180deg, #221e33, #1a1726 60%, #13111d); --card: #211d30; --soft: rgba(212,175,55,.3); --frame-gap: #221e33; --ink-900: #f4ecd8; --ink-700: #ddd2bd; --ink-500: #ab9f88; --ink-300: #847a68; color-scheme: dark; }
+  :root[data-mode="auto"][data-edition="35th"] { --page: linear-gradient(180deg, #17121f, #110d17); --card: #1c1624; --frame: 5px solid var(--gold-500); --frame-gap: #17121f; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; font: 18px/1.55 var(--font-body); color: var(--ink-700); background: var(--backdrop); background-attachment: fixed; padding: 28px 14px 60px; }
+main { max-width: 900px; margin: 0 auto; position: relative; padding: 40px clamp(18px, 5vw, 52px) 44px; border-radius: 5px; background: var(--page); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+main::before { content: ""; position: absolute; inset: 10px; pointer-events: none; border: var(--frame); box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4.5px var(--frame-inner); border-radius: 3px; }
+.k { font: 600 13px/1 var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-700); }
+h1 { font: 900 clamp(32px, 6vw, 46px)/1.05 var(--font-display); color: var(--ink-900); margin: 8px 0 8px; }
+h2 { font: 700 15px/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-900); margin: 34px 0 12px; display: flex; gap: 12px; align-items: center; }
+h2::before { content: "✦"; color: var(--gold-500); font-size: 12px; }
+h2::after { content: ""; flex: 1; border-top: 1px solid var(--gold-600); }
+p { margin: 0 0 10px; }
+.lead { font-size: 19px; }
+.muted { color: var(--ink-500); font-size: 16px; }
+a { color: var(--gold-700); }
+code { font-size: 15px; background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 3px; border: 1.5px solid var(--gold-600); background: var(--card); color: var(--ink-900); font: 700 11.5px/1 var(--font-display); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { border-color: var(--gold-500); }
+.btn.go { background: var(--grad-gold); color: #141127; border-color: var(--gold-700); }
+.btn.sm { min-height: 30px; padding: 0 10px; font-size: 10.5px; }
+.btn.warn { color: #9b2c1f; border-color: #b5503f; }
+:root[data-mode="dark"] .btn.warn { color: #ffb4a8; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.card { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 14px; border-radius: 5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--gold-400), 0 4px 14px rgba(28,21,14,.12); }
+.card .pic { width: 64px; height: 80px; border-radius: 3px; background: var(--jewel); border: 1.5px solid var(--gold-600); display: grid; place-items: center; color: var(--gold-400); font-size: 22px; overflow: hidden; }
+.card .pic img { width: 100%; height: 100%; object-fit: cover; }
+.card h3 { margin: 0; font: 700 19px/1.2 var(--font-display); color: var(--ink-900); }
+.card h3 a { color: inherit; text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; text-decoration-color: var(--gold-500); }
+.card .sub { font-style: italic; color: var(--ink-500); font-size: 15px; margin: 2px 0 10px; }
+.card .acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.card .acts .btn { letter-spacing: .08em; padding: 0 9px; }
+.card .acts .warn { margin-left: auto; }
+.empty { padding: 22px; text-align: center; border: 1.5px dashed var(--gold-600); border-radius: 5px; color: var(--ink-500); font-style: italic; }
+.drop { outline: 3px dashed var(--gold-500); outline-offset: 6px; }
+.note { padding: 12px 14px; border-radius: 5px; background: var(--soft); margin: 14px 0; }
+.note.bad { background: rgba(155,44,31,.14); }
+.note .row { margin-top: 8px; }
+textarea, input[type="url"] { width: 100%; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink-900); background: var(--card); border: 1px solid var(--soft); border-radius: 4px; padding: 9px 10px; }
+textarea { height: 180px; resize: vertical; }
+details { margin: 8px 0; }
+summary { cursor: pointer; font: 700 12px/1.6 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-700); }
+details[open] summary { margin-bottom: 8px; }
+ol { padding-left: 22px; } li { margin: 4px 0; }
+footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="k">Mage: The Ascension · Correspondence</div>
+  <h1>Your sheets</h1>
+  <p class="lead">Interactive M20 character sheets that roll into Roll20. Your characters are kept in this browser; nothing is uploaded.</p>
+  <div class="note" id="flash" hidden></div>
+
+  <div class="cards" id="list"></div>
+  <p class="empty" id="none" hidden>No characters yet. Start from the sample, or add your own below.</p>
+
+  <h2>Add a character</h2>
+  <div class="row">
+    <button class="btn go" id="addSample" type="button">Start from the sample</button>
+    <button class="btn" id="addFile" type="button">Open a file…</button>
+    <input type="file" id="file" accept=".json,application/json" multiple hidden>
+  </div>
+  <p class="muted" style="margin-top:8px">You can also drop character files (<code>.json</code>) anywhere on this page.</p>
+  <details>
+    <summary>Paste character data</summary>
+    <textarea id="paste" spellcheck="false" placeholder='{ "id": "ada-wren", "name": "Ada Wren", … }' aria-label="Character JSON"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="addPaste" type="button">Add</button></div>
+  </details>
+  <details>
+    <summary>From a link</summary>
+    <p class="muted">A link to a character file, such as a GitHub Gist's <b>Raw</b> link.</p>
+    <input type="url" id="url" placeholder="https://gist.githubusercontent.com/…/character.json" aria-label="Character file link">
+    <div class="row" style="margin-top:8px"><button class="btn" id="addUrl" type="button">Add</button></div>
+  </details>
+
+  <h2>Make one with your AI</h2>
+  <p>Any chat AI can turn your existing sheet, a PDF or a photo of your paper sheet into a character file: Claude, ChatGPT, Grok, Gemini and others.</p>
+  <ol>
+    <li><button class="btn sm" id="copyPrompt" type="button">Copy the prompt</button> <span class="muted" id="copied"></span></li>
+    <li>Paste it into your AI along with your sheet.</li>
+    <li>Copy the JSON it gives back into <b>Paste character data</b> above.</li>
+  </ol>
+  <p class="muted">Coding agents (Codex, Antigravity, Claude Code) can work from the <a href="https://github.com/azereki/m20-correspondence">repository</a> directly; its <code>AGENTS.md</code> explains the format. The format is described field by field in <a href="character.schema.json">character.schema.json</a>, with a complete <a href="sample.json">sample</a>.</p>
+
+  <h2>Playing</h2>
+  <ul>
+    <li>Install the <a href="../">Correspondence extension</a>, open your Roll20 game in another tab, then open a sheet here. The sheet's status says <b>Connected to Roll20</b>.</li>
+    <li><b>Edit</b> on a sheet lets you click dots to raise traits, spending experience by the M20 costs, and click text to change it.</li>
+    <li><b>For Claude</b> saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller.</li>
+    <li>Keep a backup: <b>Download</b> saves a character file you can add back here or in another browser.</li>
+  </ul>
+  <div class="row"><button class="btn sm" id="backup" type="button">Download all characters</button></div>
+
+  <footer>Correspondence is an unofficial fan project, not affiliated with Paradox Interactive or Onyx Path Publishing. <a href="../privacy.html">Privacy</a> · <a href="https://github.com/azereki/m20-correspondence">Source</a></footer>
+</main>
+
+<script>
+{
+  const PREFIX = 'correspondence:char:';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Same look as the sheets.
+  try { const t = JSON.parse(localStorage.getItem('correspondence:theme') || 'null'); if (t) { if (/^(20th|35th)$/.test(t.edition)) document.documentElement.dataset.edition = t.edition; if (/^(auto|light|dark)$/.test(t.mode)) document.documentElement.dataset.mode = t.mode; } } catch (e) {}
+
+  /* ---------- Library ---------- */
+  const all = () => {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i); if (!k || !k.startsWith(PREFIX)) continue;
+      try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) out.push(c); } catch (e) {}
+    }
+    return out.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')) || a.name.localeCompare(b.name));
+  };
+  const get = (id) => { try { return JSON.parse(localStorage.getItem(PREFIX + id) || 'null'); } catch (e) { return null; } };
+  function put(c) {
+    c.updated = new Date().toISOString();
+    try { localStorage.setItem(PREFIX + c.id, JSON.stringify(c)); return true; }
+    catch (e) { flash('This browser is out of storage space for sheets. Remove a character or large portrait images, then try again.', true); return false; }
+  }
+  const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'character';
+  const sheetUrl = (id) => 'sheet.html?id=' + encodeURIComponent(id);
+
+  function flash(html, bad) { const f = $('flash'); f.innerHTML = html; f.classList.toggle('bad', !!bad); f.hidden = !html; if (html) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+
+  function render() {
+    const list = all();
+    $('none').hidden = list.length > 0;
+    $('list').innerHTML = list.map((c) => {
+      let pic = c.portrait || '';
+      try { const p = JSON.parse(localStorage.getItem('correspondence:' + c.id) || 'null'); if (p && p.portrait) pic = p.portrait; } catch (e) {}
+      return '<article class="card" data-id="' + esc(c.id) + '">' +
+        '<div class="pic">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '✶') + '</div>' +
+        '<div><h3><a href="' + esc(sheetUrl(c.id)) + '">' + esc(c.name) + '</a></h3><div class="sub">' + esc(c.subtitle || '') + '</div>' +
+        '<a class="btn sm go" href="' + esc(sheetUrl(c.id)) + '">Open</a></div>' +
+        '<div class="acts"><button class="btn sm" type="button" data-act="json">Download</button><button class="btn sm" type="button" data-act="html" title="A single-page sheet you can publish as a Claude artifact">For Claude</button><button class="btn sm warn" type="button" data-act="del">Delete</button></div>' +
+        '</article>';
+    }).join('');
+  }
+
+  /* ---------- Import ---------- */
+  function check(c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return 'That isn’t a character: expected one JSON object.';
+    if (typeof c.name !== 'string' || !c.name.trim()) return 'The character needs a "name".';
+    for (const k of ['attributes', 'abilities', 'spheres', 'fields', 'backgrounds', 'combat', 'story', 'experience']) if (c[k] !== undefined && (typeof c[k] !== 'object' || c[k] === null)) return '"' + k + '" should be an object.';
+    for (const k of ['otherTraits', 'merits', 'flaws', 'pools', 'rotes', 'wonders']) if (c[k] !== undefined && !Array.isArray(c[k])) return '"' + k + '" should be a list.';
+    return '';
+  }
+  // Adds characters; asks before replacing one with the same id.
+  function add(items, source) {
+    const added = [];
+    for (const raw of items) {
+      const problem = check(raw); if (problem) { flash(esc(source) + ': ' + esc(problem), true); return; }
+      const c = JSON.parse(JSON.stringify(raw));
+      c.id = /^[a-z0-9][a-z0-9-]{0,63}$/.test(c.id || '') ? c.id : slug(c.id || c.name);
+      const existing = get(c.id);
+      if (existing) { askReplace(c, existing); return; }
+      if (!put(c)) return; added.push(c);
+    }
+    render();
+    if (added.length === 1) flash('Added <b>' + esc(added[0].name) + '</b>. <a href="' + esc(sheetUrl(added[0].id)) + '">Open the sheet</a>');
+    else if (added.length) flash('Added ' + added.length + ' characters.');
+  }
+  function askReplace(c, existing) {
+    flash('You already have <b>' + esc(existing.name) + '</b> (<code>' + esc(c.id) + '</code>). Replace it with the one you’re adding, or keep both?' +
+      '<div class="row"><button class="btn sm warn" type="button" id="rep">Replace</button><button class="btn sm" type="button" id="both">Keep both</button><button class="btn sm" type="button" id="skip">Cancel</button></div>');
+    $('rep').onclick = () => { if (put(c)) { render(); flash('Replaced <b>' + esc(c.name) + '</b>. <a href="' + esc(sheetUrl(c.id)) + '">Open the sheet</a>'); } };
+    $('both').onclick = () => { let n = 2; while (get(c.id + '-' + n)) n++; c.id = c.id + '-' + n; if (put(c)) { render(); flash('Added <b>' + esc(c.name) + '</b> as a second copy. <a href="' + esc(sheetUrl(c.id)) + '">Open the sheet</a>'); } };
+    $('skip').onclick = () => flash('');
+  }
+  function parseText(text, source) {
+    let data; try { data = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { flash(esc(source) + ' isn’t valid JSON (' + esc(e.message) + ').', true); return; }
+    add(Array.isArray(data) ? data : [data], source);
+  }
+  async function readFiles(files) { for (const f of files) parseText(await f.text(), f.name); }
+
+  $('addSample').onclick = async () => {
+    try { const s = await (await fetch('sample.json', { cache: 'no-cache' })).json(); add([s], 'The sample'); } catch (e) { flash('Could not load the sample.', true); }
+  };
+  $('addFile').onclick = () => $('file').click();
+  $('file').onchange = () => { readFiles(Array.from($('file').files)); $('file').value = ''; };
+  $('addPaste').onclick = () => { const t = $('paste').value; if (!t.trim()) return; parseText(t, 'The pasted text'); };
+  async function fromUrl(u, ask) {
+    let url; try { url = new URL(u); if (!/^https:$/.test(url.protocol)) throw new Error(); } catch (e) { flash('That link doesn’t look like an https:// address.', true); return; }
+    let text; try { const r = await fetch(url.href, { credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status); text = await r.text(); }
+    catch (e) { flash('Could not download that file (' + esc(e.message) + '). The site may not allow it; a Gist “Raw” link works.', true); return; }
+    if (!ask) { parseText(text, 'The linked file'); return; }
+    let data; try { data = JSON.parse(text); } catch (e) { flash('The linked file isn’t valid JSON.', true); return; }
+    const name = data && data.name ? data.name : 'this character';
+    flash('Add <b>' + esc(name) + '</b> from <code>' + esc(url.host) + '</code> to your sheets?<div class="row"><button class="btn sm go" type="button" id="yes">Add</button><button class="btn sm" type="button" id="no">Cancel</button></div>');
+    $('yes').onclick = () => add(Array.isArray(data) ? data : [data], 'The linked file');
+    $('no').onclick = () => flash('');
+  }
+  $('addUrl').onclick = () => fromUrl($('url').value.trim(), false);
+
+  // Drop files anywhere.
+  document.addEventListener('dragover', (e) => { e.preventDefault(); $('main').classList.add('drop'); });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('main').classList.remove('drop'); });
+  document.addEventListener('drop', (e) => { e.preventDefault(); $('main').classList.remove('drop'); const fs = Array.from(e.dataTransfer.files || []); if (fs.length) readFiles(fs); });
+
+  /* ---------- Per-character actions ---------- */
+  const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  const forExport = (c) => { const out = JSON.parse(JSON.stringify(c)); delete out.updated; return out; };
+  async function exportHtml(c) {
+    let engine; try { engine = await (await fetch('sheet.html', { cache: 'no-cache' })).text(); } catch (e) { flash('Could not load the sheet template.', true); return; }
+    const data = forExport(c);
+    // Same as sheet/build.mjs: keep the JSON inert inside <script>.
+    const json = JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
+    const html = engine.replace('__TITLE__', () => esc(data.name)).replace('__CHARACTER__', () => json);
+    download(c.id + '.html', html, 'text/html');
+    flash('Saved <b>' + esc(c.id) + '.html</b>. To share it as a Claude artifact, attach the file in a Claude chat and ask Claude to publish it as an artifact.');
+  }
+  $('list').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = b.closest('.card').dataset.id; const c = get(id); if (!c) return;
+    if (b.dataset.act === 'json') download(id + '.json', JSON.stringify(forExport(c), null, 2), 'application/json');
+    else if (b.dataset.act === 'html') exportHtml(c);
+    else if (b.dataset.act === 'del') {
+      if (b.dataset.armed) { localStorage.removeItem(PREFIX + id); localStorage.removeItem('correspondence:' + id); render(); flash('Deleted <b>' + esc(c.name) + '</b>.'); }
+      else { b.dataset.armed = '1'; b.textContent = 'Really delete?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000); }
+    }
+  });
+  $('backup').onclick = () => { const list = all().map(forExport); if (!list.length) { flash('There are no characters to download yet.'); return; } download('correspondence-characters.json', JSON.stringify(list, null, 2), 'application/json'); };
+
+  /* ---------- AI prompt ---------- */
+  $('copyPrompt').onclick = async () => {
+    try {
+      const [prompt, sample] = await Promise.all([fetch('ai-prompt.md', { cache: 'no-cache' }).then((r) => r.text()), fetch('sample.json', { cache: 'no-cache' }).then((r) => r.text())]);
+      await navigator.clipboard.writeText(prompt.trim() + '\n\nTemplate (a complete sample character):\n```json\n' + sample.trim() + '\n```\n\nMy character:\n');
+      $('copied').textContent = 'Copied. Paste it into your AI, then add your sheet.';
+    } catch (e) { $('copied').textContent = 'Could not copy. Open ai-prompt.md and sample.json instead.'; }
+  };
+
+  /* ---------- Start ---------- */
+  render();
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('missing')) flash('That character (<code>' + esc(h.get('missing')) + '</code>) isn’t in this browser. Sheets are kept per browser: download it where you made it and add the file here.', true);
+  const q = new URLSearchParams(location.search);
+  if (q.get('import')) { fromUrl(q.get('import'), true); history.replaceState(null, '', location.pathname); }
+}
+</script>
+</body>
+</html>

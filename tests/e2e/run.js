@@ -1,3 +1,7 @@
+// End-to-end test of the extension against a sandboxed Claude artifact frame (mocked) and mock Roll20.
+// Run: node sheet/build.mjs && node tests/e2e/server.js sheet/dist/<id>.html & node tests/e2e/run.js
+// The checks expect the trait numbers of the maintainer's private test character.
+// (needs puppeteer-core and Chrome; server.js needs key.pem/cert.pem: a self-signed pair is fine)
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 const EXT = path.resolve(__dirname, '../..');
@@ -12,7 +16,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     headless: 'new',
     args: [
       '--no-sandbox', '--no-proxy-server', '--ignore-certificate-errors',
-      '--host-resolver-rules=MAP app.roll20.net 127.0.0.1:8443, MAP claude.ai 127.0.0.1:8443, MAP *.frame.claudeusercontent.com 127.0.0.1:8443',
+      '--host-resolver-rules=MAP app.roll20.net 127.0.0.1:8443, MAP claude.ai 127.0.0.1:8443, MAP *.frame.claudeusercontent.com 127.0.0.1:8443, MAP azereki.github.io 127.0.0.1:8443',
       `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`
     ]
   });
@@ -40,7 +44,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     check('sheet sees extension and Roll20', link === 'Connected to Roll20', link);
 
     const click = async (sel) => { await frame.$eval(sel, (e) => e.click()); await sleep(80); };
-    const waitVerdict = async () => { for (let i = 0; i < 60; i++) { const v = await frame.$('.verdict, .err'); if (v) return frame.evaluate((e) => e.textContent, v); await sleep(200); } return null; };
+    const waitVerdict = async () => { for (let i = 0; i < 60; i++) { const v = await frame.$('#result .verdict, #result .err'); if (v) return frame.evaluate((e) => e.textContent, v); await sleep(200); } return null; };
 
     // Roll 1: Perception 4 + Alertness 4, diff 6
     await r20.evaluate(() => { window.__forced = [10, 10, 7, 3, 1, 2, 6, 5]; });

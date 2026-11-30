@@ -127,6 +127,32 @@ h1 { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: c
 @media (prefers-color-scheme: dark) { :root[data-mode="auto"]:not([data-theme="light"]) .cap { color: var(--gold-200); } }
 :root[data-mode="light"] { color-scheme: light; }
 .link { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-500); border: 1px solid var(--gold-600); border-radius: 999px; padding: 3px 11px; background: var(--surface-card); }
+.mastbtns { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.pillbtn { font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-500); border: 1px solid var(--gold-600); border-radius: 999px; padding: 4px 11px; background: var(--surface-card); cursor: pointer; text-decoration: none; line-height: 1.4; }
+.pillbtn:hover { color: var(--ink-900); border-color: var(--gold-500); }
+.pillbtn[aria-pressed="true"] { color: var(--tab-on-ink); background: var(--tab-on-bg); border-color: var(--tab-on-border); }
+.editbar { position: sticky; top: 8px; z-index: 6; margin: 0 0 18px; padding: 10px 14px; border-radius: 5px; background: var(--jewel); color: var(--on-dark); box-shadow: inset 0 0 0 1px var(--gold-500), 0 6px 18px rgba(14,12,18,.3); display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; }
+.editbar b { font-family: var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--gold-300); margin-right: 8px; }
+.editbar .lbl { color: var(--on-dark-muted); }
+.eb-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.eb-msg { grid-column: 1 / -1; font-size: 14px; color: var(--gold-200); min-height: 0; }
+.eb-msg:empty { display: none; }
+.eb-msg.bad { color: #ffb4a8; }
+@media (max-width: 640px) { .editbar { grid-template-columns: 1fr; } .eb-ctl { justify-content: flex-start; } }
+body.editing .dots i { cursor: pointer; }
+body.editing .dots i:hover { box-shadow: 0 0 0 2px var(--gold-400); }
+body.editing button.pick { cursor: default; }
+body.editing #areteRow { cursor: default; }
+[contenteditable="plaintext-only"], [contenteditable="true"] { outline: 1px dashed var(--gold-500); outline-offset: 2px; border-radius: 2px; min-width: 2em; display: inline-block; cursor: text; }
+p[contenteditable] { display: block; min-height: 1.6em; }
+#name[contenteditable="plaintext-only"], #subtitle[contenteditable="plaintext-only"] { display: block; width: fit-content; }
+[contenteditable]:focus { outline: 2px solid var(--gold-500); background: var(--sel); }
+dialog#dataDlg { width: min(860px, 94vw); max-height: 90vh; border: 0; border-radius: 6px; padding: 0; background: var(--surface-card); color: var(--ink-900); box-shadow: inset 0 0 0 1px var(--panel-ring), 0 20px 60px rgba(0,0,0,.5); }
+dialog#dataDlg::backdrop { background: rgba(14,12,18,.6); }
+.dlg { padding: 18px 20px; display: grid; gap: 10px; }
+.dlg h2 { margin: 0; }
+#dataText { width: 100%; height: 56vh; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink-900); background: var(--page-bg); border: 1px solid var(--border-soft); border-radius: 4px; padding: 10px; resize: vertical; }
+.dlg-row { display: flex; gap: 8px; align-items: center; }
 .themes { position: relative; }
 .themes summary { list-style: none; cursor: pointer; font-family: var(--font-display); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-500); border: 1px solid var(--gold-600); border-radius: 999px; padding: 4px 11px; background: var(--surface-card); user-select: none; }
 .themes summary::-webkit-details-marker { display: none; }
@@ -234,6 +260,8 @@ td.act { white-space: nowrap; text-align: right; }
 .btn.dark { background: var(--tex-ink-veil); color: var(--gold-200); border-color: var(--gold-600); }
 .btn.sm { min-height: 30px; padding: 0 10px; font-size: 10.5px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+.editbar .btn { background: rgba(20,17,39,.45); color: var(--gold-200); border-color: var(--gold-500); }
+.editbar .btn.on, .editbar .btn.go, .dlg .btn.go { background: var(--grad-gold); color: var(--indigo-900); border-color: var(--gold-700); }
 .ink .btn { background: rgba(20,17,39,.45); color: var(--gold-200); border-color: var(--gold-500); }
 .step { display: inline-flex; align-items: center; border: 1.5px solid var(--gold-600); border-radius: 3px; overflow: hidden; background: var(--surface-card); }
 .step button { border: 0; background: transparent; width: 34px; min-height: 34px; cursor: pointer; font-size: 17px; color: var(--ink-900); }
@@ -570,6 +598,9 @@ button[data-tip] { cursor: pointer; }
       <div class="aside">
         <div><div class="cap">Arete</div><span id="areteTop"></span></div>
         <span class="link" id="link"><i></i><span id="linkText">Looking for Correspondence…</span></span>
+        <div class="mastbtns">
+        <a class="pillbtn" id="libLink" href="./" hidden>All characters</a>
+        <button class="pillbtn" id="editBtn" type="button" aria-pressed="false" hidden>✎ Edit</button>
         <details class="themes" id="themes">
           <summary aria-label="Sheet theme" title="Sheet theme">◐ Theme</summary>
           <div class="themepop" role="group" aria-label="Sheet theme">
@@ -587,9 +618,23 @@ button[data-tip] { cursor: pointer; }
             <p class="fine">Saved in this browser for every sheet.</p>
           </div>
         </details>
+        </div>
       </div>
     </header>
     <div class="ornament" aria-hidden="true">✦ ✦ ✦</div>
+    <div class="editbar" id="editbar" hidden>
+      <div class="eb-main">
+        <b>Editing</b>
+        <span class="lbl">Click dots to set ratings. Click text to change it.</span>
+      </div>
+      <div class="eb-ctl">
+        <button class="btn sm" id="xpToggle" type="button" aria-pressed="true">Spend XP</button>
+        <span class="lbl" id="xpLeft"></span>
+        <button class="btn sm" id="dataBtn" type="button">Edit data…</button>
+        <button class="btn sm go" id="doneBtn" type="button">Done</button>
+      </div>
+      <div class="eb-msg" id="editMsg" aria-live="polite"></div>
+    </div>
     <div class="ids" id="ids"></div>
 
     <nav class="tabs" role="tablist" aria-label="Sheet sections">
@@ -726,19 +771,43 @@ button[data-tip] { cursor: pointer; }
   </div>
 </div>
 
+<dialog id="dataDlg" aria-labelledby="dataTitle">
+  <form method="dialog" class="dlg">
+    <h2 id="dataTitle">Character data</h2>
+    <p class="lbl">Everything on the sheet, as JSON. Change anything here, such as rotes, weapons, specialties and merits, then Save. Keep the <code>"id"</code> as it is.</p>
+    <textarea id="dataText" spellcheck="false" aria-label="Character JSON"></textarea>
+    <p class="err" id="dataErr" hidden></p>
+    <div class="dlg-row"><button class="btn sm" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn sm" id="dataCopy" type="button">Copy</button><button class="btn sm go" id="dataSave" type="button">Save</button></div>
+  </form>
+</dialog>
+
 <script>
-{
+sheet: {
   /* ================= Character data ================= */
-  let C;
-  try { C = JSON.parse(document.getElementById('character').textContent); } catch (e) { C = null; }
-  if (!C || typeof C !== 'object') { document.body.textContent = 'This sheet has no character data.'; throw new Error('no character'); }
+  // A built sheet carries its character in the script tag above. The sheet app serves this page
+  // with the placeholder left in, and loads the character from this browser's library instead.
+  let C = null, APP = null;
+  const LIB = 'correspondence:char:';
+  const rawData = document.getElementById('character').textContent.trim();
+  if (rawData.charAt(0) === '{') { try { C = JSON.parse(rawData); } catch (e) { C = null; } }
+  else {
+    const id = new URLSearchParams(location.search).get('id') || '';
+    APP = { id };
+    try { C = JSON.parse(localStorage.getItem(LIB + id) || 'null'); } catch (e) { C = null; }
+    if (!C) { location.replace('./' + (id ? '#missing=' + encodeURIComponent(id) : '')); break sheet; }
+  }
+  if (!C || typeof C !== 'object') { document.body.textContent = 'This sheet has no character data.'; break sheet; }
   const D = (v, d) => (v === undefined || v === null ? d : v);
+  function normalize() {
   C.fields = D(C.fields, {}); C.attributes = D(C.attributes, {}); C.abilities = D(C.abilities, {});
   C.otherTraits = D(C.otherTraits, []); C.specialties = D(C.specialties, {}); C.spheres = D(C.spheres, {});
   C.backgrounds = D(C.backgrounds, {}); C.resonance = D(C.resonance, {}); C.merits = D(C.merits, []); C.flaws = D(C.flaws, []);
   C.pools = D(C.pools, []); C.focus = D(C.focus, {}); C.rotes = D(C.rotes, []); C.wonders = D(C.wonders, []);
   C.combat = D(C.combat, {}); C.story = D(C.story, {}); C.experience = D(C.experience, {}); C.tips = D(C.tips, {});
   C.arete = D(C.arete, 1); C.willpower = D(C.willpower, 5); C.quintessence = D(C.quintessence, 0); C.paradox = D(C.paradox, 0);
+  C.experience.log = D(C.experience.log, []);
+  }
+  normalize();
 
   /* ================= Helpers ================= */
   const $ = (id) => document.getElementById(id);
@@ -869,10 +938,14 @@ button[data-tip] { cursor: pointer; }
 
   /* ================= Traits index ================= */
   const traits = {};
+  let W = [], M = [], AR = {};
   const add = (kind, group, name, v) => { traits[kind + ':' + name] = { kind, group, name, v: num(v), spec: C.specialties[name] || '' }; return traits[kind + ':' + name]; };
-  Object.entries(C.attributes).forEach(([g, o]) => Object.entries(o).forEach(([n, v]) => add('attr', g, n, v)));
-  Object.entries(C.abilities).forEach(([g, o]) => Object.entries(o).forEach(([n, v]) => add('abil', g, n, v)));
-  C.otherTraits.forEach((t) => add('abil', t.group || 'Other', t.name, t.value));
+  function indexTraits() {
+    for (const k in traits) delete traits[k];
+    Object.entries(C.attributes).forEach(([g, o]) => Object.entries(o).forEach(([n, v]) => add('attr', g, n, v)));
+    Object.entries(C.abilities).forEach(([g, o]) => Object.entries(o).forEach(([n, v]) => add('abil', g, n, v)));
+    C.otherTraits.forEach((t) => add('abil', t.group || 'Other', t.name, t.value));
+  }
   const find = (name) => traits['attr:' + name] || traits['abil:' + name] || null;
   const val = (name) => { const t = find(name); return t ? t.v : 0; };
   // "Dexterity + Firearms", "Strength + 1", "4" → total and the traits used
@@ -883,13 +956,20 @@ button[data-tip] { cursor: pointer; }
     return { total, used, ok: terms.length > 0 };
   }
 
+  /* ================= Edit helpers ================= */
+  const E = { on: false, xp: true };
+  // Attributes that make an element editable in place while editing; path is where the text lives in C.
+  const ce = (path, multi) => E.on ? ' contenteditable="plaintext-only" spellcheck="true" data-edit="' + esc(JSON.stringify(path)) + '"' + (multi ? ' data-multi="1"' : '') : '';
+
+  function renderSheet() {
+  indexTraits();
   /* ================= Render: header ================= */
   document.title = C.name || 'Character';
   $('name').textContent = C.name || 'Unnamed';
   $('subtitle').textContent = C.subtitle || '';
   $('areteTop').innerHTML = dots(C.arete, 10, 'gold sm');
-  const fieldHtml = (k, v) => '<div class="fl"><span class="k"' + tipAttr(tip(k)) + '>' + esc(k) + '</span><span class="v' + (v ? '' : ' empty') + '">' + esc(v || '—') + '</span></div>';
-  $('ids').innerHTML = Object.entries(C.fields).map(([k, v]) => fieldHtml(k, v)).join('');
+  const fieldHtml = (k, v, path) => '<div class="fl"><span class="k"' + tipAttr(tip(k)) + '>' + esc(k) + '</span><span class="v' + (v || E.on ? '' : ' empty') + '"' + (path ? ce(path) : '') + '>' + esc(v || (E.on ? '' : '—')) + '</span></div>';
+  $('ids').innerHTML = Object.entries(C.fields).map(([k, v]) => fieldHtml(k, v, ['fields', k])).join('');
 
   /* ================= Render: traits ================= */
   const pickRow = (t) => '<button type="button" class="tr pick' + (t.v ? '' : ' zero') + '" data-k="' + t.kind + '" data-n="' + esc(t.name) + '"' + (tip(t.name) ? ' data-tip="' + esc(tip(t.name) + (t.spec ? '\n\nSpecialty: ' + t.spec : '')) + '"' : '') + '><span class="n">' + esc(t.name) + (t.spec ? '<em>(' + esc(t.spec) + ')</em>' : '') + '</span><span class="lead"></span>' + dots(t.v, 5) + '</button>';
@@ -908,14 +988,14 @@ button[data-tip] { cursor: pointer; }
 
   /* ================= Render: magick ================= */
   const SPHERES = ['Correspondence', 'Entropy', 'Forces', 'Life', 'Matter', 'Mind', 'Prime', 'Spirit', 'Time'];
-  const sphRow = (n) => { const v = num(C.spheres[n]); return '<div class="tr' + (v ? '' : ' zero') + '"><span class="n"' + tipAttr(sphereTip(n, v)) + '>' + esc(n) + (C.affinity === n ? '<span class="tag">AFFINITY</span>' : '') + '</span><span class="lead"></span>' + dots(v, 5) + '</div>'; };
+  const sphRow = (n) => { const v = num(C.spheres[n]); return '<div class="tr' + (v ? '' : ' zero') + '" data-sph="' + esc(n) + '"><span class="n"' + tipAttr(sphereTip(n, v)) + '>' + esc(n) + (C.affinity === n ? '<span class="tag">AFFINITY</span>' : '') + '</span><span class="lead"></span>' + dots(v, 5) + '</div>'; };
   $('spheres').innerHTML = SPHERES.map(sphRow).join('');
   $('areteDots').innerHTML = dots(C.arete, 10, 'sm');
   $('areteRow').setAttribute('data-tip', tip('Arete') + ' Click to load a magick roll.');
   $('wpPerm').innerHTML = dots(C.willpower, 10, 'sm');
-  const bgRow = ([n, v]) => '<div class="tr"><span class="n"' + tipAttr(tip(n)) + '>' + esc(n) + '</span><span class="lead"></span>' + dots(num(v), 5, 'sm') + '</div>';
-  $('backgrounds').innerHTML = entries(C.backgrounds).length ? entries(C.backgrounds).map(bgRow).join('') : empty();
-  $('resonance').innerHTML = entries(C.resonance).map(bgRow).join('') + (C.resonanceNote ? '<p class="muted" style="margin:4px 0 0">' + esc(C.resonanceNote) + '</p>' : '');
+  const bgRow = (kind) => ([n, v]) => '<div class="tr" data-' + kind + '="' + esc(n) + '"><span class="n"' + tipAttr(tip(n)) + '>' + esc(n) + '</span><span class="lead"></span>' + dots(num(v), 5, 'sm') + '</div>';
+  $('backgrounds').innerHTML = entries(C.backgrounds).length ? entries(C.backgrounds).map(bgRow('bg')).join('') : empty();
+  $('resonance').innerHTML = entries(C.resonance).map(bgRow('res')).join('') + (C.resonanceNote ? '<p class="muted" style="margin:4px 0 0">' + esc(C.resonanceNote) + '</p>' : '');
   const F = C.focus;
   const listOr = (arr, e) => arr && arr.length ? '<ul class="list">' + arr.map((x) => '<li><span>' + esc(x) + '</span></li>').join('') + '</ul>' : empty(e);
   $('focus').innerHTML = '<div><div class="label">Paradigm</div>' + (F.paradigm ? '<p class="prose">' + esc(F.paradigm) + '</p>' : empty()) + '<div class="label">Practice</div>' + listOr(F.practices) + '</div><div><div class="label">Instruments</div>' + listOr(F.instruments) + '</div>';
@@ -923,7 +1003,7 @@ button[data-tip] { cursor: pointer; }
   $('wonders').innerHTML = C.wonders.length ? '<ul class="list">' + C.wonders.map((w) => '<li><span><b>' + esc(w.name) + '</b> <span class="muted">· ' + esc(w.type || '') + (w.rating ? ' ' + esc(w.rating) : '') + '</span>' + (w.effect ? '<br><span class="muted">' + esc(w.effect) + '</span>' : '') + '</span></li>').join('') + '</ul>' : empty('No Wonders.');
 
   /* ================= Render: combat ================= */
-  const CB = C.combat; const W = D(CB.weapons, []); const M = D(CB.maneuvers, []); const AR = D(CB.armor, {});
+  const CB = C.combat; W = D(CB.weapons, []); M = D(CB.maneuvers, []); AR = D(CB.armor, {});
   $('armor').innerHTML = '<div class="pool"><span>' + esc(AR.class || 'None') + '</span><span class="muted">Rating ' + num(AR.rating) + ' · Penalty ' + num(AR.penalty) + '</span><span></span></div>';
   $('weapons').innerHTML = W.length ? '<table><thead><tr><th>Weapon</th><th>Attack</th><th class="num">Diff</th><th>Damage</th><th class="num">Range</th><th class="num">Rate</th><th class="num">Clip</th><th>Conceal</th><th></th></tr></thead><tbody>' + W.map((w, i) => {
     const a = resolve(w.attack), d = resolve(w.damage);
@@ -937,28 +1017,37 @@ button[data-tip] { cursor: pointer; }
   /* ================= Render: story ================= */
   const ST = C.story;
   const desc = Object.assign({ 'Age': '', 'Apparent Age': '', 'Date of Birth': '', 'Age of Awakening': '', 'Hair': '', 'Eyes': '', 'Height': '', 'Nationality': '', 'Avatar': '' }, D(ST.description, {}));
-  $('description').innerHTML = Object.entries(desc).map(([k, v]) => fieldHtml(k, v)).join('');
-  const para = (label, text) => '<div class="label">' + esc(label) + '</div>' + (text ? '<p class="prose">' + esc(text) + '</p>' : empty('Not written yet.'));
-  $('history').innerHTML = para('Awakening', ST.awakening) + para('Goals / Destiny', ST.goals) + para('Seekings', ST.seekings) + para('Quiets', ST.quiets) + (ST.history ? para('History', ST.history) : '');
+  $('description').innerHTML = Object.entries(desc).map(([k, v]) => fieldHtml(k, v, ['story', 'description', k])).join('');
+  const para = (label, text, path) => '<div class="label">' + esc(label) + '</div>' + (text || (E.on && path) ? '<p class="prose"' + (path ? ce(path, true) : '') + '>' + esc(text || '') + '</p>' : empty('Not written yet.'));
+  $('history').innerHTML = para('Awakening', ST.awakening, ['story', 'awakening']) + para('Goals / Destiny', ST.goals, ['story', 'goals']) + para('Seekings', ST.seekings, ['story', 'seekings']) + para('Quiets', ST.quiets, ['story', 'quiets']) + (ST.history || E.on ? para('History', ST.history, ['story', 'history']) : '');
   const xb = D(ST.expandedBackgrounds, {});
-  $('expanded').innerHTML = Object.keys(xb).length ? Object.entries(xb).map(([k, v]) => para(k + (C.backgrounds[k] !== undefined ? ' ' + C.backgrounds[k] : ''), v)).join('') : empty('Notes on each Background go here.');
+  $('expanded').innerHTML = Object.keys(xb).length ? Object.entries(xb).map(([k, v]) => para(k + (C.backgrounds[k] !== undefined ? ' ' + C.backgrounds[k] : ''), v, ['story', 'expandedBackgrounds', k])).join('') : empty('Notes on each Background go here.');
   const PO = D(ST.possessions, {});
-  $('possessions').innerHTML = '<div class="label">Gear (carried)</div>' + listOr(PO.gear) + '<div class="label">Equipment (owned)</div>' + listOr(PO.equipment) + para('Familiar', PO.familiar) + para('Grimoire', PO.grimoire);
+  $('possessions').innerHTML = '<div class="label">Gear (carried)</div>' + listOr(PO.gear) + '<div class="label">Equipment (owned)</div>' + listOr(PO.equipment) + para('Familiar', PO.familiar, ['story', 'possessions', 'familiar']) + para('Grimoire', PO.grimoire, ['story', 'possessions', 'grimoire']);
   const CH = D(ST.chantry, {});
-  $('chantry').innerHTML = para('Location', CH.location) + para('Description', CH.description);
+  $('chantry').innerHTML = para('Location', CH.location, ['story', 'chantry', 'location']) + para('Description', CH.description, ['story', 'chantry', 'description']);
   const XP = C.experience; const log = D(XP.log, []); const spent = log.reduce((a, x) => a + num(x[1]), 0); const total = num(D(XP.total, spent));
-  $('experience').innerHTML = '<div class="stat"><span class="muted">Earned <b>' + total + '</b></span><span class="muted">Spent <b>' + spent + '</b></span><span class="muted">Unspent <b>' + (total - spent) + '</b></span></div>' + (log.length ? '<table><thead><tr><th>Purchase</th><th class="num">XP</th></tr></thead><tbody>' + log.map((x) => '<tr><td>' + esc(x[0]) + '</td><td class="num">' + num(x[1]) + '</td></tr>').join('') + '</tbody></table>' : empty('No experience spent yet.'));
+  $('experience').innerHTML = '<div class="stat"><span class="muted">Earned <b' + (E.on ? ' contenteditable="plaintext-only" data-xptotal="1" aria-label="Experience earned"' : '') + '>' + total + '</b></span><span class="muted">Spent <b>' + spent + '</b></span><span class="muted">Unspent <b>' + (total - spent) + '</b></span></div>' + (log.length ? '<table><thead><tr><th>Purchase</th><th class="num">XP</th></tr></thead><tbody>' + log.map((x) => '<tr><td>' + esc(x[0]) + '</td><td class="num">' + num(x[1]) + '</td></tr>').join('') + '</tbody></table>' : empty('No experience spent yet.'));
+  $('name').contentEditable = E.on ? 'plaintext-only' : 'false'; $('name').dataset.edit = E.on ? '["name"]' : '';
+  $('subtitle').contentEditable = E.on ? 'plaintext-only' : 'false'; $('subtitle').dataset.edit = E.on ? '["subtitle"]' : '';
+  }
+  renderSheet();
 
   /* ================= Portrait & token ================= */
   const img = (src, alt) => '<img src="' + esc(src) + '" alt="' + esc(alt) + '">';
   const portrait = () => P.portrait || C.portrait || '';
   const token = () => P.token || C.token || '';
+  // In the sheet app the images belong to the character; on a shared sheet they are kept per viewer.
+  const keepImage = (kind, data) => {
+    if (APP) { C[kind] = data; P[kind] = ''; save(); return saveChar(); }
+    P[kind] = data; return save();
+  };
   function renderMedia() {
     const p = portrait(), t = token();
     $('portraitBtn').innerHTML = p ? img(p, 'Portrait of ' + C.name) : '<span class="ph"><b>✶</b>Add<br>portrait</span>';
     $('portraitBig').innerHTML = p ? img(p, 'Portrait of ' + C.name) : '<span class="ph">No portrait yet</span>';
     $('tokenBig').innerHTML = t ? img(t, 'Token for ' + C.name) : '<span class="ph">No token yet</span>';
-    $('portraitReset').hidden = !P.portrait; $('tokenReset').hidden = !P.token; $('tokenMake').disabled = !p;
+    $('portraitReset').hidden = APP ? !C.portrait : !P.portrait; $('tokenReset').hidden = APP ? !C.token : !P.token; $('tokenMake').disabled = !p;
   }
   function loadImage(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
@@ -984,9 +1073,8 @@ button[data-tip] { cursor: pointer; }
     const f = input.files && input.files[0]; input.value = ''; if (!f) return;
     try {
       const raw = await readFile(f);
-      if (kind === 'portrait') P.portrait = await shrink(raw, 720, 900, 'image/jpeg');
-      else P.token = await shrink(raw, 280, 280, 'image/png');
-      if (!save()) { mediaMsg('That image is too large to keep in this browser. Try a smaller file.'); if (kind === 'portrait') P.portrait = ''; else P.token = ''; }
+      const data = kind === 'portrait' ? await shrink(raw, 720, 900, 'image/jpeg') : await shrink(raw, 280, 280, 'image/png');
+      if (!keepImage(kind, data)) { mediaMsg('That image is too large to keep in this browser. Try a smaller file.'); keepImage(kind, ''); }
       renderMedia();
     } catch (e) { mediaMsg('That file could not be read as an image.'); }
   }
@@ -995,9 +1083,9 @@ button[data-tip] { cursor: pointer; }
   $('tokenUp').onclick = () => $('tokenFile').click();
   $('portraitFile').onchange = () => takeUpload($('portraitFile'), 'portrait');
   $('tokenFile').onchange = () => takeUpload($('tokenFile'), 'token');
-  $('portraitReset').onclick = () => { P.portrait = ''; save(); renderMedia(); };
-  $('tokenReset').onclick = () => { P.token = ''; save(); renderMedia(); };
-  $('tokenMake').onclick = async () => { try { P.token = await makeToken(portrait()); if (!save()) mediaMsg('The token is too large to keep in this browser.'); renderMedia(); } catch (e) { mediaMsg('Could not make a token from that portrait.'); } };
+  $('portraitReset').onclick = () => { keepImage('portrait', ''); renderMedia(); };
+  $('tokenReset').onclick = () => { keepImage('token', ''); renderMedia(); };
+  $('tokenMake').onclick = async () => { try { if (!keepImage('token', await makeToken(portrait()))) mediaMsg('The token is too large to keep in this browser.'); renderMedia(); } catch (e) { mediaMsg('Could not make a token from that portrait.'); } };
 
   /* ================= Health, Willpower, Quintessence ================= */
   const HEALTH = [['Bruised', 0], ['Hurt', -1], ['Injured', -1], ['Wounded', -2], ['Mauled', -2], ['Crippled', -5], ['Incapacitated', null]];
@@ -1218,6 +1306,141 @@ button[data-tip] { cursor: pointer; }
     } finally { S.busy = false; update(); }
   };
   $('copy').onclick = async () => { $('cmd').select(); try { await navigator.clipboard.writeText($('cmd').value); $('copied').textContent = 'Copied.'; } catch (e) { $('copied').textContent = 'Press Ctrl+C to copy the selected text.'; } };
+
+
+  /* ================= Editing (sheet app only) ================= */
+  // Experience costs from the M20 core book; a character file can override any of them with "xpCosts".
+  const XPC = Object.assign({ attribute: 4, abilityNew: 3, ability: 2, sphereNew: 10, sphere: 8, affinitySphere: 7, arete: 8, willpower: 1, backgroundNew: 3, background: 3 }, C.xpCosts || {});
+  function stepCost(kind, name, v) { // XP to raise from v to v + 1; null when experience does not buy it
+    switch (kind) {
+      case 'attr': return Math.max(1, v) * XPC.attribute;
+      case 'abil': return v === 0 ? XPC.abilityNew : v * XPC.ability;
+      case 'sph': return v === 0 ? XPC.sphereNew : v * (name === C.affinity ? XPC.affinitySphere : XPC.sphere);
+      case 'arete': return v * XPC.arete;
+      case 'wp': return v * XPC.willpower;
+      case 'bg': return v === 0 ? XPC.backgroundNew : v * XPC.background;
+      default: return null;
+    }
+  }
+  const xpTotals = () => { const log = C.experience.log; const spent = log.reduce((a, x) => a + num(x[1]), 0); return { spent, total: num(D(C.experience.total, spent)) }; };
+  function saveChar() {
+    if (!APP) return false;
+    C.updated = new Date().toISOString();
+    try { localStorage.setItem(LIB + APP.id, JSON.stringify(C)); return true; } catch (e) { editMsg('Could not save: this browser is out of storage space for the sheet app.', true); return false; }
+  }
+  function editMsg(t, bad) { const m = $('editMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
+  function rerender() {
+    renderSheet();
+    if (S.attr) S.attr = traits['attr:' + S.attr.name] || null;
+    if (S.abil) S.abil = traits['abil:' + S.abil.name] || null;
+    P.wp = clamp(P.wp, 0, C.willpower);
+    renderMedia(); renderWP(); renderQP(); renderQuick(); update(); paintEdit();
+  }
+  function paintEdit() {
+    document.body.classList.toggle('editing', E.on);
+    $('editbar').hidden = !E.on;
+    $('editBtn').setAttribute('aria-pressed', String(E.on));
+    $('xpToggle').classList.toggle('on', E.xp); $('xpToggle').setAttribute('aria-pressed', String(E.xp));
+    const t = xpTotals(); $('xpLeft').textContent = E.xp ? (t.total - t.spent) + ' XP unspent' : 'Ratings change without spending XP';
+  }
+  // Where a clicked dot row lives in the character data.
+  function dotTarget(dotsEl) {
+    const pick = dotsEl.closest('button.pick');
+    if (pick) {
+      const n = pick.dataset.n;
+      if (pick.dataset.k === 'attr') { const g = Object.keys(C.attributes).find((k) => C.attributes[k][n] !== undefined); return g && { kind: 'attr', name: n, max: 5, min: 1, get: () => num(C.attributes[g][n]), set: (v) => { C.attributes[g][n] = v; } }; }
+      const g = Object.keys(C.abilities).find((k) => C.abilities[k][n] !== undefined);
+      if (g) return { kind: 'abil', name: n, max: 5, min: 0, get: () => num(C.abilities[g][n]), set: (v) => { C.abilities[g][n] = v; } };
+      const o = C.otherTraits.find((t) => t.name === n);
+      return o && { kind: 'abil', name: n, max: 5, min: 0, get: () => num(o.value), set: (v) => { o.value = v; } };
+    }
+    const row = dotsEl.closest('[data-sph],[data-bg],[data-res]');
+    if (row && row.dataset.sph) { const n = row.dataset.sph; return { kind: 'sph', name: n, max: 5, min: 0, get: () => num(C.spheres[n]), set: (v) => { C.spheres[n] = v; } }; }
+    if (row) {
+      const kind = row.dataset.bg !== undefined ? 'bg' : 'res'; const n = kind === 'bg' ? row.dataset.bg : row.dataset.res; const key = kind === 'bg' ? 'backgrounds' : 'resonance';
+      const o = C[key];
+      if (Array.isArray(o)) { const it = o.find((x) => (Array.isArray(x) ? x[0] : x.name) === n); return it && { kind, name: n, max: 5, min: 0, get: () => num(Array.isArray(it) ? it[1] : it.value), set: (v) => { if (Array.isArray(it)) it[1] = v; else it.value = v; } }; }
+      return { kind, name: n, max: 5, min: 0, get: () => num(o[n]), set: (v) => { o[n] = v; } };
+    }
+    if (dotsEl.closest('#areteDots, #areteTop')) return { kind: 'arete', name: 'Arete', max: 10, min: 1, get: () => num(C.arete), set: (v) => { C.arete = v; } };
+    if (dotsEl.closest('#wpPerm')) return { kind: 'wp', name: 'Willpower', max: 10, min: 1, get: () => num(C.willpower), set: (v) => { C.willpower = v; } };
+    return null;
+  }
+  function setRating(tg, want) {
+    const from = tg.get(); const to = clamp(want, tg.min, tg.max);
+    if (to === from) return;
+    const log = C.experience.log;
+    if (to > from && E.xp && tg.kind !== 'res') {
+      if (tg.kind === 'sph' && to > C.arete) { editMsg('A Sphere cannot go above Arete (' + C.arete + '). Raise Arete first, or turn off Spend XP.', true); return; }
+      let cost = 0; const steps = [];
+      for (let v = from; v < to; v++) { const c = stepCost(tg.kind, tg.name, v); cost += c; steps.push([tg.name + ' ' + v + ' → ' + (v + 1), c]); }
+      const t = xpTotals(); const left = t.total - t.spent;
+      if (cost > left) { editMsg(tg.name + ' ' + from + ' → ' + to + ' costs ' + cost + ' XP; ' + left + ' unspent. Add earned XP on the Story tab, or turn off Spend XP.', true); return; }
+      steps.forEach((x) => log.push(x));
+      tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + ' for ' + cost + ' XP.');
+    } else if (to < from && E.xp) {
+      // Lowering undoes the matching purchases at the end of the log, so a misclick costs nothing.
+      let refund = 0;
+      for (let v = from; v > to; v--) { const last = log[log.length - 1]; if (last && last[0] === tg.name + ' ' + (v - 1) + ' → ' + v) { refund += num(last[1]); log.pop(); } else break; }
+      tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + (refund ? ', ' + refund + ' XP refunded.' : '. No XP refunded (that purchase is not the latest in the log).'));
+    } else { tg.set(to); editMsg(tg.name + ' ' + from + ' → ' + to + '.'); }
+    saveChar(); rerender();
+  }
+  // Runs before the rolling handlers: while editing, dots set ratings and traits do not load rolls.
+  document.querySelector('.sheet').addEventListener('click', (e) => {
+    if (!E.on) return;
+    if (e.target.closest('[contenteditable]')) return;
+    const dot = e.target.closest('.dots i');
+    if (dot) {
+      e.stopPropagation(); e.preventDefault();
+      const tg = dotTarget(dot.parentElement); if (!tg) return;
+      const i = Array.prototype.indexOf.call(dot.parentElement.children, dot);
+      setRating(tg, tg.get() === i + 1 ? i : i + 1);
+      return;
+    }
+    if (e.target.closest('button.pick, #areteRow, [data-pool], [data-rote], [data-atk], [data-dmg], [data-man], [data-mdmg]')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  // Text edits are saved when the field loses focus.
+  function setPath(path, value) { let o = C; for (let i = 0; i < path.length - 1; i++) { if (!o[path[i]] || typeof o[path[i]] !== 'object') o[path[i]] = {}; o = o[path[i]]; } o[path[path.length - 1]] = value; }
+  document.addEventListener('focusout', (e) => {
+    const el = e.target; if (!E.on || !el || !el.closest) return;
+    // Re-rendering replaces the elements, so put focus back on the field the user moved to.
+    const next = e.relatedTarget && e.relatedTarget.dataset ? (e.relatedTarget.dataset.edit || (e.relatedTarget.dataset.xptotal && 'xp')) : '';
+    const refocus = () => { if (!next) return; const t = next === 'xp' ? document.querySelector('[data-xptotal]') : Array.from(document.querySelectorAll('[data-edit]')).find((x) => x.dataset.edit === next); if (t) t.focus(); };
+    if (el.dataset && el.dataset.xptotal) {
+      const v = Math.max(0, Math.round(num(el.textContent.trim())));
+      if (v !== num(C.experience.total)) { C.experience.total = v; saveChar(); }
+      rerender(); refocus(); return;
+    }
+    const raw = el.dataset && el.dataset.edit; if (!raw) return;
+    let path; try { path = JSON.parse(raw); } catch (err) { return; }
+    const text = el.innerText.split(String.fromCharCode(160)).join(' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (path[0] === 'name' && !text) { editMsg('A character needs a name.', true); el.textContent = C.name; return; }
+    const old = path.reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), C);
+    if ((old || '') === text) return;
+    setPath(path, text); saveChar(); rerender(); refocus();
+  });
+  document.addEventListener('keydown', (e) => {
+    const el = e.target; if (!E.on || !el || !el.dataset) return;
+    if (e.key === 'Enter' && (el.dataset.xptotal || (el.dataset.edit && !el.dataset.multi))) { e.preventDefault(); el.blur(); }
+    if (e.key === 'Escape' && (el.dataset.edit || el.dataset.xptotal)) { rerender(); }
+  });
+  function setEditing(on) { E.on = on; editMsg(''); rerender(); }
+  if (APP) {
+    $('libLink').hidden = false; $('editBtn').hidden = false;
+    $('editBtn').onclick = () => setEditing(!E.on);
+    $('doneBtn').onclick = () => setEditing(false);
+    $('xpToggle').onclick = () => { E.xp = !E.xp; editMsg(''); paintEdit(); };
+    const dlg = $('dataDlg');
+    $('dataBtn').onclick = () => { $('dataText').value = JSON.stringify(C, null, 2); $('dataErr').hidden = true; dlg.showModal(); };
+    $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').select(); } };
+    $('dataSave').onclick = () => {
+      let next; try { next = JSON.parse($('dataText').value); } catch (err) { $('dataErr').textContent = 'That is not valid JSON: ' + err.message; $('dataErr').hidden = false; return; }
+      if (!next || typeof next !== 'object' || Array.isArray(next) || typeof next.name !== 'string' || !next.name.trim()) { $('dataErr').textContent = 'The data needs to be an object with a "name".'; $('dataErr').hidden = false; return; }
+      next.id = C.id; C = next; normalize();
+      dlg.close(); saveChar(); rerender(); editMsg('Saved.');
+    };
+  }
 
   /* ================= Tabs ================= */
   const TABS = ['traits', 'magick', 'combat', 'story'];
