@@ -318,6 +318,13 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     for (const t of ['magick', 'combat', 'story']) await view.click('.tab[data-tab="' + t + '"]');
     check('view mode survives a malformed sheet', (await view.$eval('#name', (e) => e.textContent)) === 'Broken' && /^Viewing Broken/.test(await view.$eval('#viewBar', (e) => e.textContent)));
 
+    // Images in a synced sheet would make the GM's browser fetch someone else's URL; they are dropped.
+    const PIC = 'https://example.invalid/x.png';
+    await handOff(view, 'p.pic-one', { sheet: Object.assign({}, synced, { id: 'pic-one', portrait: PIC, token: PIC }), row: { playerId: 'p', charId: 'pic-one', name: 'Ada Wren', player: 'P', st: null, updated: Date.now(), open: true } });
+    await view.goto(BASE + 'sheet.html?view=p.pic-one', { waitUntil: 'load' }); await sleep(300);
+    const pics = await view.evaluate((src) => document.querySelectorAll('img[src="' + src + '"]').length, PIC);
+    check('view mode shows no synced images', pics === 0 && /^Viewing Ada Wren/.test(await view.$eval('#viewBar', (e) => e.textContent)), pics + ' images');
+
     // No handoff (a reload in a fresh tab): it asks the extension, which has no Table open here.
     await view.evaluateOnNewDocument(() => {
       window.__bars = [];

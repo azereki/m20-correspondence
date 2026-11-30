@@ -736,7 +736,7 @@ sheet: {
     st.possessions = Object.assign({}, obj(st.possessions)); st.possessions.gear = strs(st.possessions.gear); st.possessions.equipment = strs(st.possessions.equipment);
     c.experience = Object.assign({}, obj(c.experience)); c.experience.log = Array.isArray(c.experience.log) ? c.experience.log.filter(Array.isArray) : [];
     c.arete = int(c.arete, 1, 10); c.willpower = int(c.willpower, 1, 10); c.quintessence = int(c.quintessence, 0, 20); c.paradox = int(c.paradox, 0, 20);
-    ['portrait', 'token'].forEach((k) => { if (typeof c[k] !== 'string') delete c[k]; });
+    delete c.portrait; delete c.token; // never fetch an image URL someone else put in their sheet
     return c;
   }
   if (VIEW) C = viewSheet(C);

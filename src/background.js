@@ -525,6 +525,9 @@ async function tableGet(req) {
   let sheet = null;
   try { sheet = await Sync.unpackSheet(job.blob); } catch (e) { sheet = null; }
   if (!sheet || !Sync.validateSheet(sheet) || sheet.id !== charId) return { ok: false, error: 'The synced sheet was damaged or invalid.' };
+  // Sheets sync without images; one that carries them anyway must not make the GM's browser fetch them.
+  delete sheet.portrait;
+  delete sheet.token;
   return { ok: true, state: 'done', sheet };
 }
 

@@ -296,6 +296,15 @@ test('tableGet reassembles and validates', async () => {
   assert.strictEqual(done.state, 'done');
   assert.deepStrictEqual(done.sheet, S.syncCopy(sample));
 
+  // A sheet that carries images anyway arrives without them.
+  const pic = Object.assign(S.syncCopy(sample), { id: 'pic', portrait: 'https://example.invalid/x.png', token: 'https://example.invalid/t.png' });
+  const picPieces = S.split(await S.packSheet(pic));
+  const picWho = { playerId: 'p5', charId: 'pic' };
+  await env.send('tableGet', picWho);
+  for (let i = 1; i <= picPieces.length; i++) await env.incoming({ secret: gm, kind: 'sheet', playerId: 'p5', charId: 'pic', i, n: picPieces.length, piece: picPieces[i - 1] });
+  const picDone = await env.send('tableGet', picWho);
+  assert.strictEqual(picDone.state, 'done');
+  assert.ok(!('portrait' in picDone.sheet) && !('token' in picDone.sheet));
 
   // A sheet that fails validation is dropped.
   const bad = S.split(await S.packSheet({ id: 'bad-one', name: 'x', evil: '<script>' }));
