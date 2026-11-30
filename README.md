@@ -142,12 +142,14 @@ To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefo
 
 Versions follow [Semantic Versioning](https://semver.org/). While the project is 0.x:
 
-- **Patch** (0.1.0 → 0.1.1): fixes, small tweaks, new sample data.
-- **Minor** (0.1.x → 0.2.0): significant updates, such as a new roll type, a sheet feature, or a protocol change.
+- **Patch** (0.1.0 → 0.1.1): the default for every release, including fixes, tweaks and small features.
+- **Minor** (0.1.x → 0.2.0): only when the maintainer decides a release is significant, such as a protocol change or a major new part of the sheet.
+
+Only the maintainer picks the version, when cutting a release. Pull requests never change it.
 
 [`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section.
 
-Nobody writes entries by hand. Each pull request adds a fragment, `changes/<branch-name>.md`, with its bump and its lines ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. A pull request without one fails the **Changelog entry** check unless it is labelled `no-changelog`. Cutting a release folds every fragment into one entry.
+Nobody writes entries by hand. Each pull request adds a fragment, `changes/<branch-name>.md`, with its lines and no version ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. The **Changelog entry** check fails a pull request that changes the version or edits `CHANGELOG.md`, and one that adds no fragment unless it is labelled `no-changelog`. Cutting a release folds every fragment into one entry.
 
 `CHANGELOG.md` is the only source of the release notes: the GitHub release text, the install page's "What's new" and the site's [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) are all generated from it. The **Deploy site** workflow redeploys the site whenever `CHANGELOG.md`, `site/` or `sheet/` changes on `main`, so the page never falls behind.
 
@@ -155,7 +157,7 @@ Nobody writes entries by hand. Each pull request adds a fragment, `changes/<bran
 
 ## Releasing
 
-1. Run the [Prepare release workflow](.github/workflows/prepare-release.yml) (Actions → Prepare release → Run workflow). It folds `changes/` into a new `CHANGELOG.md` entry, raises `version` in `manifest.json` by the largest bump among the fragments, and opens a "Release X.Y.Z" pull request. Locally, `node scripts/changelog.mjs release` does the same; add `--dry-run` to preview the entry.
+1. Run the [Prepare release workflow](.github/workflows/prepare-release.yml) (Actions → Prepare release → Run workflow). It folds `changes/` into a new `CHANGELOG.md` entry, raises `version` in `manifest.json` by the bump you pick (patch by default), and opens a "Release X.Y.Z" pull request. Locally, `node scripts/changelog.mjs release --bump patch` does the same; add `--dry-run` to preview the entry.
 2. Merge that pull request (`main` only takes changes through pull requests whose **check** passes).
 3. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
 

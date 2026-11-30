@@ -1,15 +1,16 @@
 // Enforces Common Changelog (https://common-changelog.org/) for CHANGELOG.md.
 //
-// Pull requests don't edit CHANGELOG.md. Each one adds a fragment, changes/<branch-name>.md, with
-// its bump and its lines (see changes/README.md). Cutting a release folds every fragment into one
-// CHANGELOG.md entry, so CHANGELOG.md stays the only source of truth for the release notes and the site.
+// Pull requests don't edit CHANGELOG.md or the version. Each one adds a fragment,
+// changes/<branch-name>.md, with its lines (see changes/README.md). Cutting a release folds every
+// fragment into one CHANGELOG.md entry, so CHANGELOG.md stays the only source of truth for the
+// release notes and the site. Only the maintainer picks the version, when releasing.
 //
 //   node scripts/changelog.mjs check            lint the file and every fragment; manifest.json's version
 //                                               must be the newest entry
-//   node scripts/changelog.mjs release [--date YYYY-MM-DD] [--dry-run]
-//       fold changes/*.md into a new entry: the version is manifest.json's raised by the largest bump
-//       any fragment asks for. Writes CHANGELOG.md and manifest.json, deletes the fragments and prints
-//       the new version. --dry-run prints the entry instead and changes nothing.
+//   node scripts/changelog.mjs release [--bump patch|minor|major] [--date YYYY-MM-DD] [--dry-run]
+//       fold changes/*.md into a new entry: the version is manifest.json's raised by --bump (patch
+//       if not given). Writes CHANGELOG.md and manifest.json, deletes the fragments and prints the
+//       new version. --dry-run prints the entry instead and changes nothing.
 //   node scripts/changelog.mjs notes <version> [--released a,b,c]
 //       print that release's entry (used as the GitHub release text). With --released (the versions
 //       that already have a GitHub release), it also includes every unreleased version in between,
@@ -118,14 +119,12 @@ export function entriesFor(releases, version, released) {
 export const parseList = (s) => String(s || '').split(',').map((x) => x.trim().replace(/^v/, '')).filter(Boolean);
 
 // ---- Fragments (changes/*.md) ----
-// A fragment is a "---" block naming the bump, then change groups as in CHANGELOG.md:
-//   ---
-//   bump: minor
-//   ---
-//
+// A fragment holds only change groups, as in CHANGELOG.md:
 //   ### Added
 //
 //   - Add a combat console to the sheet
+// It never names a version or a bump: the maintainer picks the bump when cutting the release
+// (patch unless they say otherwise), so contributors can't raise the version.
 export const BUMPS = ['patch', 'minor', 'major'];
 const ITEM = /^(\*\*[^*]+\*\* )?[A-Z]/;
 
@@ -133,24 +132,9 @@ export function parseFragment(text, name = 'fragment') {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const errors = [];
   const at = (i) => name + ':' + (i + 1) + ': ';
-  let bump = null;
-  let i = 0;
-  while (i < lines.length && !lines[i].trim()) i++;
-  if (lines[i] === '---') {
-    for (i++; i < lines.length && lines[i] !== '---'; i++) {
-      const m = /^bump:\s*(\S*)\s*$/.exec(lines[i]);
-      if (m) {
-        if (BUMPS.includes(m[1])) bump = m[1];
-        else errors.push(at(i) + 'bump must be patch, minor or major');
-      } else if (lines[i].trim()) errors.push(at(i) + 'unknown setting (only "bump:" is allowed)');
-    }
-    if (i >= lines.length) errors.push(name + ': the "---" block is never closed');
-    i++;
-  }
-  if (!bump && !errors.length) errors.push(name + ': start with a "---" block that says "bump: patch", "bump: minor" or "bump: major"');
   const groups = {};
   let group = null;
-  for (; i < lines.length; i++) {
+  for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line.trim()) continue;
     if (line.startsWith('### ')) {
@@ -167,11 +151,15 @@ export function parseFragment(text, name = 'fragment') {
       continue;
     }
     if (/^\s+\S/.test(line) && group) { errors.push(at(i) + 'keep each change on one line'); continue; }
+    if (line.trim() === '---' || /^(bump|version):/i.test(line.trim()) || line.startsWith('## ')) {
+      errors.push(at(i) + 'a fragment never sets a version or bump; the maintainer picks it when releasing (patch by default)');
+      continue;
+    }
     errors.push(at(i) + 'unexpected content (a fragment holds only "### Group" headings and "- Change" lines)');
   }
   Object.entries(groups).forEach(([g, items]) => { if (!items.length) errors.push(name + ': empty "' + g + '" group'); });
   if (!Object.keys(groups).length) errors.push(name + ': no changes listed');
-  return { name, bump, groups, errors };
+  return { name, groups, errors };
 }
 
 export function bumpVersion(version, bump) {
@@ -180,8 +168,6 @@ export function bumpVersion(version, bump) {
   if (bump === 'minor') return x + '.' + (y + 1) + '.0';
   return x + '.' + y + '.' + (z + 1);
 }
-
-export const largestBump = (fragments) => BUMPS[Math.max(...fragments.map((f) => BUMPS.indexOf(f.bump)))];
 
 // One CHANGELOG.md entry from several fragments: groups in Common Changelog order, duplicates dropped.
 export function entryFromFragments(fragments, version, date, link) {
@@ -215,16 +201,19 @@ function release(args, releases, errors) {
   const di = args.indexOf('--date');
   const date = di >= 0 ? args[di + 1] : new Date().toISOString().slice(0, 10);
   const dry = args.includes('--dry-run');
+  const bi = args.indexOf('--bump');
+  const bump = bi >= 0 ? args[bi + 1] : 'patch';
   const fragments = readFragments();
   const problems = errors.slice();
   fragments.forEach((f) => problems.push(...f.errors));
+  if (!BUMPS.includes(bump)) problems.push('--bump must be patch, minor or major');
   if (!validDate(date || '')) problems.push('--date ' + date + ' is not a real date (YYYY-MM-DD)');
   if (!fragments.length) problems.push('Nothing to release: changes/ has no fragments.');
   if (problems.length) { console.error('Cannot release:\n  ' + problems.join('\n  ')); process.exit(1); }
   const manifestPath = join(root, 'manifest.json');
   const manifestText = readFileSync(manifestPath, 'utf8');
   const manifest = JSON.parse(manifestText);
-  const version = bumpVersion(manifest.version, largestBump(fragments));
+  const version = bumpVersion(manifest.version, bump);
   if (releases.some((r) => r.version === version)) { console.error('CHANGELOG.md already has ' + version + '.'); process.exit(1); }
   const entry = entryFromFragments(fragments, version, date, manifest.homepage_url.replace(/\/$/, '') + '/releases/tag/v' + version);
   if (dry) { process.stdout.write(entry); return; }
@@ -265,7 +254,7 @@ function main() {
     process.stdout.write('_Includes ' + older.join(' and ') + ', which ' + (older.length > 1 ? 'were' : 'was') + ' not released on its own._\n\n' +
       list.map((r) => '## ' + r.version + '\n\n' + r.body.join('\n').trim()).join('\n\n') + '\n');
   } else {
-    console.error('Usage: node scripts/changelog.mjs check | release [--date YYYY-MM-DD] [--dry-run] | notes <version> [--released a,b,c]');
+    console.error('Usage: node scripts/changelog.mjs check | release [--bump patch|minor|major] [--date YYYY-MM-DD] [--dry-run] | notes <version> [--released a,b,c]');
     process.exit(2);
   }
 }

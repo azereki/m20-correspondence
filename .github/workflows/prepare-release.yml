@@ -1,6 +1,6 @@
 # Cuts a release from main: folds every changes/ fragment into one new CHANGELOG.md entry, raises
-# manifest.json's version by the largest bump the fragments ask for, deletes the fragments, and
-# opens a "Release X.Y.Z" pull request. Merge it, then run the Release workflow.
+# manifest.json's version by the bump you pick (patch unless you choose minor or major), deletes
+# the fragments, and opens a "Release X.Y.Z" pull request. Merge it, then run the Release workflow.
 # Run it from the Actions tab (Prepare release → Run workflow).
 #
 # Opening the pull request needs Settings → Actions → General → "Allow GitHub Actions to create
@@ -10,6 +10,12 @@ name: Prepare release
 
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump: patch for fixes and small features (0.6.0 → 0.6.1); minor only for a significant release"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 concurrency:
   group: prepare-release
@@ -32,9 +38,11 @@ jobs:
           node-version: 22
 
       - name: Fold the fragments into CHANGELOG.md
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
           node scripts/changelog.mjs check
-          VERSION=$(node scripts/changelog.mjs release)
+          VERSION=$(node scripts/changelog.mjs release --bump "$BUMP")
           node scripts/changelog.mjs check
           node scripts/changelog.mjs notes "$VERSION" > "$RUNNER_TEMP/notes.md"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
