@@ -4,7 +4,8 @@
 # You can also run it from the Actions tab (Deploy site → Run workflow).
 # The site keeps offering the latest released add-on, so it deploys only while main's
 # manifest.json version has a GitHub release. After a release pull request merges, the push
-# run skips, and the Release workflow deploys the site when it publishes that version.
+# run skips, and the Release workflow starts this one once it publishes that version.
+# The checks themselves belong to CI, which every change passes before it reaches main.
 name: Deploy site
 
 on:
@@ -52,12 +53,6 @@ jobs:
           echo "deploy=true" >> "$GITHUB_OUTPUT"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASED=$(gh release list --limit 200 --json tagName -q '[.[].tagName] | join(",")')" >> "$GITHUB_ENV"
-
-      - name: Checks
-        if: steps.gate.outputs.deploy == 'true'
-        run: |
-          node scripts/changelog.mjs check
-          node --test tests/m20.test.js
 
       - name: Fetch the released add-on
         if: steps.gate.outputs.deploy == 'true'
