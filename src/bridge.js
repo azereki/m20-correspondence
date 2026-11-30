@@ -33,7 +33,7 @@
     var d = ev.data;
     if (!d || d.source !== IN || typeof d.type !== 'string') return;
     if (d.type === 'hello') {
-      post({ type: 'hello', id: d.id || null, version: version });
+      post({ type: 'hello', id: d.id || null, version: version, features: ['sync'] });
       return;
     }
     if (!ALLOWED[d.type]) return;
@@ -53,5 +53,5 @@
     });
   });
 
-  post({ type: 'hello', id: null, version: version });
+  post({ type: 'hello', id: null, version: version, features: ['sync'] });
 })();

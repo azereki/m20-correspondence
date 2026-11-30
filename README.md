@@ -77,7 +77,7 @@ There's nothing to switch on. A character syncs to your Roll20 game whenever its
 
 The Table shows one row per synced character: its name and player, health, Willpower, Quintessence and Paradox, when it last changed, and whether its sheet is open. Changes to the tracks show within a couple of seconds, and edits (traits, experience, notes) a few seconds after the player stops typing. **View** opens the full sheet, read-only, and keeps it up to date. **Ask to resend** asks the player's sheet to send itself again, and **Remove** clears the stored copy (an open sheet comes back with its next change).
 
-The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. With Correspondence installed, sync lines stay out of the game's chat. A co-GM without the extension, or with a version older than 0.7.0, sees the Mod's encoded `/w gm` lines in chat while another GM has the Table open.
+The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. With Correspondence installed, sync lines stay out of the game's chat. A co-GM without the extension, or with an older version that lacks Table sync, sees the Mod's encoded `/w gm` lines in chat while another GM has the Table open.
 
 Table sync needs the **Correspondence Mod** in the game. Without it, sheets work as before and the pill says **Correspondence Mod not installed in this game**.
 
@@ -138,7 +138,7 @@ window.addEventListener('message', (ev) => {
 });
 ```
 
-Other request types: `status` and `emote` (`{ text, whisper }`). The `hello` answer carries the extension's `version`, and `status` answers with `connected`, `hidden` (the Roll20 tab is in the background), `version`, `latest` and `updateAvailable`.
+Other request types: `status` and `emote` (`{ text, whisper }`). The `hello` answer carries the extension's `version` and its `features` (a list such as `sync`), and `status` answers with `connected`, `hidden` (the Roll20 tab is in the background), `version`, `latest` and `updateAvailable`.
 
 From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which answers at once with `{ rollId, tab, hidden }`, then poll `rollResult` with `{ rollId, tab }` until it answers `state: 'done'` (with `result`) or an error. A roll can then wait for a background Roll20 tab without a message held open. The bundled sheet does this whenever the extension is 0.4.0 or newer.
 

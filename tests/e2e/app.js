@@ -370,6 +370,21 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     check('table shows Mod missing state', /Correspondence Mod isn’t installed in this game/.test(await lib.$eval('#state', (e) => e.textContent)), await lib.$eval('#state', (e) => e.textContent));
     await lib.goto('about:blank');
 
+    // An older extension says hello without the sync feature: the Table asks to update and sends nothing.
+    const old = await browser.newPage();
+    await old.evaluateOnNewDocument(() => {
+      window.__sent = [];
+      window.addEventListener('message', (ev) => {
+        const d = ev.data; if (!d) return;
+        if (d.source === 'correspondence:sheet' && /^(sync|table)/.test(d.type)) window.__sent.push(d.type);
+        if (d.source === 'correspondence:ext' && d.type === 'hello' && d.features) { ev.stopImmediatePropagation(); window.postMessage({ source: 'correspondence:ext', type: 'hello', version: '0.6.0' }, '*'); }
+      }, true);
+    });
+    await old.goto(BASE + 'table.html', { waitUntil: 'load' }); await sleep(2500);
+    check('table asks an older extension to update', (await old.$eval('#state', (e) => e.textContent)) === 'Update Correspondence to use the Table.', await old.$eval('#state', (e) => e.textContent));
+    check('table sends no sync messages to an older extension', (await old.evaluate(() => window.__sent)).length === 0);
+    await old.close();
+
     check('no page errors', errors.length === 0, errors.join(' | '));
   } catch (e) {
     results.push('ERROR ' + (e && e.stack || e));

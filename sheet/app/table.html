@@ -95,10 +95,10 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   try { const t = JSON.parse(localStorage.getItem('correspondence:theme') || 'null'); if (t) { if (/^(20th|35th)$/.test(t.edition)) document.documentElement.dataset.edition = t.edition; if (/^(auto|light|dark)$/.test(t.mode)) document.documentElement.dataset.mode = t.mode; } } catch (e) {}
 
   /* ---------- Bridge to the Correspondence extension ---------- */
-  let ext = false, version = '', seq = 0; const pending = {};
+  let ext = false, version = '', features = [], seq = 0; const pending = {};
   window.addEventListener('message', (ev) => {
     const d = ev.data; if (!d || d.source !== 'correspondence:ext') return;
-    if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; if (!ext) { ext = true; begin(); } return; }
+    if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; features = Array.isArray(d.features) ? d.features.filter((f) => typeof f === 'string') : []; if (!ext) { ext = true; begin(); } return; }
     if (d.type === 'response' && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
   });
   function send(type, request, ms) {
@@ -108,7 +108,6 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
       setTimeout(() => { if (pending[id]) { delete pending[id]; resolve({ ok: false, error: ext ? 'Correspondence did not answer in time.' : 'Correspondence not detected.' }); } }, ms || 4000);
     });
   }
-  const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
   const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
 
   /* ---------- State ---------- */
@@ -187,7 +186,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   }
   let begun = false;
   function begin() {
-    if (!atLeast('0.7.0')) { problem = 'Update Correspondence to 0.7.0 or newer to use the Table.'; render(); return; }
+    if (!features.includes('sync')) { problem = 'Update Correspondence to use the Table.'; render(); return; }
     begun = true;
     open();
     setInterval(poll, 1000);
@@ -201,7 +200,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
     if (begun) open();
   });
 
-  $('refresh').onclick = () => { if (!ext || !atLeast('0.7.0')) return; mod = 'unknown'; rows = []; flash(''); open(); };
+  $('refresh').onclick = () => { if (!ext || !features.includes('sync')) return; mod = 'unknown'; rows = []; flash(''); open(); };
 
   /* ---------- Row actions ---------- */
     async function view(r, b) {

@@ -31,7 +31,7 @@ function load(opts) {
   const chrome = {
     runtime: {
       id: 'test',
-      getManifest: () => ({ version: '0.7.0' }),
+      getManifest: () => ({ version: '0.6.0' }),
       onMessage: { addListener: (fn) => { handlers.message = fn; } }
     },
     tabs: {

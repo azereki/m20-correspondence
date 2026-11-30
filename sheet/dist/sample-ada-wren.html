@@ -1925,10 +1925,10 @@ sheet: {
 
   /* ================= Bridge to the Correspondence extension ================= */
   const Bridge = (() => {
-    let ext = false, version = '', roll20 = null, seq = 0; const pending = {};
+    let ext = false, version = '', features = [], roll20 = null, seq = 0; const pending = {};
     window.addEventListener('message', (ev) => {
       const d = ev.data; if (!d || d.source !== 'correspondence:ext') return;
-      if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; if (!ext) { ext = true; poll(); } return; }
+      if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; features = Array.isArray(d.features) ? d.features.filter((f) => typeof f === 'string') : []; if (!ext) { ext = true; poll(); } return; }
       if (d.type === 'response' && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
     });
     function send(type, request, ms) {
@@ -1980,8 +1980,8 @@ sheet: {
     // Extensions from 0.4.0 start a roll and let the sheet collect the result, so a roll can wait
     // for a background Roll20 tab without holding a message open.
     const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
-    // Sync needs 0.7.0, and only an editable sheet in the sheet app syncs; a viewed one never does.
-    function syncing() { return !!(ext && APP && !VIEW && atLeast('0.7.0')); }
+    // Sync needs the extension to report the sync feature, and only an editable sheet in the sheet app syncs; a viewed one never does.
+    function syncing() { return !!(ext && APP && !VIEW && features.includes('sync')); }
     return { send, poll, syncing, sheetSent, onReady: (f) => onReady.push(f), get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
   })();
 
@@ -2403,7 +2403,7 @@ sheet: {
 
   /* ================= Table sync (an open sheet in the sheet app) ================= */
   // Sends this character (images are stripped by the extension) and its tracks to the Roll20 game
-  // through the extension, which posts them for the Correspondence Mod. Needs extension 0.7.0.
+  // through the extension, which posts them for the Correspondence Mod. Needs an extension that reports the sync feature.
   if (APP) {
     const tracks = () => ({ health: P.health.slice(), wp: P.wp, q: P.q, px: P.px, name: C.name });
     let sentSheet = '', sentState = '', stateTimer = null, sheetTimer = null;
