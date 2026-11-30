@@ -136,7 +136,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Same look as the sheets.
-  try { const t = JSON.parse(localStorage.getItem('correspondence:theme') || 'null'); if (t) { if (/^(20th|35th)$/.test(t.edition)) document.documentElement.dataset.edition = t.edition; if (/^(auto|light|dark)$/.test(t.mode)) document.documentElement.dataset.mode = t.mode; } } catch (e) {}
+  try { const t = JSON.parse(localStorage.getItem('correspondence:theme') || 'null'); if (t) { if (/^(20th|35th|tarot|awakened)$/.test(t.edition)) document.documentElement.dataset.edition = t.edition; if (/^(auto|light|dark)$/.test(t.mode)) document.documentElement.dataset.mode = t.mode; } } catch (e) {}
 
   /* ---------- Library ---------- */
   const all = () => {

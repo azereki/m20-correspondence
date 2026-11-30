@@ -193,6 +193,8 @@ dialog#dataDlg::backdrop { background: rgba(14,12,18,.6); }
 .sw { width: 18px; height: 18px; border-radius: 3px; flex: none; }
 .sw20 { background: linear-gradient(135deg, #f4ecd8 0 48%, #1c2a4a 52%); box-shadow: inset 0 0 0 1.5px #b08d2a; }
 .sw35 { background: linear-gradient(135deg, #fffdf8 0 48%, #4a2a6b 52%); box-shadow: inset 0 0 0 2px #0e0c12; }
+.swtarot { background: linear-gradient(135deg, #faf8f4 0 48%, #17131d 52%); box-shadow: inset 0 0 0 2px #d8b85c; }
+.swawk { background: linear-gradient(135deg, #f7f7f4 0 48%, #23284a 52%); border-radius: 50%; }
 .fine { margin: 2px 0 0; font-size: 12px; color: var(--ink-500); }
 .link.upd { border-color: var(--gold-500); background: var(--grad-gold-soft); color: var(--indigo-900); text-decoration: none; font-weight: 600; }
 .link.upd:hover { filter: brightness(1.05); }
@@ -399,6 +401,8 @@ button[data-tip] { cursor: pointer; }
             <div class="seg" data-set="edition">
               <button type="button" data-v="20th"><b class="sw sw20"></b>20th Anniversary</button>
               <button type="button" data-v="35th"><b class="sw sw35"></b>35th Anniversary</button>
+              <button type="button" data-v="tarot"><b class="sw swtarot"></b>Modern Tarot</button>
+              <button type="button" data-v="awakened"><b class="sw swawk"></b>Awakened</button>
             </div>
             <div class="cap">Light</div>
             <div class="seg three" data-set="mode">
@@ -732,7 +736,7 @@ sheet: {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { return false; } };
   /* ================= Theme (per viewer, all sheets) ================= */
   const THEME_KEY = 'correspondence:theme';
-  const EDITIONS = ['20th', '35th'], MODES = ['auto', 'light', 'dark'];
+  const EDITIONS = ['20th', '35th', 'tarot', 'awakened'], MODES = ['auto', 'light', 'dark'];
   const themeDefault = Object.assign({ edition: '20th', mode: 'auto' }, C.theme || {});
   let T = Object.assign({}, themeDefault);
   try { const t = JSON.parse(localStorage.getItem(THEME_KEY) || 'null'); if (t) T = Object.assign(T, t); } catch (e) {}
