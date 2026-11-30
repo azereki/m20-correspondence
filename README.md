@@ -118,6 +118,7 @@ From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which
 
 ```
 node --test tests/m20.test.js          # dice rules, parsing, sanitizer
+node --test tests/sync.test.js         # table sync protocol (src/sync.js)
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
 node scripts/changelog.mjs check       # Common Changelog format and version entry
 node sheet/build.mjs                   # build every sheet in sheet/characters
