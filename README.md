@@ -133,6 +133,8 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 
 [`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change with its commit or issue reference, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section; write the entry when you cut the release.
 
+The site has a [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) with every version; the install page shows only the newest release's changes.
+
 `node scripts/changelog.mjs check` enforces this, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry. The entry becomes the GitHub release text.
 
 ## Releasing
@@ -142,7 +144,9 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 3. Open a pull request (`main` only takes changes through pull requests whose **check** passes) and merge it.
 4. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
 
-The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page (including the release notes), `version.json`, `updates.json` and the sheet app on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json`, `updates.json` and the sheet app on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
+
+To publish site, sheet-app or documentation changes without a new version, run the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)). It rebuilds the site from `main` around the latest released add-on, so `main`'s version must already be released. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 
 ## Known limits
 

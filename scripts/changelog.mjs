@@ -1,7 +1,10 @@
 // Enforces Common Changelog (https://common-changelog.org/) for CHANGELOG.md.
 //
 //   node scripts/changelog.mjs check            lint the file; manifest.json's version must be the newest entry
-//   node scripts/changelog.mjs notes <version>  print that release's entry (used as the GitHub release text)
+//   node scripts/changelog.mjs notes <version> [--released a,b,c]
+//       print that release's entry (used as the GitHub release text). With --released (the versions
+//       that already have a GitHub release), it also includes every unreleased version in between,
+//       so changes from a version that was never published on its own still reach the notes.
 //
 // No dependencies. Exits non-zero with every problem listed.
 import { readFileSync } from 'node:fs';
@@ -13,7 +16,7 @@ const GROUPS = ['Changed', 'Added', 'Removed', 'Fixed'];
 const RELEASE = /^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\] - (\d{4}-\d{2}-\d{2})$/;
 const LINKDEF = /^\[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]: (https:\/\/\S+)$/;
 
-function cmpSemver(a, b) {
+export function cmpSemver(a, b) {
   const [ma, pa = ''] = a.split('-'); const [mb, pb = ''] = b.split('-');
   const x = ma.split('.').map(Number), y = mb.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
@@ -92,8 +95,24 @@ export function parse(text) {
   return { releases, errors };
 }
 
+// The entries a release of `version` brings: itself, plus older entries back to (not including) the
+// newest version that already had a release. `released` lists published versions; without it, just one.
+export function entriesFor(releases, version, released) {
+  const i = releases.findIndex((r) => r.version === version);
+  if (i < 0) return [];
+  if (!released) return [releases[i]];
+  const done = new Set(released.filter((v) => v !== version));
+  const out = [releases[i]];
+  for (let k = i + 1; k < releases.length && !done.has(releases[k].version); k++) out.push(releases[k]);
+  return out;
+}
+export const parseList = (s) => String(s || '').split(',').map((x) => x.trim().replace(/^v/, '')).filter(Boolean);
+
 function main() {
-  const [cmd, arg] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [cmd, arg] = args;
+  const ri = args.indexOf('--released');
+  const released = ri >= 0 ? parseList(args[ri + 1]) : null;
   const text = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
   const { releases, errors } = parse(text);
   if (cmd === 'check') {
@@ -104,10 +123,13 @@ function main() {
     if (errors.length) { console.error('CHANGELOG.md does not follow Common Changelog:\n  ' + errors.join('\n  ')); process.exit(1); }
     console.log('CHANGELOG.md ok: ' + releases.length + ' release(s), newest ' + releases[0].version);
   } else if (cmd === 'notes') {
-    const r = releases.find((x) => x.version === arg);
-    if (!r) { console.error('No CHANGELOG.md entry for ' + arg); process.exit(1); }
+    const list = entriesFor(releases, arg, released);
+    if (!list.length) { console.error('No CHANGELOG.md entry for ' + arg); process.exit(1); }
     if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-    process.stdout.write(r.body.join('\n').trim() + '\n');
+    if (list.length === 1) { process.stdout.write(list[0].body.join('\n').trim() + '\n'); return; }
+    const older = list.slice(1).map((r) => r.version);
+    process.stdout.write('_Includes ' + older.join(' and ') + ', which ' + (older.length > 1 ? 'were' : 'was') + ' not released on its own._\n\n' +
+      list.map((r) => '## ' + r.version + '\n\n' + r.body.join('\n').trim()).join('\n\n') + '\n');
   } else {
     console.error('Usage: node scripts/changelog.mjs check | notes <version>');
     process.exit(2);
