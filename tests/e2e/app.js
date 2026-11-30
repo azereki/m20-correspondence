@@ -124,6 +124,20 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     let pill = ''; for (let i = 0; i < 120 && !/Mod not installed/.test(pill); i++) { await sleep(400); pill = await page.$eval('#linkText', (e) => e.textContent); }
     check('sheet reports Mod not installed', pill === 'Connected to Roll20 · Correspondence Mod not installed in this game', pill);
 
+    // A character too large to sync says so on the pill instead of failing silently.
+    const noise = (n) => { let s = ''; const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * 64)]; return s; };
+    const huge = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, '../../sheet/characters/sample.json'), 'utf8')), { id: 'too-big', name: 'Too Big' });
+    huge.tips = { A: noise(20000), B: noise(20000), C: noise(20000), D: noise(20000) };
+    const big = await browser.newPage();
+    await big.goto(BASE, { waitUntil: 'load' });
+    await big.evaluate((c) => localStorage.setItem('correspondence:char:' + c.id, JSON.stringify(c)), huge);
+    await big.goto(BASE + 'sheet.html?id=too-big', { waitUntil: 'load' });
+    let bigPill = ''; for (let i = 0; i < 50 && !/sync/.test(bigPill); i++) { await sleep(300); bigPill = await big.$eval('#linkText', (e) => e.textContent); }
+    check('sheet shows why it can’t sync', bigPill === 'Connected to Roll20 · Can’t sync: This character is too large to sync.', bigPill);
+    await big.evaluate(() => localStorage.removeItem('correspondence:char:too-big'));
+    await big.close();
+    await page.bringToFront();
+
     // Editing.
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')));
     await page.click('#editBtn'); await sleep(100);
