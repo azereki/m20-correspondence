@@ -77,7 +77,7 @@ There's nothing to switch on. A character syncs to your Roll20 game whenever its
 
 The Table shows one row per synced character: its name and player, health, Willpower, Quintessence and Paradox, when it last changed, and whether its sheet is open. Changes to the tracks show within a couple of seconds, and edits (traits, experience, notes) a few seconds after the player stops typing. **View** opens the full sheet, read-only, and keeps it up to date. **Ask to resend** asks the player's sheet to send itself again, and **Remove** clears the stored copy (an open sheet comes back with its next change).
 
-The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. Nothing shows in the game's chat.
+The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. With Correspondence installed, sync lines stay out of the game's chat. A co-GM without the extension, or with a version older than 0.7.0, sees the Mod's encoded `/w gm` lines in chat while another GM has the Table open.
 
 Table sync needs the **Correspondence Mod** in the game. Without it, sheets work as before and the pill says **Correspondence Mod not installed in this game**.
 
@@ -149,6 +149,7 @@ node --test tests/m20.test.js          # dice rules, parsing, sanitizer
 node --test tests/sync.test.js         # table sync protocol (src/sync.js)
 node --test tests/mod.test.js          # Roll20 Mod script (mod/correspondence.js)
 node --test tests/background.test.js   # table sync routing in the service worker (src/background.js)
+node --test tests/roll20-sync.test.js  # table sync in the Roll20 content script (src/roll20.js)
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
 node scripts/changelog.mjs check       # Common Changelog format and version entry
 node sheet/build.mjs                   # build every sheet in sheet/characters
@@ -202,6 +203,7 @@ To publish site, sheet-app or documentation changes without a new version, run t
 - Table sync needs the Correspondence Mod in the game, and Mods need Roll20 Pro on the game creator's account.
 - Table sync reads the Mod's whispers from Roll20's classic chat, with the same selectors as rolling.
 - Sheets are sent in pieces of up to 1,000 characters. How long a `!` command Roll20 accepts in a real game is still to be confirmed.
+- The Mod answers a player by Roll20 display name. A display name containing a double quote, or one that matches a character's name, can stop the **Synced to GM** confirmation from arriving; the sheet still syncs.
 - Sync starts a few seconds after the Roll20 tab loads, once Roll20 has finished replaying earlier chat.
 - Experience costs and dice rules follow the M20 core book as summarised here; house rules can change experience costs with `xpCosts`.
 
