@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'no
 import { createHash } from 'node:crypto';
 import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse as parseChangelog } from './changelog.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const xpi = process.argv[2];
@@ -44,7 +45,23 @@ if (xpi) {
   console.log('add-on', file, 'sha256', hash);
 }
 
+// This release's CHANGELOG.md entry, as HTML for the install page.
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inline = (t) => escHtml(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^\w])_([^_]+)_(?=[^\w]|$)/g, '$1<i>$2</i>');
+function notesHtml() {
+  const entry = parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).releases.find((r) => r.version === version);
+  if (!entry) return '';
+  let html = '', open = false;
+  for (const line of entry.body) {
+    if (line.startsWith('### ')) { if (open) html += '</ul>'; html += '<h3>' + escHtml(line.slice(4)) + '</h3><ul>'; open = true; }
+    else if (line.startsWith('- ')) html += '<li>' + inline(line.slice(2)) + '</li>';
+    else if (line.trim()) html += '<p class="muted">' + inline(line.trim()) + '</p>';
+  }
+  return html + (open ? '</ul>' : '');
+}
+
 const fill = (text) => text
+  .replaceAll('{{NOTES}}', notesHtml())
   .replaceAll('{{VERSION}}', version)
   .replaceAll('{{XPI}}', file)
   .replaceAll('{{CHROME_ZIP}}', `${repo}/releases/download/v${version}/correspondence-chrome-${version}.zip`)

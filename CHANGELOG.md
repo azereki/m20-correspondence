@@ -17,7 +17,7 @@
 - Add a JSON button to every sheet to view, copy or download the character file
 - Add a Characters menu to every sheet: switch characters in the sheet app, or add a shared sheet's character to the app
 - Add update notices: the popup shows the installed version, and the popup and sheets say when a newer release is out
-- Add update instructions to the install page
+- Add update instructions and this release's notes to the install page, and reorganize it into install, sheet and play steps
 
 [0.4.0]: https://github.com/azereki/m20-correspondence/releases/tag/v0.4.0
 

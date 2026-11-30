@@ -10,9 +10,11 @@ It comes with an **interactive character sheet** in the house style of the M20 s
 
 **Zen and Firefox (140+):** open the install page at **https://azereki.github.io/m20-correspondence/** and click Install. Updates arrive automatically.
 
-**Chrome and Edge:** a Chrome Web Store listing is on the way (see [docs/chrome-web-store.md](docs/chrome-web-store.md)). Until then, download `correspondence-chrome-<version>.zip` from the [latest release](https://github.com/azereki/m20-correspondence/releases/latest), unzip it, open `chrome://extensions`, turn on Developer mode, and choose **Load unpacked**.
+**Chrome and Edge:** Correspondence is submitted to the Chrome Web Store as an unlisted extension and is in Google's review; the install page will link to it once it's approved. Until then, download `correspondence-chrome-<version>.zip` from the [latest release](https://github.com/azereki/m20-correspondence/releases/latest), unzip it, open `chrome://extensions` (or `edge://extensions`), turn on Developer mode, and choose **Load unpacked**.
 
-Then reload your Roll20 game tab and your sheet. The sheet's status pill should say **Connected to Roll20**; the extension's popup has a **Send a test line** button.
+Then reload your Roll20 game tab and your sheet. The sheet's status pill should say **Connected to Roll20**; the extension's popup has a **Send a test line** button and shows the version you have.
+
+**Updating:** Zen and Firefox update on their own within a day (or `about:addons` → gear → **Check for Updates**). Chrome Web Store installs update after Google approves each release. Unpacked installs need the new package. Sheets show an **Update** notice when a newer version is out, and the [install page](https://azereki.github.io/m20-correspondence/#update) has the details.
 
 ## The character sheet
 
@@ -25,7 +27,7 @@ A character is one JSON file. The format is [`sheet/character.schema.json`](shee
 - **Edit:** click dots to set ratings and text to change it. Rotes, Wonders, weapons, maneuvers, dice pools, merits, flaws, specialties, Backgrounds and extra Abilities each get edit (✎), remove (✕) and **+ Add** buttons with a small form; dice pools are checked against the sheet's trait names. Lists such as Practices and gear are edited one item per line. **Edit data…** opens the whole character as JSON.
 - **Experience:** with **Spend XP** on, raising a trait charges the M20 chart and logs the purchase: new Ability 3, new Sphere 10, Knowledges ×1, Talents and Skills ×2, Attributes ×4, the Tradition specialty (affinity) Sphere ×7, other Spheres ×8, Arete ×8, Willpower ×1 (all × the current rating). Backgrounds aren't on the chart, so they change without XP. Lowering a trait right after a purchase refunds it. A character file can override the costs with `xpCosts` for house rules.
 - **On every sheet:** **⤓ JSON** shows the character file to copy or download, and **Characters** switches between the characters in this browser. On a sheet published as a Claude artifact, **Characters** offers to add that character to the sheet app in one click.
-- **Export:** **Download** saves the character file (keep a backup: characters live in this browser only). **For Claude** saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller.
+- **Export:** **Download** saves the character file (keep a backup: characters live in this browser only). **For Claude** saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller. On a published artifact, **⤓ JSON → Download .json** needs the artifact's downloads permission; ask Claude to turn it on when you publish, or use **Copy**.
 
 **Building a sheet by hand**
 
@@ -51,11 +53,9 @@ To set the default a character's sheet opens with, add `"theme": { "edition": "3
 
 **Rolling**
 
-If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab; the sheet says so and waits, and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait.
-
-When a newer Correspondence is out, the sheet shows an **Update** notice and the extension's popup shows your version; the [install page](https://azereki.github.io/m20-correspondence/#update) says how to update.
-
 Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
+
+If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab. The sheet says so and waits (up to 10 minutes), and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait. If a roll does fail, the sheet offers the same roll as a chat command to paste by hand; check the Roll20 chat first, since the roll may already be there.
 
 ## Dice rules
 
@@ -98,7 +98,9 @@ window.addEventListener('message', (ev) => {
 });
 ```
 
-Other request types: `status` and `emote` (`{ text, whisper }`).
+Other request types: `status` and `emote` (`{ text, whisper }`). The `hello` answer carries the extension's `version`, and `status` answers with `connected`, `hidden` (the Roll20 tab is in the background), `version`, `latest` and `updateAvailable`.
+
+From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which answers at once with `{ rollId, tab, hidden }`, then poll `rollResult` with `{ rollId, tab }` until it answers `state: 'done'` (with `result`) or an error. A roll can then wait for a background Roll20 tab without a message held open. The bundled sheet does this whenever the extension is 0.4.0 or newer.
 
 ## Development
 
@@ -110,7 +112,7 @@ node scripts/make-site.mjs             # build the Pages site and sheet app into
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (34 checks: library, import, rolling, editing with experience, export, escaping). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (62 checks: library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, escaping). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -137,15 +139,18 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 
 1. Raise `version` in `manifest.json`.
 2. Add its entry at the top of `CHANGELOG.md` and run `node scripts/changelog.mjs check`.
-3. Commit and push, then either push a tag (`git tag v0.1.1 && git push origin v0.1.1`) or use **Run workflow** on the [Release workflow](.github/workflows/release.yml).
+3. Open a pull request (`main` only takes changes through pull requests whose **check** passes) and merge it.
+4. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
 
-The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page and `updates.json` on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page (including the release notes), `version.json`, `updates.json` and the sheet app on GitHub Pages. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 
 ## Known limits
 
 - Built against Roll20's classic chat (`#textchat-input`, `.inlinerollresult` tooltips) and confirmed in a live game in Zen. If Roll20 changes its chat markup, update the selectors at the top of `src/roll20.js`.
-- Works for sheets published as Claude artifacts (`*.claudeusercontent.com`).
-- One roll at a time.
+- Works for sheets in the sheet app (`azereki.github.io/m20-correspondence`) and sheets published as Claude artifacts (`*.claudeusercontent.com`).
+- One roll at a time. Browsers hold back background tabs, so a Roll20 tab in the background can delay a roll until you look at it.
+- The sheet app keeps characters in one browser's storage. Download them to back them up or to move them.
+- Experience costs and dice rules follow the M20 core book as summarised here; house rules can change experience costs with `xpCosts`.
 
 ## Credits
 
