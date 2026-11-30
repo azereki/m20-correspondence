@@ -258,26 +258,25 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.click('.tab[data-tab="magick"]');
     check('new rote is on the sheet', /Test Rote/.test(await page.$eval('#rotes', (e) => e.textContent)));
 
-    // Export for Claude.
+    // The library has no single-page sheet export.
     await lib.bringToFront(); await lib.reload({ waitUntil: 'load' });
-    await lib.$eval('.card[data-id="sample-ada-wren"] [data-act="html"]', (e) => e.click());
-    let file = ''; for (let i = 0; i < 30 && !file; i++) { await sleep(200); file = fs.readdirSync(dl).find((f) => f === 'sample-ada-wren.html') || ''; }
-    const html = file ? fs.readFileSync(path.join(dl, file), 'utf8') : '';
-    check('export makes a standalone sheet', /<title>Ada Wren<\/title>/.test(html) && html.includes('"Ward sister"') && !html.includes('__CHARACTER__') && !html.includes('"updated"'));
+    check('no single-page sheet export', !!(await lib.$('.card[data-id="sample-ada-wren"] [data-act="json"]')) && !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
 
     // A standalone sheet's menu carries the character to the app.
     const solo = await browser.newPage();
-    await solo.goto('file://' + path.join(dl, 'sample-ada-wren.html'), { waitUntil: 'load' });
+    await solo.goto('file://' + path.resolve(__dirname, '../../sheet/dist/sample-ada-wren.html'), { waitUntil: 'load' });
     await solo.click('#charMenu summary'); await sleep(100);
     const addHref = await solo.$eval('#charList a', (a) => a.href);
     check('standalone sheet offers Add to the sheet app', addHref.startsWith(BASE + '#add='), addHref.slice(0, 80));
+    await sleep(2200);
+    check('standalone sheet points to the sheet app for rolling', /sheet app/.test(await solo.$eval('#linkText', (e) => e.textContent)));
     await solo.close();
     await lib.bringToFront();
     await lib.evaluate(() => localStorage.removeItem('correspondence:char:sample-ada-wren'));
     await lib.goto('about:blank'); await lib.goto(addHref, { waitUntil: 'load' }); await sleep(300);
     check('app asks to add the shared character', /Add <b>Ada Wren<\/b>/.test(await lib.$eval('#flash', (e) => e.innerHTML)) && !lib.url().includes('#add='));
     await lib.click('#yes'); await sleep(200);
-    check('shared character added with its edits', ((await lib.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')))) || {}).fields?.Concept === 'Ward sister');
+    check('shared character added with its fields', ((await lib.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')))) || {}).fields?.Concept === 'Night-shift nurse and hedge herbalist');
 
     // Missing character goes back to the library with a note.
     await lib.goto(BASE + 'sheet.html?id=nobody', { waitUntil: 'load' }); await sleep(400);

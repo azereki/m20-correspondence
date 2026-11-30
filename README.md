@@ -4,7 +4,7 @@
 
 Correspondence is a browser extension for **Mage: The Ascension 20th Anniversary (M20)** players on **Roll20**. Click traits on your character sheet, press Roll, and the dice are rolled in your Roll20 game's chat. Each die is its own Roll20 roll, so everyone at the table sees real Roll20 dice. The successes, botches and damage come back to your sheet.
 
-It comes with an **interactive character sheet** in the house style of the M20 sheets (parchment, gold and jewel tones), with four tabs: Traits, Magick, Combat and Story. Keep your characters in the **sheet app** at **https://azereki.github.io/m20-correspondence/sheets/**, or publish a sheet as a Claude artifact to share it.
+It comes with an **interactive character sheet** in the house style of the M20 sheets (parchment, gold and jewel tones), with four tabs: Traits, Magick, Combat and Story. Keep your characters in the **sheet app** at **https://azereki.github.io/m20-correspondence/sheets/**.
 
 ## Install
 
@@ -26,13 +26,13 @@ A character is one JSON file. The format is [`sheet/character.schema.json`](shee
 - **Make one with any AI:** **Copy the prompt** gives you instructions plus the sample. Paste them into Claude, ChatGPT, Grok or Gemini with your existing sheet, PDF or a photo of your paper sheet, then paste the JSON it returns back into the app. Coding agents can follow [`AGENTS.md`](AGENTS.md) in this repository.
 - **Edit:** click dots to set ratings and text to change it. Rotes, Wonders, weapons, maneuvers, dice pools, merits, flaws, specialties, Backgrounds and extra Abilities each get edit (✎), remove (✕) and **+ Add** buttons with a small form; dice pools are checked against the sheet's trait names. Lists such as Practices and gear are edited one item per line. **Edit data…** opens the whole character as JSON.
 - **Experience:** with **Spend XP** on, raising a trait charges the M20 chart and logs the purchase: new Ability 3, new Sphere 10, Knowledges ×1, Talents and Skills ×2, Attributes ×4, the Tradition specialty (affinity) Sphere ×7, other Spheres ×8, Arete ×8, Willpower ×1 (all × the current rating). Backgrounds aren't on the chart, so they change without XP. Lowering a trait right after a purchase refunds it. A character file can override the costs with `xpCosts` for house rules.
-- **On every sheet:** **⤓ JSON** shows the character file to copy or download, and **Characters** switches between the characters in this browser. On a sheet published as a Claude artifact, **Characters** offers to add that character to the sheet app in one click.
-- **Export:** **Download** saves the character file (keep a backup: characters live in this browser only). **For Claude** saves a single-page sheet you can publish as a Claude artifact and share with your Storyteller. On a published artifact, **⤓ JSON → Download .json** needs the artifact's downloads permission; ask Claude to turn it on when you publish, or use **Copy**.
+- **On every sheet:** **⤓ JSON** shows the character file to copy or download, and **Characters** switches between the characters in this browser.
+- **Export:** **Download** saves the character file (keep a backup: characters live in this browser only).
 
 **Building a sheet by hand**
 
 1. Copy `sheet/characters/sample.json` and fill in your character. Every section is optional except `id` and `name`.
-2. Build it: `node sheet/build.mjs path/to/your-character.json` → `sheet/dist/<id>.html`. The page works on its own and can be published as a Claude artifact.
+2. Build it: `node sheet/build.mjs path/to/your-character.json` → `sheet/dist/<id>.html`. The result is a standalone page that opens in a browser on its own (it doesn't connect to Roll20).
 
 Characters you keep in `sheet/characters/private/` stay out of git.
 
@@ -43,7 +43,7 @@ Characters you keep in `sheet/characters/private/` stay out of git.
 - **Combat:** Health with wound penalties, initiative and soak, weapons (attack and damage), armor, maneuvers.
 - **Story:** portrait and tabletop token, description, Awakening, Goals, Seekings and Quiets, expanded Backgrounds, possessions, chantry, experience log.
 
-Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image file published alongside the page, or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
+Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image URL or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
 **Themes**
 
@@ -65,7 +65,7 @@ Review each action’s actual dice, difficulty, timing and ammunition cost befor
 
 **Weapons** edits saved defaults and optional ammunition. Missing ammunition is untracked. Planning spends nothing; firing spends rounds even on a miss, and **Complete reload** transfers available reserve rounds up to capacity. Set the ammunition cost explicitly for each tracked attack. If delivery is uncertain, check Roll20 chat and confirm whether it happened; never automatically reroll.
 
-Plans and results stay in this browser, separate from character exports. Only one same-site view can control combat for a character at a time. In shared sheets, weapon changes are local to that viewer; use **Export current ammunition** to carry them into a character file. A sandbox that blocks storage uses session-only state with a warning. Other browsers and origins do not synchronize. The console requires extension 0.6.0 or newer; existing sheet rolls remain available with older extensions.
+Plans and results stay in this browser, separate from character exports. Only one same-site view can control combat for a character at a time. In shared sheets, weapon changes are local to that viewer; use **Export current ammunition** to carry them into a character file. A browser that blocks storage uses session-only state with a warning. Other browsers and origins do not synchronize. The console requires extension 0.6.0 or newer; existing sheet rolls remain available with older extensions.
 
 See [combat console notes](docs/combat-console.md) for state handling and test commands.
 
@@ -84,7 +84,7 @@ These are paraphrases of M20 from memory. If your book or table says otherwise, 
 ## How it works
 
 ```
-sheet (sheet app, or a Claude artifact frame)       Roll20 game tab
+sheet (the sheet app)                                Roll20 game tab
   window.postMessage ──► src/bridge.js ──► src/background.js ──► src/roll20.js
                                                                    types into chat, sends,
                                                                    reads the dice back
@@ -127,7 +127,7 @@ node scripts/make-site.mjs             # build the Pages site and sheet app into
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (68 checks: library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -189,7 +189,7 @@ The Release workflow needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT
 ## Known limits
 
 - Built against Roll20's classic chat (`#textchat-input`, `.inlinerollresult` tooltips) and confirmed in a live game in Zen. If Roll20 changes its chat markup, update the selectors at the top of `src/roll20.js`.
-- Works for sheets in the sheet app (`azereki.github.io/m20-correspondence`) and sheets published as Claude artifacts (`*.claudeusercontent.com`).
+- Works with sheets in the sheet app (`azereki.github.io/m20-correspondence`) only.
 - One roll at a time. Browsers hold back background tabs, so a Roll20 tab in the background can delay a roll until you look at it.
 - The sheet app keeps characters in one browser's storage. Download them to back them up or to move them.
 - Experience costs and dice rules follow the M20 core book as summarised here; house rules can change experience costs with `xpCosts`.
