@@ -35,7 +35,9 @@
     if (!input || !send) {
       throw new Error('Could not find the Roll20 chat box. Wait for the game to finish loading, then try again.');
     }
-    var editable = input.isContentEditable;
+    // Roll20's textarea carries contenteditable="true"; a form field still takes .value
+    // (its textContent only sets the default, which a used textarea ignores).
+    var editable = input.isContentEditable && !('value' in input);
     var draft = editable ? input.textContent : input.value;
     if (editable) input.textContent = text; else input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));

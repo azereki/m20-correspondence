@@ -89,6 +89,8 @@ function load(opts) {
   const content = log.appendChild(new El('div', { class: 'content' }));
   const box = body.appendChild(new El('div', { id: 'textchat-input' }));
   const input = box.appendChild(new El('textarea'));
+  // Roll20's textarea carries contenteditable="true"; its textContent sets only the default value.
+  if (opts.editableTextarea) input.isContentEditable = true;
   const send = box.appendChild(new El('button', { class: 'btn' }));
   const clock = { now: 1000000000, timers: [], seq: 0 };
   const addTimer = (fn, ms, every) => { const id = ++clock.seq; clock.timers.push({ id, fn, at: clock.now + Math.max(0, ms || 0), every }); return id; };
@@ -214,6 +216,15 @@ test('posts safe lines only', async () => {
   }
   await flush();
   assert.deepStrictEqual(env.lines(), good, 'nothing from a rejected request is posted');
+});
+
+test('posts through a textarea marked contenteditable, as Roll20 has it', async () => {
+  const env = load({ editableTextarea: true });
+  env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await env.advance(5000);
+  const lines = ['!corr1 p ' + SECRET + ' state ada %7B%7D', '!corr1 p ' + SECRET + ' bye ada'];
+  assert.deepStrictEqual(await env.send({ type: 'syncPost', lines, key: 'sheet:ada' }), { ok: true });
+  assert.deepStrictEqual(env.lines(), lines);
 });
 
 test('paces sync lines to 25 per 10 s', async () => {

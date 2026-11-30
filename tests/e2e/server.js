@@ -69,7 +69,7 @@ function roll20(game) {
   const cfg = JSON.stringify(game).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><title>Mock Roll20 Game</title></head><body>
 <div id="textchat"><div class="content"></div></div>
-<div id="textchat-input"><textarea></textarea><button class="btn">Send</button></div>
+<div id="textchat-input"><textarea contenteditable="true"></textarea><button class="btn">Send</button></div>
 <script>
 window.__posted = []; window.__forced = null; window.__game = ${cfg};
 // The Mod's whispers to this player, shown the way Roll20 shows a whisper.
