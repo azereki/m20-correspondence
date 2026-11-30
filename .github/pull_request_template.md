@@ -19,4 +19,4 @@
 
 ## Manual testing
 
-<!-- What a reviewer must check by hand: real Roll20, a real Claude artifact, Firefox or Chrome. Write None if nothing. -->
+<!-- What a reviewer must check by hand: real Roll20, the sheet app, Firefox or Chrome. Write None if nothing. -->

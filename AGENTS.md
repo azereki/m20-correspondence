@@ -9,7 +9,7 @@ A character is one JSON file. The format is `sheet/character.schema.json`; `shee
 1. Copy `sheet/characters/sample.json` to `sheet/characters/private/<id>.json`. That folder is git-ignored, so real characters stay out of the repository.
 2. Fill it in from what the user gives you (their sheet, a PDF, a description). Keep every standard trait, including those at 0. Leave anything the user didn't give you empty; don't invent stats or history.
 3. Check it: `npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/private/<id>.json --strict=false`
-4. Build a standalone sheet: `node sheet/build.mjs sheet/characters/private/<id>.json` writes `sheet/dist/<id>.html`. It opens in a browser as is, and it can be published as a Claude artifact.
+4. Build a standalone sheet: `node sheet/build.mjs sheet/characters/private/<id>.json` writes `sheet/dist/<id>.html`. It opens in a browser as is, and it doesn't connect to Roll20.
 
 The user can also add the JSON file to the sheet app at https://azereki.github.io/m20-correspondence/sheets/ (Open a file, or drop it on the page). There they can edit it and spend experience, and export it again.
 
@@ -26,7 +26,7 @@ Rules that trip people up:
 - `src/` is the extension (Manifest V3, Firefox and Chrome). `src/m20.js` holds the dice rules and the Roll20 command builder; `tests/m20.test.js` covers it (`node --test tests/m20.test.js`).
 - `sheet/engine.html` is the whole sheet in one file. It runs as a built standalone sheet (character embedded) or inside the sheet app (`sheet/app/index.html`, character loaded from the browser's storage). Keep it a single self-contained file.
 - Escape everything from a character file before it reaches HTML (`esc()` in the engine and the library). Character files come from other people.
-- End-to-end tests drive real Chrome with the extension against mock Roll20, claude.ai and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
+- End-to-end tests drive real Chrome with the extension against mock Roll20 and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
 - Never change `version` in `manifest.json`; only the maintainer picks it, when releasing, and it is a patch release unless they say otherwise. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format, written at release time from the `changes/` fragments that pull requests add; `node scripts/changelog.mjs check` lints both, and CI runs it.
 - Never commit real characters, the M20 rulebook or any official art, fonts or logos.
 
@@ -64,7 +64,7 @@ What's in and what's out. Name the files, screens or commands involved, if known
 - [ ] Checkable statements that are all true when the work is done.
 
 ## Testing
-How to prove it: which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome).
+How to prove it: which automated tests to add or run, and what someone must check by hand (real Roll20, the sheet app, Firefox or Chrome).
 ```
 
 Keep every heading, even if you have little to put under it. Scope may say `Unknown`. Summary, Goal and Testing need real text, and Acceptance criteria needs at least one `- [ ]` item. A `Suggestion:` may leave Acceptance criteria and Testing as `To be decided` until it is agreed.
@@ -82,7 +82,7 @@ How the standard is enforced:
 - Keep one topic per branch and per pull request. Name the branch after the change in kebab case (`combat-action-picker`). An agent prefix such as `codex/` or `claude/` is fine.
 - Head branches are deleted automatically when a pull request merges. Don't push to a merged branch or reuse its name. Start a fresh branch from `main` for follow-up work.
 - Bring a branch up to date by rebasing on `main` or merging `main` into it. Never force-push a branch someone else is working on, and never force-push `main`.
-- In the pull request description, say what changed and why, how you checked it, and anything a reviewer must test by hand (for example in real Roll20 or a real Claude artifact).
+- In the pull request description, say what changed and why, how you checked it, and anything a reviewer must test by hand (for example in real Roll20 or the sheet app).
 - Leave merging to the maintainer unless they ask you to merge.
 
 ### Commits
