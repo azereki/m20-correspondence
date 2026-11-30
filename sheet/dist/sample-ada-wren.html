@@ -1660,10 +1660,21 @@ sheet: {
   }
   $('jsonBtn').onclick = () => openData(false);
   $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').focus(); $('dataText').select(); $('dataErr').textContent = 'Copying isn’t allowed here. The text is selected: press Ctrl+C (⌘C on a Mac).'; $('dataErr').hidden = false; } };
-  $('dataDown').onclick = () => {
+  // Inside a Claude artifact, files are saved through the viewer's downloads capability.
+  let saver = null;
+  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { saver = d; }, () => {}); } catch (e) {}
+  $('dataDown').onclick = async () => {
+    const name = (C.id || 'character') + '.json', text = JSON.stringify(fileData(), null, 2);
+    if (saver) {
+      try { await saver.save({ filename: name, data: text }); } catch (err) {
+        if (err && err.code === 'declined') return;
+        $('dataErr').textContent = 'Saving isn’t available here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false;
+      }
+      return;
+    }
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(fileData(), null, 2)], { type: 'application/json' }));
-      a.download = (C.id || 'character') + '.json'; document.body.appendChild(a); a.click();
+      a.download = name; document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     } catch (err) { $('dataErr').textContent = 'Downloads aren’t allowed here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false; }
   };
