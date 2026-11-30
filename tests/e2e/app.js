@@ -275,7 +275,7 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
       return all;
     }, localKey);
     const synced = JSON.parse(fs.readFileSync(path.join(__dirname, '../../sheet/characters/sample.json'), 'utf8'));
-    const row = { playerId: '-Mx.Player 1', charId: 'sample-ada-wren', name: 'Ada Wren', player: 'Sam', st: { health: [1, 2, 0, 0, 0, 0, 0], wp: 2, q: 3, px: 1 }, updated: Date.now(), open: true };
+    const row = { playerId: '-Mx.Player 1', charId: 'sample-ada-wren', name: 'Ada Wren', player: 'Sam', st: { health: [1, 2, 0, 0, 0, 0, 0], wp: 2, q: 3, px: 1 }, updated: Date.now(), sheetAt: Date.now(), open: true };
     const viewKey = encodeURIComponent(row.playerId) + '.' + row.charId;
     const handOff = (pg, key, value) => pg.evaluate((k, v) => sessionStorage.setItem('correspondence:view:' + k, JSON.stringify(v)), key, value);
     await handOff(view, viewKey, { sheet: synced, row });

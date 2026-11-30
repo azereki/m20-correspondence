@@ -16,9 +16,11 @@
  * stored as the compressed blobs they arrive in; this script never unpacks them.
  *
  * Stored in `state.Correspondence`:
- *   { v: 1, chars: { [playerId]: { [charId]: { name, player, st, blob, updated, open } } } }
+ *   { v: 1, chars: { [playerId]: { [charId]: { name, player, st, blob, sheetAt, updated, open } } } }
  * A character whose row came from a `state` line alone has `blob: null`, and a
- * GM `get` for it gets no reply.
+ * GM `get` for it gets no reply. `updated` changes with every sheet, state and
+ * bye; `sheetAt` only when a sheet blob is committed, so a viewer knows when to
+ * fetch the sheet again. Rows carry `sheetAt` only once there is a blob.
  */
 (function () {
   'use strict';
@@ -144,7 +146,9 @@
     var name = rec.name;
     var player = clip(rec.player, NAME_MAX);
     for (;;) {
-      var json = JSON.stringify({ name: name, player: player, st: rec.st, updated: rec.updated, open: rec.open });
+      var row = { name: name, player: player, st: rec.st, updated: rec.updated, open: rec.open };
+      if (rec.blob) row.sheetAt = typeof rec.sheetAt === 'number' ? rec.sheetAt : rec.updated;
+      var json = JSON.stringify(row);
       var text = 'row ' + enc(playerId) + ' ' + charId + ' ' + enc(json);
       if (text.length + 6 + 32 + 1 <= MAX_LINE || (!player && !name)) return text;
       if (player) player = clip(player, Math.max(0, player.length - 5));
@@ -233,6 +237,7 @@
       rec.player = player;
       rec.blob = blob;
       rec.updated = now();
+      rec.sheetAt = rec.updated;
       rec.open = true;
       reply(playerId, secret, 'ack ' + charId);
       pushRow(playerId, charId, rec);

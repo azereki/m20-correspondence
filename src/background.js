@@ -359,6 +359,8 @@ function cleanRow(r) {
   if (typeof row.name !== 'string' || row.name.length > 80) return null;
   if (typeof row.player !== 'string' || row.player.length > 80) return null;
   if (typeof row.updated !== 'number' || !isFinite(row.updated) || typeof row.open !== 'boolean') return null;
+  // sheetAt: when the Mod last stored a sheet for this row; absent until it has one.
+  if (row.sheetAt !== undefined && (typeof row.sheetAt !== 'number' || !isFinite(row.sheetAt))) return null;
   let st = null;
   if (row.st !== null) {
     const ok = row.st && typeof row.st === 'object' && !Array.isArray(row.st);
@@ -366,7 +368,8 @@ function cleanRow(r) {
     if (!s) return null;
     st = { health: s.health, wp: s.wp, q: s.q, px: s.px };
   }
-  return { playerId: r.playerId, charId: r.charId, name: row.name, player: row.player, st, updated: row.updated, open: row.open };
+  const sheetAt = row.sheetAt === undefined ? null : row.sheetAt;
+  return { playerId: r.playerId, charId: r.charId, name: row.name, player: row.player, st, updated: row.updated, sheetAt, open: row.open };
 }
 
 // Applies a reply stamped with the GM secret; true when gm changed.

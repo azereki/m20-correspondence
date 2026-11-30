@@ -319,7 +319,7 @@ test('tablePoll reports ok, missing and shape-checked rows', async () => {
   const st = { health: [0, 0, 0, 0, 0, 0, 1], wp: 4, q: 2, px: 0 };
   const row = { name: 'Ada <b>', player: 'Alice', st, updated: 123, open: true };
   await env.incoming({ secret: gm, kind: 'hi', version: '1' });
-  await env.incoming({ secret: gm, kind: 'row', playerId: 'p1', charId: 'sample-ada-wren', row });
+  await env.incoming({ secret: gm, kind: 'row', playerId: 'p1', charId: 'sample-ada-wren', row: Object.assign({}, row, { sheetAt: 100 }) });
   await env.incoming({ secret: gm, kind: 'row', playerId: 'p1', charId: 'no-state', row: Object.assign({}, row, { st: null }) });
   for (const broken of [
     Object.assign({}, row, { name: 'x'.repeat(81) }),
@@ -328,6 +328,8 @@ test('tablePoll reports ok, missing and shape-checked rows', async () => {
     Object.assign({}, row, { st: Object.assign({}, st, { wp: 99 }) }),
     Object.assign({}, row, { updated: 'now' }),
     Object.assign({}, row, { open: 'yes' }),
+    Object.assign({}, row, { sheetAt: 'later' }),
+    Object.assign({}, row, { sheetAt: Infinity }),
     null
   ]) {
     await env.incoming({ secret: gm, kind: 'row', playerId: 'p2', charId: 'broken', row: broken });
@@ -336,8 +338,8 @@ test('tablePoll reports ok, missing and shape-checked rows', async () => {
   const poll = await env.send('tablePoll', {});
   assert.strictEqual(poll.mod, 'ok');
   assert.deepStrictEqual(poll.rows.sort((a, b) => a.charId.localeCompare(b.charId)), [
-    { playerId: 'p1', charId: 'no-state', name: 'Ada <b>', player: 'Alice', st: null, updated: 123, open: true },
-    { playerId: 'p1', charId: 'sample-ada-wren', name: 'Ada <b>', player: 'Alice', st, updated: 123, open: true }
+    { playerId: 'p1', charId: 'no-state', name: 'Ada <b>', player: 'Alice', st: null, updated: 123, sheetAt: null, open: true },
+    { playerId: 'p1', charId: 'sample-ada-wren', name: 'Ada <b>', player: 'Alice', st, updated: 123, sheetAt: 100, open: true }
   ]);
   await env.incoming({ secret: gm, kind: 'gone', playerId: 'p1', charId: 'no-state' });
   assert.strictEqual((await env.send('tablePoll', {})).rows.length, 1);

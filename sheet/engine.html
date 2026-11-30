@@ -674,7 +674,7 @@ sheet: {
   // A built sheet carries its character in the script tag above. The sheet app serves this page
   // with the placeholder left in, and loads the character from this browser's library instead.
   // A third way in: the GM's Table opens sheet.html?view=<encodeURIComponent(playerId)>.<charId> to show a
-  // synced character read-only. The Table leaves {sheet, row} in this tab's sessionStorage; when it is
+  // synced character read-only. The Table leaves {sheet, row} (row as tablePoll gives it) in this tab's sessionStorage; when it is
   // missing (a reload, a lost handoff) the sheet asks the extension for it.
   let C = null, APP = null, VIEW = null;
   const LIB = 'correspondence:char:';
@@ -2039,7 +2039,9 @@ sheet: {
     document.body.classList.toggle('view-loading', !VIEW.loaded);
     $('editBtn').hidden = true; $('tray').hidden = true; $('rollBtn').disabled = true; $('combatActionsBtn').disabled = true;
     let dead = false, fetching = false, timer = null;
-    let shown = VIEW.loaded && VIEW.row ? VIEW.row.updated : null; // the row's `updated` the shown sheet belongs to
+    // A row's sheetAt moves only when the Mod stores a new sheet (updated also moves with tracks and bye).
+    const sheetAt = (r) => (r && typeof r.sheetAt === 'number' ? r.sheetAt : null);
+    let shown = VIEW.loaded ? sheetAt(VIEW.row) : null; // the sheetAt the shown sheet belongs to
     const broken = () => { dead = true; clearInterval(timer); document.body.textContent = VIEW_BROKEN; };
     const when = (t) => {
       const d = new Date(t); if (!isFinite(d.getTime())) return 'at an unknown time';
@@ -2056,7 +2058,7 @@ sheet: {
     const tracks = () => { try { renderHealth(); renderWP(); renderQP(); renderQuick(); update(); } catch (e) { broken(); } };
     async function fetchSheet() {
       fetching = true;
-      const target = VIEW.row ? VIEW.row.updated : null, t0 = Date.now(); let r = null;
+      const target = sheetAt(VIEW.row), t0 = Date.now(); let r = null;
       // The Mod whispers the sheet back in pieces; the extension answers "pending" until it has them all.
       while (!dead && Date.now() - t0 < 25000) {
         r = await Bridge.send('tableGet', { playerId: VIEW.playerId, charId: VIEW.charId }, 6000);
@@ -2081,7 +2083,7 @@ sheet: {
       const old = VIEW.row; VIEW.row = row;
       if (!old || JSON.stringify(old.st) !== JSON.stringify(row.st)) { if (viewState(row.st)) tracks(); }
       if (VIEW.loaded) { banner(); keep(); }
-      if (!fetching && VIEW.loaded && row.updated !== shown) fetchSheet();
+      if (!fetching && VIEW.loaded && sheetAt(row) !== null && sheetAt(row) !== shown) fetchSheet();
     }
     if (VIEW.loaded) banner(); else { banner('Loading…'); fetchSheet(); }
     timer = setInterval(tick, 2000);

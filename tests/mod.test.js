@@ -111,12 +111,17 @@ test('pushes row and state to subscribed GMs only', () => {
   assert.strictEqual(row.row.player, 'Alice');
   assert.strictEqual(row.row.open, true);
   assert.strictEqual(typeof row.row.updated, 'number');
+  assert.strictEqual(row.row.sheetAt, row.row.updated);
   m.clear();
+  m.clock.t += 5000;
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
   assert.deepStrictEqual(m.out().map((o) => o.to), ['gm']);
   const r2 = S.parseReply(m.out()[0].text, [GS]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r2.row.st)), { health: ST.health, wp: 5, q: 3, px: 1 });
   assert.strictEqual(r2.row.name, "Ada O'Brien");
+  // a state line moves updated but not sheetAt, so a viewer only refetches for a new sheet
+  assert.strictEqual(r2.row.updated, row.row.updated + 5000);
+  assert.strictEqual(r2.row.sheetAt, row.row.updated);
   // gm2 never subscribed, the player is never sent rows
   assert.ok(!m.out().some((o) => o.to === 'Alice'));
 });
@@ -164,6 +169,27 @@ test('get replies with the stored pieces', () => {
   m.clear();
   m.send('gm1', S.gmLine(GS, 'get', 'p1', 'nobody'));
   assert.strictEqual(m.out().length, 0);
+});
+
+test('rows carry sheetAt only once a sheet is stored', () => {
+  const m = load();
+  m.send('gm1', S.gmLine(GS, 'list'));
+  m.clear();
+  m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
+  assert.ok(!('sheetAt' in S.parseReply(m.texts('gm')[0], [GS]).row));
+  m.clock.t += 1000;
+  upload(m, 'p1', 'ada-wren', 'Ada Wren', S.split(blob(1)));
+  const at = S.parseReply(m.texts('gm')[1], [GS]).row.sheetAt;
+  assert.strictEqual(at, m.clock.t);
+  m.clock.t += 1000;
+  m.send('p1', S.playerLines.bye(PS, 'ada-wren'));
+  const gone = S.parseReply(m.texts('gm')[2], [GS]).row;
+  assert.strictEqual(gone.open, false);
+  assert.strictEqual(gone.sheetAt, at);
+  // a record stored before sheetAt existed falls back to updated
+  const old = load({ Correspondence: { v: 1, chars: { p1: { 'ada-wren': { name: 'Ada', player: 'Alice', st: null, blob: 'abc', updated: 42, open: true } } } } });
+  old.send('gm1', S.gmLine(GS, 'list'));
+  assert.strictEqual(S.parseReply(old.texts('gm')[1], [GS]).row.sheetAt, 42);
 });
 
 test('get on a row with no blob replies nothing', () => {
