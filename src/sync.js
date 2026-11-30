@@ -56,9 +56,33 @@
     return out;
   }
 
+  // Replace lone surrogates with U+FFFD, so encodeURIComponent cannot throw.
+  function wellFormed(s) {
+    s = String(s);
+    if (typeof s.toWellFormed === 'function') return s.toWellFormed();
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xFC00) === 0xDC00) {
+        out += s.charAt(i) + s.charAt(i + 1);
+        i++;
+      } else {
+        out += (c >= 0xD800 && c <= 0xDFFF) ? '�' : s.charAt(i);
+      }
+    }
+    return out;
+  }
+
+  // Well-formed and at most NAME_MAX units, never splitting a surrogate pair.
+  function clipName(s) {
+    s = wellFormed(s).slice(0, NAME_MAX);
+    var last = s.charCodeAt(s.length - 1);
+    return last >= 0xD800 && last <= 0xDBFF ? s.slice(0, -1) : s;
+  }
+
   // encodeURIComponent, plus the characters it keeps that the safe alphabet lacks.
   function enc(s) {
-    return encodeURIComponent(String(s)).replace(/[!'()*]/g, function (c) {
+    return encodeURIComponent(wellFormed(s)).replace(/[!'()*]/g, function (c) {
       return '%' + c.charCodeAt(0).toString(16).toUpperCase();
     });
   }
@@ -143,7 +167,7 @@
 
   function encState(st) {
     return enc(JSON.stringify({
-      health: st.health, wp: st.wp, q: st.q, px: st.px, name: String(st.name).slice(0, NAME_MAX)
+      health: st.health, wp: st.wp, q: st.q, px: st.px, name: clipName(st.name)
     }));
   }
 
@@ -169,7 +193,7 @@
     sheet: function (secret, charId, name, pieces) {
       need(SECRET_RE, secret, 'secret');
       need(ID_RE, charId, 'character id');
-      var lines = ['!corr1 p ' + secret + ' meta ' + charId + ' ' + enc(String(name).slice(0, NAME_MAX))];
+      var lines = ['!corr1 p ' + secret + ' meta ' + charId + ' ' + enc(clipName(name))];
       pieces.forEach(function (piece, i) {
         lines.push('!corr1 p ' + secret + ' sheet ' + charId + ' ' + (i + 1) + '/' + pieces.length + ' ' + piece);
       });

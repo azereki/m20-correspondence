@@ -122,3 +122,16 @@ test('validateSheet rejects oversized and malformed sheets', () => {
   assert.ok(!S.validateSheet(mut(o => { o.merits = new Array(201).fill('a'); })));
   assert.ok(S.validateSheet(mut(o => { o.name = '<script>alert(1)</script>'; })));
 });
+
+test('names with lone surrogates or an emoji at the 80 boundary still encode', () => {
+  const emoji = 'a'.repeat(79) + '\u{1F600}';
+  const meta = S.playerLines.sheet('abc', 'x', emoji, ['a'])[0];
+  assert.ok(S.isSafeLine(meta));
+  assert.strictEqual(decodeURIComponent(meta.split(' ')[5]), 'a'.repeat(79));
+  const lone = S.playerLines.sheet('abc', 'x', 'a\uD800b\uDC00', ['a'])[0];
+  assert.strictEqual(decodeURIComponent(lone.split(' ')[5]), 'a\uFFFDb\uFFFD');
+  const st = S.decState(S.encState(Object.assign({}, ST, { name: emoji })).replace(/^/, ''));
+  assert.strictEqual(st.name, 'a'.repeat(79));
+  assert.ok(S.decState(S.encState(Object.assign({}, ST, { name: 'x\uD83D' }))));
+  assert.ok(S.isSafeLine(S.playerLines.state('abc', 'x', Object.assign({}, ST, { name: 'x\uDE00' }))));
+});
