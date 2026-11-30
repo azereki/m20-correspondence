@@ -2,8 +2,9 @@
 # release, and updates the GitHub Pages install page plus the updates.json
 # Firefox/Zen use for automatic updates.
 #
-# Release: bump "version" in manifest.json, add its CHANGELOG.md entry
-# (Common Changelog), commit, then push a matching tag or use "Run workflow":
+# Release: run Prepare release (it folds changes/ into CHANGELOG.md and raises
+# manifest.json's version in a pull request), merge that pull request, then use
+# "Run workflow" here or push a matching tag:
 #   git tag v0.1.1 && git push origin v0.1.1
 #
 # Repository secrets (Settings → Secrets and variables → Actions):

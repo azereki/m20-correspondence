@@ -1,19 +1,16 @@
-# Holds issues and pull requests to the standard in AGENTS.md (Contributing → Issues).
-# Issues: on every open or edit, runs scripts/issue-check.mjs, adds the type label from the title,
+# Holds issues to the standard in AGENTS.md (Contributing → Issues).
+# On every open or edit, runs scripts/issue-check.mjs, adds the type label from the title,
 # and labels the issue agent-ready or needs-info. While it falls short, one comment lists what's missing.
-# Pull requests: fail unless the description closes only agent-ready issues (Closes #12).
-# The maintainer can label a pull request no-issue to skip that.
+# Pull requests don't need an issue; the standard is about issues, not about who may contribute.
 # Titles and bodies are untrusted, so they reach the shell only through environment variables.
 name: Issue standards
 
 on:
   issues:
     types: [opened, edited, reopened]
-  pull_request:
-    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
 concurrency:
-  group: issue-standards-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: issue-standards-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
@@ -44,7 +41,6 @@ jobs:
           suggestion|c5def5|An idea to discuss before anyone builds it
           agent-ready|2ea44f|Meets the issue standard in AGENTS.md; ready to work on
           needs-info|fbca04|Falls short of the issue standard in AGENTS.md
-          no-issue|cccccc|Pull request the maintainer allows without an issue
           LABELS
 
       - name: Check the issue and label it
@@ -92,45 +88,3 @@ jobs:
           else
             gh issue comment "$NUMBER" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
           fi
-
-  pull-request:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Closes an agent-ready issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BODY: ${{ github.event.pull_request.body }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: |
-          if [[ ",$LABELS," == *",no-issue,"* ]]; then
-            echo "Labelled no-issue, so no linked issue is needed."; exit 0
-          fi
-          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
-          issues=$(node scripts/issue-check.mjs --linked --body-file "$RUNNER_TEMP/body.md")
-          if [ -z "$issues" ]; then
-            echo "::error::Say which issue this closes in the description (Closes #12). The issue must be labelled agent-ready."
-            exit 1
-          fi
-          failed=0
-          for n in $issues; do
-            labels=$(gh issue view "$n" --repo "$REPO" --json labels --jq '.labels[].name' 2>/dev/null) || labels=""
-            if grep -qx agent-ready <<<"$labels"; then
-              echo "#$n is agent-ready."
-            else
-              echo "::error::#$n isn't labelled agent-ready. Edit the issue until it meets the standard in AGENTS.md, then rerun this check."
-              failed=1
-            fi
-          done
-          exit $failed
