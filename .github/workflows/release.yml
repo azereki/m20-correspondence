@@ -50,7 +50,10 @@ jobs:
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "::error::v$VERSION is already released. Bump the version in manifest.json and add its CHANGELOG.md entry."; exit 1
           fi
-          node scripts/changelog.mjs notes "$VERSION" > release-notes.md
+          # Versions that already have a GitHub release; unreleased ones in between go into these notes.
+          RELEASED=$(gh release list --limit 200 --json tagName -q '[.[].tagName] | join(",")')
+          echo "RELEASED=$RELEASED" >> "$GITHUB_ENV"
+          node scripts/changelog.mjs notes "$VERSION" --released "$RELEASED" > release-notes.md
 
       - name: Unit tests
         run: node --test tests/m20.test.js
@@ -100,7 +103,7 @@ jobs:
             --title "Correspondence $VERSION" --notes-file release-notes.md
 
       - name: Build the install page and update manifest
-        run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi"
+        run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi" --released "$RELEASED,v$VERSION"
 
       - uses: actions/upload-pages-artifact@v3
         with:

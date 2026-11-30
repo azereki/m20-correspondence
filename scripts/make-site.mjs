@@ -4,16 +4,23 @@
 //   site-dist/sheets/                    the sheet app: library, sheet page, sample, format, AI prompt
 //   site-dist/updates.json               Firefox/Zen update manifest (manifest.json → update_url)
 //   site-dist/correspondence-<v>.xpi      the signed add-on, served as application/x-xpinstall
-// Usage: node scripts/make-site.mjs dist/correspondence-<version>.xpi
-//        node scripts/make-site.mjs        (no add-on: for previewing the site and the sheet app)
+//   site-dist/changelog.html             every release's changes
+// Usage: node scripts/make-site.mjs [dist/correspondence-<version>.xpi] [--released v0.1.0,v0.2.0,…]
+//   Without an add-on it builds a preview of the site and the sheet app. --released lists the
+//   versions that have a GitHub release: the install page's "What's new" then also covers versions
+//   that were never released on their own, and the changelog page links only real releases.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse as parseChangelog } from './changelog.mjs';
+import { parse as parseChangelog, entriesFor, parseList } from './changelog.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const xpi = process.argv[2];
+const argv = process.argv.slice(2);
+const ri = argv.indexOf('--released');
+const released = ri >= 0 ? parseList(argv[ri + 1]) : null;
+if (ri >= 0) argv.splice(ri, 2);
+const xpi = argv[0];
 
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 const gecko = manifest.browser_specific_settings.gecko;
@@ -48,16 +55,35 @@ if (xpi) {
 // This release's CHANGELOG.md entry, as HTML for the install page.
 const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inline = (t) => escHtml(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^\w])_([^_]+)_(?=[^\w]|$)/g, '$1<i>$2</i>');
-function notesHtml() {
-  const entry = parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).releases.find((r) => r.version === version);
-  if (!entry) return '';
+const changelog = parseChangelog(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).releases;
+function entryHtml(entry, groupTag) {
   let html = '', open = false;
   for (const line of entry.body) {
-    if (line.startsWith('### ')) { if (open) html += '</ul>'; html += '<h3>' + escHtml(line.slice(4)) + '</h3><ul>'; open = true; }
+    if (line.startsWith('### ')) { if (open) html += '</ul>'; html += '<' + groupTag + '>' + escHtml(line.slice(4)) + '</' + groupTag + '><ul>'; open = true; }
     else if (line.startsWith('- ')) html += '<li>' + inline(line.slice(2)) + '</li>';
     else if (line.trim()) html += '<p class="muted">' + inline(line.trim()) + '</p>';
   }
   return html + (open ? '</ul>' : '');
+}
+const longDate = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+// The install page shows only what this release brings (including versions folded into it).
+function notesHtml() {
+  const list = entriesFor(changelog, version, released ? released.concat(version) : null);
+  if (list.length <= 1) return list.length ? entryHtml(list[0], 'h3') : '';
+  const older = list.slice(1).map((r) => r.version);
+  return '<p class="muted">Includes ' + older.join(' and ') + ', which ' + (older.length > 1 ? 'were' : 'was') + ' not released on its own.</p>' +
+    list.map((r) => '<h3 class="ver">' + escHtml(r.version) + '</h3>' + entryHtml(r, 'h4')).join('');
+}
+// The changelog page: every version, newest first.
+function historyHtml() {
+  const isReleased = (v) => !released || released.includes(v) || v === version;
+  return changelog.map((r, i) => {
+    const pub = isReleased(r.version);
+    const into = pub ? null : changelog.slice(0, i).reverse().find((x) => isReleased(x.version));
+    return '<section class="rel" id="v' + escHtml(r.version) + '"><h2>' + escHtml(r.version) + '</h2>' +
+      '<p class="meta">' + longDate(r.date) + ' · ' + (pub ? '<a href="' + escHtml(r.link) + '">GitHub release</a>' : 'released as part of <a href="#v' + escHtml(into ? into.version : version) + '">' + escHtml(into ? into.version : version) + '</a>') + '</p>' +
+      entryHtml(r, 'h3') + '</section>';
+  }).join('');
 }
 
 const fill = (text) => text
@@ -70,6 +96,7 @@ const fill = (text) => text
 writeFileSync(join(out, 'version.json'), JSON.stringify({ version }) + '\n');
 writeFileSync(join(out, 'index.html'), fill(readFileSync(join(root, 'site', 'index.html'), 'utf8')));
 writeFileSync(join(out, 'privacy.html'), fill(readFileSync(join(root, 'site', 'privacy.html'), 'utf8')));
+writeFileSync(join(out, 'changelog.html'), fill(readFileSync(join(root, 'site', 'changelog.html'), 'utf8')).replaceAll('{{HISTORY}}', historyHtml()));
 
 // The sheet app. sheet.html is the engine with its placeholders left in: opened with ?id=… it
 // loads that character from the browser's library, and the library fills it in for exports.

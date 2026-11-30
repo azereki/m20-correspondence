@@ -1,0 +1,65 @@
+# Rebuilds and redeploys the GitHub Pages site (install page, changelog, privacy page, sheet app)
+# from main without making a release: for site, sheet-app and documentation changes.
+# The site keeps offering the latest released add-on, so main's manifest.json must match the
+# newest GitHub release. Run it from the Actions tab (Deploy site → Run workflow).
+name: Deploy site
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Match main to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::main is version $VERSION, which has no GitHub release yet. Release it with the Release workflow instead."; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASED=$(gh release list --limit 200 --json tagName -q '[.[].tagName] | join(",")')" >> "$GITHUB_ENV"
+
+      - name: Checks
+        run: |
+          node scripts/changelog.mjs check
+          node --test tests/m20.test.js
+
+      - name: Fetch the released add-on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "v$VERSION" --pattern "correspondence-$VERSION.xpi" --dir dist
+
+      - name: Build the site
+        run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi" --released "$RELEASED"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site-dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
