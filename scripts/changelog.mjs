@@ -1,13 +1,22 @@
 // Enforces Common Changelog (https://common-changelog.org/) for CHANGELOG.md.
 //
-//   node scripts/changelog.mjs check            lint the file; manifest.json's version must be the newest entry
+// Pull requests don't edit CHANGELOG.md. Each one adds a fragment, changes/<branch-name>.md, with
+// its bump and its lines (see changes/README.md). Cutting a release folds every fragment into one
+// CHANGELOG.md entry, so CHANGELOG.md stays the only source of truth for the release notes and the site.
+//
+//   node scripts/changelog.mjs check            lint the file and every fragment; manifest.json's version
+//                                               must be the newest entry
+//   node scripts/changelog.mjs release [--date YYYY-MM-DD] [--dry-run]
+//       fold changes/*.md into a new entry: the version is manifest.json's raised by the largest bump
+//       any fragment asks for. Writes CHANGELOG.md and manifest.json, deletes the fragments and prints
+//       the new version. --dry-run prints the entry instead and changes nothing.
 //   node scripts/changelog.mjs notes <version> [--released a,b,c]
 //       print that release's entry (used as the GitHub release text). With --released (the versions
 //       that already have a GitHub release), it also includes every unreleased version in between,
 //       so changes from a version that was never published on its own still reach the notes.
 //
 // No dependencies. Exits non-zero with every problem listed.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -108,6 +117,127 @@ export function entriesFor(releases, version, released) {
 }
 export const parseList = (s) => String(s || '').split(',').map((x) => x.trim().replace(/^v/, '')).filter(Boolean);
 
+// ---- Fragments (changes/*.md) ----
+// A fragment is a "---" block naming the bump, then change groups as in CHANGELOG.md:
+//   ---
+//   bump: minor
+//   ---
+//
+//   ### Added
+//
+//   - Add a combat console to the sheet
+export const BUMPS = ['patch', 'minor', 'major'];
+const ITEM = /^(\*\*[^*]+\*\* )?[A-Z]/;
+
+export function parseFragment(text, name = 'fragment') {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const errors = [];
+  const at = (i) => name + ':' + (i + 1) + ': ';
+  let bump = null;
+  let i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (lines[i] === '---') {
+    for (i++; i < lines.length && lines[i] !== '---'; i++) {
+      const m = /^bump:\s*(\S*)\s*$/.exec(lines[i]);
+      if (m) {
+        if (BUMPS.includes(m[1])) bump = m[1];
+        else errors.push(at(i) + 'bump must be patch, minor or major');
+      } else if (lines[i].trim()) errors.push(at(i) + 'unknown setting (only "bump:" is allowed)');
+    }
+    if (i >= lines.length) errors.push(name + ': the "---" block is never closed');
+    i++;
+  }
+  if (!bump && !errors.length) errors.push(name + ': start with a "---" block that says "bump: patch", "bump: minor" or "bump: major"');
+  const groups = {};
+  let group = null;
+  for (; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    if (line.startsWith('### ')) {
+      const g = line.slice(4).trim();
+      if (!GROUPS.includes(g)) { errors.push(at(i) + 'unknown group "' + g + '" (use ' + GROUPS.join(', ') + ')'); group = null; continue; }
+      group = g; groups[g] = groups[g] || [];
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      if (!group) { errors.push(at(i) + 'list item outside a change group (put "### Added", "### Fixed" or similar above it)'); continue; }
+      const item = line.slice(2).trim();
+      if (!ITEM.test(item)) errors.push(at(i) + 'a change starts with a capitalised imperative verb (e.g. "Add", "Fix"), optionally after "**Breaking:** "');
+      groups[group].push(item);
+      continue;
+    }
+    if (/^\s+\S/.test(line) && group) { errors.push(at(i) + 'keep each change on one line'); continue; }
+    errors.push(at(i) + 'unexpected content (a fragment holds only "### Group" headings and "- Change" lines)');
+  }
+  Object.entries(groups).forEach(([g, items]) => { if (!items.length) errors.push(name + ': empty "' + g + '" group'); });
+  if (!Object.keys(groups).length) errors.push(name + ': no changes listed');
+  return { name, bump, groups, errors };
+}
+
+export function bumpVersion(version, bump) {
+  const [x, y, z] = version.split('-')[0].split('.').map(Number);
+  if (bump === 'major') return (x + 1) + '.0.0';
+  if (bump === 'minor') return x + '.' + (y + 1) + '.0';
+  return x + '.' + y + '.' + (z + 1);
+}
+
+export const largestBump = (fragments) => BUMPS[Math.max(...fragments.map((f) => BUMPS.indexOf(f.bump)))];
+
+// One CHANGELOG.md entry from several fragments: groups in Common Changelog order, duplicates dropped.
+export function entryFromFragments(fragments, version, date, link) {
+  const merged = {};
+  for (const f of fragments) for (const [g, items] of Object.entries(f.groups)) {
+    merged[g] = merged[g] || [];
+    for (const item of items) if (!merged[g].includes(item)) merged[g].push(item);
+  }
+  const out = ['## [' + version + '] - ' + date, ''];
+  for (const g of GROUPS) if (merged[g] && merged[g].length) out.push('### ' + g, '', ...merged[g].map((x) => '- ' + x), '');
+  out.push('[' + version + ']: ' + link);
+  return out.join('\n') + '\n';
+}
+
+// Puts a new entry above the newest release.
+export function insertEntry(text, entry) {
+  const lf = text.replace(/\r\n/g, '\n');
+  const k = lf.search(/^## \[/m);
+  if (k < 0) return lf.replace(/\n*$/, '\n\n') + entry;
+  return lf.slice(0, k) + entry + '\n' + lf.slice(k);
+}
+
+const fragmentDir = join(root, 'changes');
+export function readFragments(dir = fragmentDir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
+    .map((f) => ({ ...parseFragment(readFileSync(join(dir, f), 'utf8'), 'changes/' + f), file: join(dir, f) }));
+}
+
+function release(args, releases, errors) {
+  const di = args.indexOf('--date');
+  const date = di >= 0 ? args[di + 1] : new Date().toISOString().slice(0, 10);
+  const dry = args.includes('--dry-run');
+  const fragments = readFragments();
+  const problems = errors.slice();
+  fragments.forEach((f) => problems.push(...f.errors));
+  if (!validDate(date || '')) problems.push('--date ' + date + ' is not a real date (YYYY-MM-DD)');
+  if (!fragments.length) problems.push('Nothing to release: changes/ has no fragments.');
+  if (problems.length) { console.error('Cannot release:\n  ' + problems.join('\n  ')); process.exit(1); }
+  const manifestPath = join(root, 'manifest.json');
+  const manifestText = readFileSync(manifestPath, 'utf8');
+  const manifest = JSON.parse(manifestText);
+  const version = bumpVersion(manifest.version, largestBump(fragments));
+  if (releases.some((r) => r.version === version)) { console.error('CHANGELOG.md already has ' + version + '.'); process.exit(1); }
+  const entry = entryFromFragments(fragments, version, date, manifest.homepage_url.replace(/\/$/, '') + '/releases/tag/v' + version);
+  if (dry) { process.stdout.write(entry); return; }
+  const next = insertEntry(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), entry);
+  const after = parse(next);
+  if (after.errors.length) { console.error('The new CHANGELOG.md would be invalid:\n  ' + after.errors.join('\n  ')); process.exit(1); }
+  writeFileSync(join(root, 'CHANGELOG.md'), next);
+  writeFileSync(manifestPath, manifestText.replace(/("version"\s*:\s*")[^"]+(")/, '$1' + version + '$2'));
+  fragments.forEach((f) => unlinkSync(f.file));
+  console.error('Released ' + version + ' from ' + fragments.length + ' fragment(s).');
+  process.stdout.write(version + '\n');
+}
+
 function main() {
   const args = process.argv.slice(2);
   const [cmd, arg] = args;
@@ -118,10 +248,14 @@ function main() {
   if (cmd === 'check') {
     const version = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')).version;
     if (releases.length && releases[0].version !== version) {
-      errors.push('manifest.json is version ' + version + ' but the newest CHANGELOG.md entry is ' + releases[0].version + '. Add "## [' + version + '] - YYYY-MM-DD" with its changes.');
+      errors.push('manifest.json is version ' + version + ' but the newest CHANGELOG.md entry is ' + releases[0].version + '. Don\'t raise the version by hand: add a fragment to changes/ and let a release do it.');
     }
-    if (errors.length) { console.error('CHANGELOG.md does not follow Common Changelog:\n  ' + errors.join('\n  ')); process.exit(1); }
-    console.log('CHANGELOG.md ok: ' + releases.length + ' release(s), newest ' + releases[0].version);
+    const fragments = readFragments();
+    fragments.forEach((f) => errors.push(...f.errors));
+    if (errors.length) { console.error('CHANGELOG.md or a changes/ fragment does not follow Common Changelog:\n  ' + errors.join('\n  ')); process.exit(1); }
+    console.log('CHANGELOG.md ok: ' + releases.length + ' release(s), newest ' + releases[0].version + '; ' + fragments.length + ' fragment(s) waiting in changes/');
+  } else if (cmd === 'release') {
+    release(args, releases, errors);
   } else if (cmd === 'notes') {
     const list = entriesFor(releases, arg, released);
     if (!list.length) { console.error('No CHANGELOG.md entry for ' + arg); process.exit(1); }
@@ -131,7 +265,7 @@ function main() {
     process.stdout.write('_Includes ' + older.join(' and ') + ', which ' + (older.length > 1 ? 'were' : 'was') + ' not released on its own._\n\n' +
       list.map((r) => '## ' + r.version + '\n\n' + r.body.join('\n').trim()).join('\n\n') + '\n');
   } else {
-    console.error('Usage: node scripts/changelog.mjs check | notes <version>');
+    console.error('Usage: node scripts/changelog.mjs check | release [--date YYYY-MM-DD] [--dry-run] | notes <version> [--released a,b,c]');
     process.exit(2);
   }
 }

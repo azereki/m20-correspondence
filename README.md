@@ -119,7 +119,8 @@ From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which
 ```
 node --test tests/m20.test.js          # dice rules, parsing, sanitizer
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
-node scripts/changelog.mjs check       # Common Changelog format and version entry
+node --test tests/changelog.test.mjs   # changelog fragments and release assembly
+node scripts/changelog.mjs check       # Common Changelog format, version entry and changes/ fragments
 node sheet/build.mjs                   # build every sheet in sheet/characters
 node scripts/make-site.mjs             # build the Pages site and sheet app into site-dist/
 npx web-ext lint --self-hosted         # Firefox checks
@@ -144,22 +145,25 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 - **Patch** (0.1.0 → 0.1.1): fixes, small tweaks, new sample data.
 - **Minor** (0.1.x → 0.2.0): significant updates, such as a new roll type, a sheet feature, or a protocol change.
 
-[`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change with its commit or issue reference, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section; write the entry when you cut the release.
+[`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section.
 
-The site has a [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) with every version; the install page shows only the newest release's changes.
+Nobody writes entries by hand. Each pull request adds a fragment, `changes/<branch-name>.md`, with its bump and its lines ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. A pull request without one fails the **Changelog entry** check unless it is labelled `no-changelog`. Cutting a release folds every fragment into one entry.
 
-`node scripts/changelog.mjs check` enforces this, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry. The entry becomes the GitHub release text.
+`CHANGELOG.md` is the only source of the release notes: the GitHub release text, the install page's "What's new" and the site's [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) are all generated from it. The **Deploy site** workflow redeploys the site whenever `CHANGELOG.md`, `site/` or `sheet/` changes on `main`, so the page never falls behind.
+
+`node scripts/changelog.mjs check` enforces the format, lints the fragments, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry.
 
 ## Releasing
 
-1. Raise `version` in `manifest.json`.
-2. Add its entry at the top of `CHANGELOG.md` and run `node scripts/changelog.mjs check`.
-3. Open a pull request (`main` only takes changes through pull requests whose **check** passes) and merge it.
-4. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
+1. Run the [Prepare release workflow](.github/workflows/prepare-release.yml) (Actions → Prepare release → Run workflow). It folds `changes/` into a new `CHANGELOG.md` entry, raises `version` in `manifest.json` by the largest bump among the fragments, and opens a "Release X.Y.Z" pull request. Locally, `node scripts/changelog.mjs release` does the same; add `--dry-run` to preview the entry.
+2. Merge that pull request (`main` only takes changes through pull requests whose **check** passes).
+3. Use **Run workflow** on the [Release workflow](.github/workflows/release.yml), or push a tag such as `v0.4.1`.
+
+For Prepare release to open the pull request itself, allow it in Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". Otherwise it pushes the branch and links to open the pull request by hand.
 
 The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and updates the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json`, `updates.json` and the sheet app on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
 
-To publish site, sheet-app or documentation changes without a new version, run the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)). It rebuilds the site from `main` around the latest released add-on, so `main`'s version must already be released. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
+Site, sheet-app and changelog changes go live without a new version: the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)) runs when they land on `main`, and you can also run it by hand. It rebuilds the site from `main` around the latest released add-on, so it skips while `main`'s version is not released yet; the Release workflow deploys the site then. It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 
 ## Known limits
 

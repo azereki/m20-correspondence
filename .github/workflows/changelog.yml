@@ -1,0 +1,38 @@
+# Every pull request describes its change for players in a changes/ fragment (see changes/README.md)
+# instead of editing CHANGELOG.md, so parallel pull requests never conflict over it.
+# Fails unless the pull request adds a fragment, is a release pull request (it edits CHANGELOG.md),
+# or is labelled no-changelog (tests, CI, contributor docs: nothing a player would notice).
+name: Changelog entry
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  fragment:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Adds a changes/ fragment
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if [[ ",$LABELS," == *",no-changelog,"* ]]; then
+            echo "Labelled no-changelog, so no fragment is needed."; exit 0
+          fi
+          changed=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD)
+          if grep -qx CHANGELOG.md <<<"$changed"; then
+            echo "Edits CHANGELOG.md, so this is a release pull request."; exit 0
+          fi
+          fragments=$(grep -E '^changes/.+\.md$' <<<"$changed" | grep -vx changes/README.md || true)
+          if [ -z "$fragments" ]; then
+            echo "::error::Add a changelog fragment, changes/<branch-name>.md, that describes this change for players (see changes/README.md). If players won't notice it, ask the maintainer to label the pull request no-changelog."
+            exit 1
+          fi
+          echo "Fragments: $fragments"

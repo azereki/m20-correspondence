@@ -27,7 +27,7 @@ Rules that trip people up:
 - `sheet/engine.html` is the whole sheet in one file. It runs as a built standalone sheet (character embedded) or inside the sheet app (`sheet/app/index.html`, character loaded from the browser's storage). Keep it a single self-contained file.
 - Escape everything from a character file before it reaches HTML (`esc()` in the engine and the library). Character files come from other people.
 - End-to-end tests drive real Chrome with the extension against mock Roll20, claude.ai and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
-- Versions follow semver; small fixes are patch releases. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format; `node scripts/changelog.mjs check` enforces it, and CI runs it.
+- Versions follow semver; small fixes are patch releases. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format, written at release time from the `changes/` fragments that pull requests add; `node scripts/changelog.mjs check` lints both, and CI runs it.
 - Never commit real characters, the M20 rulebook or any official art, fonts or logos.
 
 ## Contributing
@@ -97,7 +97,7 @@ Run what CI runs and fix anything that fails:
 
 ```sh
 node scripts/changelog.mjs check
-node --test tests/m20.test.js tests/issue-check.test.mjs
+node --test tests/m20.test.js tests/issue-check.test.mjs tests/changelog.test.mjs
 npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
 node sheet/build.mjs
 node scripts/make-site.mjs
@@ -108,8 +108,9 @@ If you changed the extension's messaging, the sheet engine or the sheet app, als
 
 ### Versions and the changelog
 
-- For a change that users will notice, bump `version` in `manifest.json` (patch for fixes, minor for features) and add a matching `CHANGELOG.md` entry in Common Changelog form. Use the groups `Changed`, `Added`, `Removed` and `Fixed`, with one imperative line per change, written for players rather than developers.
-- If several open pull requests target the same next version, add your lines to that version's entry instead of starting another one.
+- Don't edit `CHANGELOG.md` or the version in `manifest.json`. For a change that players will notice, add a fragment, `changes/<branch-name>.md`, with its bump (`patch` for fixes, `minor` for features) and its lines in the groups `Changed`, `Added`, `Removed` and `Fixed`: one imperative line per change, written for players rather than developers. `changes/README.md` has the format.
+- A pull request without a fragment fails the Changelog entry check, unless the maintainer labels it `no-changelog` (tests, CI, contributor docs).
+- The maintainer's Prepare release workflow folds the fragments into one `CHANGELOG.md` entry and raises the version. The GitHub release text and the site's install and changelog pages are all built from `CHANGELOG.md`, and the site redeploys by itself when it changes.
 - Don't create release tags. A `v*` tag publishes a signed release, so the maintainer pushes it.
 
 ### Scope and safety

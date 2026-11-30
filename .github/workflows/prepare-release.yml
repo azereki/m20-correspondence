@@ -1,0 +1,81 @@
+# Cuts a release from main: folds every changes/ fragment into one new CHANGELOG.md entry, raises
+# manifest.json's version by the largest bump the fragments ask for, deletes the fragments, and
+# opens a "Release X.Y.Z" pull request. Merge it, then run the Release workflow.
+# Run it from the Actions tab (Prepare release → Run workflow).
+#
+# Opening the pull request needs Settings → Actions → General → "Allow GitHub Actions to create
+# and approve pull requests". Without it the branch is still pushed, and the run summary has a
+# link to open the pull request by hand.
+name: Prepare release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fold the fragments into CHANGELOG.md
+        run: |
+          node scripts/changelog.mjs check
+          VERSION=$(node scripts/changelog.mjs release)
+          node scripts/changelog.mjs check
+          node scripts/changelog.mjs notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BRANCH=release-v$VERSION" >> "$GITHUB_ENV"
+
+      - name: Push the release branch
+        run: |
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "::error::Branch $BRANCH already exists. Merge or close its pull request and delete the branch, then run this again."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -A CHANGELOG.md manifest.json changes
+          git commit -m "Release $VERSION"
+          git push origin "$BRANCH"
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "Releases $VERSION. Its CHANGELOG.md entry:"
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+            echo
+            echo "After merging, run the Release workflow, or push the tag v$VERSION."
+          } > "$RUNNER_TEMP/body.md"
+          if url=$(gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "Release $VERSION" --body-file "$RUNNER_TEMP/body.md"); then
+            gh pr edit "$url" --add-label no-issue || echo "::warning::Couldn't label $url no-issue."
+            echo "Opened the release pull request for $VERSION: $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Couldn't open the pull request. Allow GitHub Actions to create pull requests in Settings → Actions → General."
+            echo "Open the release pull request by hand: https://github.com/$REPO/compare/main...$BRANCH?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Pushes and pull requests made with the workflow token don't start other workflows,
+      # so start CI on the branch to give the pull request its required check.
+      - name: Run CI on the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
