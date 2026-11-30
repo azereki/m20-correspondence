@@ -47,7 +47,7 @@ Health, current Willpower, Quintessence and Paradox are kept per viewer in the b
 
 **Themes**
 
-Four looks are built in. **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels) follow the design system. **Modern Tarot** (bone-white card in a thin black frame, violet and gold, Marcellus and Jost) and **Awakened** (frameless rounded cards on slate, Fraunces and Atkinson Hyperlegible) are easier to read, especially in a narrow window next to Roll20: larger labels, no italics, and text contrast of at least 4.5:1. Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet. **Auto** follows the viewer's system setting.
+Four looks are built in. **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels) follow the design system. **Modern Tarot** (bone-white card in a thin black frame, violet and gold, Marcellus and Jost) and **Awakened** (frameless rounded cards on slate, Fraunces and Atkinson Hyperlegible) are easier to read, especially in a narrow window next to Roll20: larger labels, no italics, and text contrast of at least 4.5:1. Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet and to the character library. **Auto** follows the viewer's system setting.
 
 To set the default a character's sheet opens with, add `"theme": { "edition": "35th", "mode": "auto" }` to the JSON (`edition` is `20th`, `35th`, `tarot` or `awakened`; `mode` is `auto`, `light` or `dark`). A viewer's own choice still wins.
 
@@ -125,7 +125,7 @@ node scripts/make-site.mjs             # build the Pages site and sheet app into
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (68 checks: library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode. They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net`, `claude.ai` and `*.frame.claudeusercontent.com` to a mock server, and clicks real rolls through a sandboxed frame (`run.js`, 33 checks). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (68 checks: library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -134,7 +134,8 @@ node tests/e2e/server.js sheet/dist/<character>.html &
 node tests/e2e/run.js
 node tests/e2e/app.js
 git show origin/main:sheet/dist/sample-ada-wren.html > "$TMP/baseline.html"
-node tests/e2e/themes.js sheet/dist/sample-ada-wren.html "$TMP/baseline.html"
+git show origin/main:sheet/app/index.html > "$TMP/baseline-library.html"
+node tests/e2e/themes.js sheet/dist/sample-ada-wren.html "$TMP/baseline.html" "$TMP/baseline-library.html"
 ```
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.

@@ -1,9 +1,10 @@
-// Theme checks for the sheet engine: the edition menu, that 20th and 35th Anniversary still render
+// Theme checks for the sheet engine and the character library: the edition menu, that 20th and 35th Anniversary still render
 // exactly as on main, and that the readable editions (Modern Tarot, Awakened) use their fonts, no
 // italics, labels of 12.5px or more and text contrast of at least 4.5:1 in every light mode.
 // Runs on file:// (no server, no extension). Needs puppeteer-core and Chrome (CHROME=/path/to/chrome).
 // Run: git show origin/main:sheet/dist/sample-ada-wren.html > "$TMP/baseline.html"
-//      node sheet/build.mjs && node tests/e2e/themes.js [sheet.html] [baseline.html]
+//      git show origin/main:sheet/app/index.html > "$TMP/baseline-library.html"
+//      node sheet/build.mjs && node tests/e2e/themes.js [sheet.html] [baseline.html] [baseline-library.html]
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const os = require('os');
@@ -40,8 +41,63 @@ async function setTheme(page, edition, mode, { system = 'light', host = null } =
   await sleep(150);
 }
 
+// A full-page screenshot once the page stops changing (a late web font can still be painting).
+async function settledShot(page) {
+  let shot = await page.screenshot({ fullPage: true });
+  for (let i = 0; i < 8; i++) {
+    await sleep(400);
+    const again = await page.screenshot({ fullPage: true });
+    if (Buffer.from(again).equals(Buffer.from(shot))) break;
+    shot = again;
+  }
+  return shot;
+}
+
+// Names of the shots that differ. Rasterising isn't perfectly repeatable: allow a few pixels to be off by a few levels.
+async function compareShots(browser, want, got) {
+  const cmp = await browser.newPage();
+  const differ = [];
+  for (const k of Object.keys(want)) {
+    const d = await cmp.evaluate(async (a, b) => {
+      const load = (s) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/png;base64,' + s; });
+      const px = (i) => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
+      const [ia, ib] = await Promise.all([load(a), load(b)]);
+      if (ia.width !== ib.width || ia.height !== ib.height) return { n: Infinity, max: 255 };
+      const da = px(ia), db = px(ib); let n = 0, max = 0;
+      for (let i = 0; i < da.length; i++) { const v = Math.abs(da[i] - db[i]); if (v) { n++; if (v > max) max = v; } }
+      return { n, max };
+    }, Buffer.from(want[k]).toString('base64'), Buffer.from(got[k]).toString('base64'));
+    if (d.n > 40 || d.max > 4) differ.push(k + ' (' + d.n + ' channels, up to ' + d.max + ')');
+  }
+  await cmp.close();
+  return differ;
+}
+
+// The library page (sheet/app/index.html) follows the same saved theme. Seeds one character so its card is measured.
+const LIBRARY = path.join(ROOT, 'sheet/app/index.html');
+const LIBRARY_BASELINE = path.resolve(process.argv[4] || path.join(os.tmpdir(), 'baseline-library.html'));
+const SAMPLE = fs.readFileSync(path.join(ROOT, 'sheet/characters/sample.json'), 'utf8');
+async function openLibrary(page, file, edition, mode, system = 'light') {
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: system }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.goto(pathToFileURL(file).href, { waitUntil: 'networkidle0' });
+  await page.evaluate((edition, mode, sample) => {
+    localStorage.clear();
+    localStorage.setItem('correspondence:theme', JSON.stringify({ edition, mode }));
+    const c = JSON.parse(sample); c.updated = '2026-01-01T00:00:00.000Z';
+    localStorage.setItem('correspondence:char:' + c.id, JSON.stringify(c));
+  }, edition, mode, SAMPLE);
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.evaluate(() => {
+    document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    const f = document.getElementById('flash'); f.textContent = 'Added Ada Wren.'; f.hidden = false;
+    window.scrollTo(0, 0);
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await sleep(200);
+}
+
 // Measures, in the page, everything about the current view that the readable editions promise.
-function audit() {
+function audit(scope = '.sheet *, .tray *') {
   const parse = (s) => [...String(s).matchAll(/rgba?\(([^)]+)\)/g)].map((m) => {
     const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
     return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
@@ -75,7 +131,7 @@ function audit() {
     return bits.join(' > ');
   };
   const out = { italic: [], contrast: [] };
-  document.querySelectorAll('.sheet *, .tray *').forEach((el) => {
+  document.querySelectorAll(scope).forEach((el) => {
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
     if (el.closest(':disabled') || el.closest('.sq i.cap')) return;
@@ -131,35 +187,11 @@ function audit() {
         const out = {};
         for (const ed of ['20th', '35th']) for (const mode of ['light', 'dark']) {
           await setTheme(page, ed, mode);
-          // Wait until the page stops changing (a late web font can still be painting).
-          let shot = await page.screenshot({ fullPage: true });
-          for (let i = 0; i < 8; i++) {
-            await sleep(400);
-            const again = await page.screenshot({ fullPage: true });
-            if (Buffer.from(again).equals(Buffer.from(shot))) break;
-            shot = again;
-          }
-          out[ed + ' ' + mode] = shot;
+          out[ed + ' ' + mode] = await settledShot(page);
         }
         return out;
       };
-      const want = await shots(BASELINE), got = await shots(SHEET);
-      // Rasterising isn't perfectly repeatable: allow a few pixels to be off by a few levels.
-      const cmp = await browser.newPage();
-      const differ = [];
-      for (const k of Object.keys(want)) {
-        const d = await cmp.evaluate(async (a, b) => {
-          const load = (s) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/png;base64,' + s; });
-          const px = (i) => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
-          const [ia, ib] = await Promise.all([load(a), load(b)]);
-          if (ia.width !== ib.width || ia.height !== ib.height) return { n: Infinity, max: 255 };
-          const da = px(ia), db = px(ib); let n = 0, max = 0;
-          for (let i = 0; i < da.length; i++) { const v = Math.abs(da[i] - db[i]); if (v) { n++; if (v > max) max = v; } }
-          return { n, max };
-        }, Buffer.from(want[k]).toString('base64'), Buffer.from(got[k]).toString('base64'));
-        if (d.n > 40 || d.max > 4) differ.push(k + ' (' + d.n + ' channels, up to ' + d.max + ')');
-      }
-      await cmp.close();
+      const differ = await compareShots(browser, await shots(BASELINE), await shots(SHEET));
       check('20th and 35th unchanged', differ.length === 0, 'differ: ' + differ.join(', '));
     } else {
       console.log('NOTE baseline ' + BASELINE + ' missing; skipped "20th and 35th unchanged"');
@@ -212,6 +244,44 @@ function audit() {
         const bg = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.sheet')); return s.backgroundColor + ' ' + s.backgroundImage + ' ' + getComputedStyle(document.body).color; });
         if (mode === 'dark') nightBg = bg;
         else if (mode === 'auto') check(`${ed} ${label} is night`, bg === nightBg, bg + ' vs ' + nightBg);
+      }
+    }
+    // Library page.
+    if (fs.existsSync(LIBRARY_BASELINE)) {
+      const libShots = async (file) => {
+        const out = {};
+        for (const ed of ['20th', '35th']) for (const mode of ['light', 'dark']) {
+          await openLibrary(page, file, ed, mode);
+          out[ed + ' ' + mode] = await settledShot(page);
+        }
+        return out;
+      };
+      const differ = await compareShots(browser, await libShots(LIBRARY_BASELINE), await libShots(LIBRARY));
+      check('library 20th and 35th unchanged', differ.length === 0, 'differ: ' + differ.join(', '));
+    } else {
+      console.log('NOTE library baseline ' + LIBRARY_BASELINE + ' missing; skipped "library 20th and 35th unchanged"');
+    }
+    for (const ed of Object.keys(READABLE)) {
+      const want = READABLE[ed];
+      for (const [label, mode, system] of [['light', 'light', 'light'], ['dark', 'dark', 'light'], ['auto (system dark)', 'auto', 'dark']]) {
+        await openLibrary(page, LIBRARY, ed, mode, system);
+        const r = await page.evaluate((LABELS) => {
+          const fam = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).fontFamily.replace(/["']/g, '') : '(none)'; };
+          const small = [...document.querySelectorAll(LABELS)].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12.5).map((el) => el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' ' + getComputedStyle(el).fontSize);
+          const faux = ['h1', 'h2', '.card h3', '.btn', 'summary', '.k'].flatMap((sel) => {
+            const el = document.querySelector(sel); if (!el) return [];
+            const cs = getComputedStyle(el), f = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), w = Number(cs.fontWeight);
+            const ok = [...document.fonts].some((ff) => ff.status === 'loaded' && ff.family.replace(/["']/g, '') === f && (() => { const [lo, hi = lo] = ff.weight.split(' ').map(Number); return w >= lo && w <= hi; })());
+            return ok ? [] : [sel + ' ' + f + ' ' + w];
+          });
+          return { name: fam('h1'), card: fam('.card h3'), labels: [fam('.k'), fam('h2'), fam('.btn'), fam('summary')], body: fam('body'), small, faux, edition: document.documentElement.dataset.edition };
+        }, '.k, h2, .btn, summary');
+        check(`library ${ed} ${label} fonts`, r.edition === ed && r.name.startsWith(want.name) && r.card.startsWith(want.name) && r.body.startsWith(want.body) && r.labels.every((x) => x.startsWith(want.label)), JSON.stringify(r));
+        check(`library ${ed} ${label} label sizes`, r.small.length === 0, r.small.join('; '));
+        check(`library ${ed} ${label} no synthetic bold`, r.faux.length === 0, r.faux.join('; '));
+        const a = await page.evaluate(audit, 'main *');
+        check(`library ${ed} ${label} no italics`, a.italic.length === 0, [...new Set(a.italic)].slice(0, 6).join('; '));
+        check(`library ${ed} ${label} contrast`, a.contrast.length === 0, '\n      ' + [...new Set(a.contrast)].slice(0, 12).join('\n      '));
       }
     }
     check('no page errors', errors.length === 0, errors.join(' | '));
