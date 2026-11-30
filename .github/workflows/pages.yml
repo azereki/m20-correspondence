@@ -1,10 +1,10 @@
-# Rebuilds and redeploys the GitHub Pages site (install page, changelog, privacy page, sheet app)
-# from main without making a release. It runs by itself whenever a change to CHANGELOG.md, the
-# site or the sheet lands on main, so the site's changelog page always matches CHANGELOG.md.
-# You can also run it from the Actions tab (Deploy site → Run workflow).
-# The site keeps offering the latest released add-on, so it deploys only while main's
-# manifest.json version has a GitHub release. After a release pull request merges, the push
-# run skips, and the Release workflow starts this one once it publishes that version.
+# The site track: rebuilds and redeploys the GitHub Pages site (install page, changelog, privacy
+# page, sheet app) from main. It runs by itself whenever a site or sheet change lands on main, so
+# those go live without an extension release; scripts/tracks.mjs says which files are the site.
+# The Release workflow starts it after publishing a version, and you can run it from the Actions
+# tab (Deploy site → Run workflow).
+# The site and sheets come from main, but the add-on it offers (install page, updates.json,
+# version.json) is always the latest GitHub release, whatever version main's manifest.json says.
 # The checks themselves belong to CI, which every change passes before it reaches main.
 name: Deploy site
 
@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - CHANGELOG.md
+      - changes/site/**
       - site/**
       - sheet/**
       - scripts/make-site.mjs
@@ -28,50 +29,36 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    outputs:
-      deploy: ${{ steps.gate.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # site changes are dated by when their changes/site/ fragment was added
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Match main to the latest release
-        id: gate
+      - name: Fetch the latest released add-on
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(node -p "require('./manifest.json').version")
-          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
-            msg="main is version $VERSION, which has no GitHub release yet. The Release workflow deploys the site when it publishes $VERSION."
-            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "::error::$msg"; exit 1; fi
-            echo "::notice::Skipped: $msg"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if ! TAG=$(gh release view --json tagName -q .tagName); then
+            echo "::error::There is no GitHub release yet, so there's no add-on to offer. Run the Release workflow first."; exit 1
           fi
-          echo "deploy=true" >> "$GITHUB_OUTPUT"
+          VERSION=${TAG#v}
+          gh release download "$TAG" --pattern "correspondence-$VERSION.xpi" --dir dist
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASED=$(gh release list --limit 200 --json tagName -q '[.[].tagName] | join(",")')" >> "$GITHUB_ENV"
 
-      - name: Fetch the released add-on
-        if: steps.gate.outputs.deploy == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download "v$VERSION" --pattern "correspondence-$VERSION.xpi" --dir dist
-
       - name: Build the site
-        if: steps.gate.outputs.deploy == 'true'
         run: node scripts/make-site.mjs "dist/correspondence-$VERSION.xpi" --released "$RELEASED"
 
       - uses: actions/upload-pages-artifact@v3
-        if: steps.gate.outputs.deploy == 'true'
         with:
           path: site-dist
 
   deploy:
     needs: build
-    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

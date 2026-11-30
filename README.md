@@ -152,6 +152,7 @@ node --test tests/background.test.js   # table sync routing in the service worke
 node --test tests/roll20-sync.test.js  # table sync in the Roll20 content script (src/roll20.js)
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
 node --test tests/changelog.test.mjs   # changelog fragments and release assembly
+node --test tests/tracks.test.mjs      # which files are the extension and which the site
 node scripts/changelog.mjs check       # Common Changelog format, version entry and changes/ fragments
 node sheet/build.mjs                   # build every sheet in sheet/characters
 node scripts/make-site.mjs             # build the Pages site and sheet app into site-dist/
@@ -174,6 +175,19 @@ node tests/e2e/themes.js sheet/dist/sample-ada-wren.html "$TMP/baseline.html" "$
 
 To load your working copy: Zen/Firefox → `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → `manifest.json`; Chrome → **Load unpacked**.
 
+## Two tracks: extension and site
+
+Every change is in one of two tracks, or in neither. [`scripts/tracks.mjs`](scripts/tracks.mjs) holds the split, and the **Pull request tracks** workflow labels each pull request `extension`, `site`, both or neither.
+
+| | Extension | Site |
+|---|---|---|
+| Files | `manifest.json`, `src/` (Roll20 dice rules, bridge, background), `popup.*`, `icons/`, `web-ext-config.cjs` | `site/`, `sheet/` (sheet app, sheet engine, characters), `scripts/make-site.mjs` |
+| Reaches players | In the next release: Prepare release, then Release, which signs with Mozilla and submits to the Chrome Web Store | As soon as it merges: **Deploy site** rebuilds GitHub Pages |
+| Fragment | `changes/<branch-name>.md`, folded into `CHANGELOG.md` by the release | `changes/site/<branch-name>.md`, shown on the changelog page once it merges |
+| Version | Raises `manifest.json`'s version (maintainer only, when releasing) | None |
+
+Tests, docs, CI and release tooling are in neither track and need no fragment. A pull request that touches both tracks needs both fragments; its site part goes live on merge and its extension part waits for the release.
+
 ## Versioning and changelog
 
 Versions follow [Semantic Versioning](https://semver.org/). While the project is 0.x:
@@ -181,13 +195,13 @@ Versions follow [Semantic Versioning](https://semver.org/). While the project is
 - **Patch** (0.1.0 → 0.1.1): the default for every release, including fixes, tweaks and small features.
 - **Minor** (0.1.x → 0.2.0): only when the maintainer decides a release is significant, such as a protocol change or a major new part of the sheet.
 
-Only the maintainer picks the version, when cutting a release. Pull requests never change it.
+The version is the extension's. Only the maintainer picks it, when cutting a release. Pull requests never change it.
 
 [`CHANGELOG.md`](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org/): newest release first, headings `## [X.Y.Z] - YYYY-MM-DD`, change groups `Changed`, `Added`, `Removed`, `Fixed` in that order, one imperative line per change, and a link to the GitHub release at the bottom of each release. There is no "Unreleased" section.
 
-Nobody writes entries by hand. Each pull request adds a fragment, `changes/<branch-name>.md`, with its lines and no version ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. The **Changelog entry** check fails a pull request that changes the version or edits `CHANGELOG.md`, and one that adds no fragment unless it is labelled `no-changelog`. Cutting a release folds every fragment into one entry.
+Nobody writes entries by hand. Each pull request adds a fragment for each track it touches, with its lines and no version ([`changes/README.md`](changes/README.md)). Fragments never conflict, however many pull requests are open. The **Changelog entry** check fails a pull request that changes the version or edits `CHANGELOG.md`, and one that touches a track without its fragment unless it is labelled `no-changelog`. Cutting a release folds every extension fragment into one entry; site fragments stay in `changes/site/`.
 
-`CHANGELOG.md` is the only source of the release notes: the GitHub release text, the install page's "What's new" and the site's [changelog page](https://azereki.github.io/m20-correspondence/changelog.html) are all generated from it. The **Deploy site** workflow redeploys the site whenever `CHANGELOG.md`, `site/` or `sheet/` changes on `main`, so the page never falls behind.
+`CHANGELOG.md` is the only source of the extension's release notes: the GitHub release text, the install page's "What's new" and the Extension half of the site's [changelog page](https://azereki.github.io/m20-correspondence/changelog.html). The page's Site and sheets half comes from `changes/site/`, dated by when each fragment merged. The **Deploy site** workflow redeploys the site whenever either changes on `main`, so the page never falls behind.
 
 `node scripts/changelog.mjs check` enforces the format, lints the fragments, and requires the version in `manifest.json` to be the newest entry. CI runs it on every push and pull request, and the release workflow refuses to publish without an entry.
 
@@ -199,9 +213,9 @@ Nobody writes entries by hand. Each pull request adds a fragment, `changes/<bran
 
 For Prepare release to open the pull request itself, allow it in Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". Otherwise it pushes the branch and links to open the pull request by hand.
 
-The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and then has Deploy site update the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json`, `updates.json` and the sheet app on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
+The workflow runs the checks, signs the build privately with Mozilla, publishes a GitHub release with the Firefox `.xpi` and the Chrome zip, and then has Deploy site update the install page, the [changelog page](https://azereki.github.io/m20-correspondence/changelog.html), `version.json` and `updates.json` on GitHub Pages. The release notes and the install page's "What's new" cover this version plus any earlier versions that never got a release of their own.
 
-Site, sheet-app and changelog changes go live without a new version: the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)) runs when they land on `main`, and you can also run it by hand. It rebuilds the site from `main` around the latest released add-on, so it skips while `main`'s version is not released yet; the Release workflow starts it once that version is published.
+Site and sheet changes don't need a release: the **Deploy site** workflow ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)) runs when they land on `main`, and you can also run it by hand. It builds the site and sheets from `main` around the latest GitHub release of the add-on, so it never waits on an extension version that hasn't been released yet, and it leaves that version's changelog entry off the site until it is.
 
 The Release workflow needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from addons.mozilla.org → Developer Hub → Manage API Keys, and GitHub Pages set to deploy from **GitHub Actions**. Once the Chrome Web Store secrets are added ([docs/chrome-web-store.md](docs/chrome-web-store.md)), it also uploads the Chrome package and submits it for review.
 

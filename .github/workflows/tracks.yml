@@ -1,0 +1,47 @@
+# Labels each pull request with the release tracks it touches (scripts/tracks.mjs has the split):
+#   extension  ships in the add-on; reaches players in the next release to Mozilla and Google
+#   site       the site and sheets; goes live when it merges (Deploy site)
+# A pull request can carry both, or neither (tests, docs, CI). The Changelog entry check uses the
+# same script to ask for the matching fragments.
+# pull_request_target gives the token write access to labels, even for pull requests from forks,
+# so this never checks out or runs the pull request's code: it runs main's script on the list of
+# file names from the API.
+name: Pull request tracks
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: tracks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make sure the labels exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create extension --color 5319e7 --description "Ships in the add-on; goes out in the next release to Mozilla and Google" --force >/dev/null
+          gh label create site --color 0e8a16 --description "Site and sheets; live when it merges" --force >/dev/null
+
+      - name: Label the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          tracks=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/tracks.mjs labels)
+          echo "Tracks: ${tracks:-none}"
+          args=()
+          for t in extension site; do
+            if grep -qx "$t" <<<"$tracks"; then args+=(--add-label "$t"); else args+=(--remove-label "$t"); fi
+          done
+          gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}"
