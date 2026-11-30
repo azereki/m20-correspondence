@@ -9,6 +9,10 @@
 <!-- If this closes an issue, copy its checklist and tick what this pull request meets, explaining anything left unticked. Otherwise list what a reviewer should check, or delete this section. -->
 - [ ] 
 
+## Changelog
+
+<!-- Name your changes/<branch-name>.md fragment (see changes/README.md), or say why players won't notice this change so the maintainer can label it no-changelog. Don't edit CHANGELOG.md or the version in manifest.json. -->
+
 ## How I checked it
 
 <!-- Commands you ran (the list in AGENTS.md, Before you open a pull request) and what you looked at. -->

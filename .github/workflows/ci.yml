@@ -1,12 +1,14 @@
 # Runs on every push and pull request: dice tests, Firefox lint, sheet and site build,
 # the character format check on the sample,
-# and the Common Changelog check (manifest.json's version must have an entry).
+# and the Common Changelog check (manifest.json's version must have an entry; changes/ fragments must be valid).
+# Prepare release dispatches it on the release branch, because pushes made by Actions don't trigger it.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -22,7 +24,7 @@ jobs:
         run: node scripts/changelog.mjs check
 
       - name: Unit tests
-        run: node --test tests/m20.test.js tests/issue-check.test.mjs
+        run: node --test tests/m20.test.js tests/issue-check.test.mjs tests/changelog.test.mjs
 
       - name: Sample character matches the format
         run: npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
