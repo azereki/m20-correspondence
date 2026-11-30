@@ -201,9 +201,9 @@
    * the Mod stamps on its replies (syncSecrets). Lines are posted through the
    * chat box inside the roll queue, so they never interleave a roll's read-back.
    * The Mod's replies are whispers reading `corr1 <secret> <kind> ...`: every
-   * one is hidden, whatever its secret, and only those that arrive after this
-   * script started and carry a current secret are forwarded as syncIncoming.
-   * Replies already in the chat when the page loaded are replays: hidden only.
+   * one is hidden, whatever its secret, and only those that arrive once the
+   * chat has settled after load and carry a current secret are forwarded as
+   * syncIncoming. Replies Roll20 replays on load are hidden only.
    */
   // The Mod takes at most 30 commands per 10 s from a player; stay under it.
   var SYNC_WINDOW_MS = 10000;
@@ -280,6 +280,8 @@
     return m ? m[1] : null;
   }
 
+  // Hides a reply-shaped message. Forwards it only once the chat has settled
+  // (see watchChat) and only if it carries a current secret.
   function checkMessage(msg) {
     if (!msg) return;
     var text = replyText(msg);
@@ -289,6 +291,7 @@
       msg.setAttribute('data-corr', '1');
     }
     if (handled.has(msg)) return;
+    if (!chatSettled) { handled.add(msg); return; } // a replay from before this page loaded
     var reply = CorrSync.parseReply(text, syncSecrets);
     if (!reply) return;
     handled.add(msg);
@@ -302,8 +305,11 @@
     Array.prototype.forEach.call(scope.querySelectorAll('.message'), checkMessage);
   }
 
+  // Looks only at what changed: the message around each added or edited node,
+  // or the messages inside an added node. Never the whole log.
   function onChatChange(mutations) {
     var seen = new Set();
+    var added = false;
     function visit(node) {
       var el = node && node.nodeType === 1 ? node : node && node.parentElement;
       if (!el) return;
@@ -312,26 +318,36 @@
       else if (node.nodeType === 1) Array.prototype.forEach.call(el.querySelectorAll('.message'), function (m) { seen.add(m); });
     }
     mutations.forEach(function (m) {
-      visit(m.target);
-      Array.prototype.forEach.call(m.addedNodes || [], visit);
+      if (m.type === 'characterData') { visit(m.target); return; }
+      Array.prototype.forEach.call(m.addedNodes || [], function (n) { added = true; visit(n); });
     });
+    if (added && !chatSettled) chatLastAdd = Date.now();
     seen.forEach(checkMessage);
   }
 
-  // Watches the chat log once it exists. Replies already there are replays
-  // from before this page loaded: they are hidden and never forwarded, so a
-  // stale ack can't confirm a newer sheet.
+  // Roll20 replays recent chat after the page loads, possibly in a stream after
+  // this script starts. Until the log has settled (watched for SETTLE_MIN_MS,
+  // and nothing added for SETTLE_QUIET_MS), every reply is treated as a replay:
+  // hidden, never forwarded, so a stale ack or resend isn't acted on.
+  var SETTLE_MIN_MS = 5000;
+  var SETTLE_QUIET_MS = 1500;
+  var chatSettled = false;
+  var chatWatchedAt = 0;
+  var chatLastAdd = 0;
+  function settleCheck() {
+    var at = Math.max(chatWatchedAt + SETTLE_MIN_MS, chatLastAdd + SETTLE_QUIET_MS);
+    if (Date.now() >= at) { chatSettled = true; return; }
+    setTimeout(settleCheck, at - Date.now());
+  }
+
   function watchChat() {
     var scope = document.getElementById('textchat') || first(SEL_LOG);
     if (!scope) { setTimeout(watchChat, 1000); return; }
-    Array.prototype.forEach.call(scope.querySelectorAll('.message'), function (msg) {
-      if (!replyText(msg)) return;
-      msg.style.display = 'none';
-      msg.setAttribute('data-corr', '1');
-      handled.add(msg);
-    });
     chatScope = scope;
+    chatWatchedAt = chatLastAdd = Date.now();
+    scanChat(scope);
     new MutationObserver(onChatChange).observe(scope, { childList: true, subtree: true, characterData: true });
+    setTimeout(settleCheck, SETTLE_MIN_MS);
     var asked;
     try { asked = api.runtime.sendMessage({ target: 'background', type: 'syncSecretsGet' }); } catch (e) { return; }
     if (!asked || typeof asked.then !== 'function') return;

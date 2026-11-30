@@ -19,6 +19,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await tick(); };
 
 // ---- A minimal DOM ----
 let observers = [];
+const work = { visited: 0 }; // elements walked by querySelectorAll
 class El {
   constructor(tag, attrs, text) {
     this.tagName = tag.toUpperCase();
@@ -72,7 +73,7 @@ class El {
   }
   closest(sel) { for (let e = this; e; e = e.parentNode) if (e.matches(sel)) return e; return null; }
   descendants() { return this.children.flatMap((c) => [c].concat(c.descendants())); }
-  querySelectorAll(sel) { return this.descendants().filter((e) => e.matches(sel)); }
+  querySelectorAll(sel) { const all = this.descendants(); work.visited += all.length; return all.filter((e) => e.matches(sel)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
   removeEventListener() {}
@@ -149,6 +150,7 @@ function load(opts) {
     content, posted, toBackground, clock,
     answerSecrets,
     async advance(ms) {
+      await flush(); // let pending observers see the current time
       const end = clock.now + ms;
       for (;;) {
         clock.timers.sort((a, b) => a.at - b.at);
@@ -165,6 +167,7 @@ function load(opts) {
     lines: () => posted.map((p) => p.text),
     incoming: () => toBackground.filter((m) => m.type === 'syncIncoming').map((m) => m.reply),
     add(text) { return content.appendChild(whisper(text)); },
+    work,
     addPlain(text) { return content.appendChild(new El('div', { class: 'message general' }, text)); },
     // Sends a message to the content script and resolves with its answer.
     send(msg) {
@@ -270,38 +273,69 @@ test('hides and forwards known-secret replies', async () => {
   const env = load({ history: ['corr1 ' + SECRET + ' ack ada'] });
   await flush();
   const old = env.content.children[0];
-  assert.strictEqual(old.style.display, 'none', 'replayed replies are hidden before the secrets arrive');
-  assert.deepStrictEqual(env.incoming(), [], 'nothing is forwarded before the secrets arrive');
+  assert.strictEqual(old.style.display, 'none', 'replies already in the chat are hidden at once');
   assert.ok(env.toBackground.some((m) => m.type === 'syncSecretsGet'), 'asks the background for secrets');
-
-  // A reply that arrives after startup but before the secrets is forwarded once they come.
-  const early = env.add('corr1 ' + SECRET + ' ack bob');
-  await flush();
-  assert.strictEqual(early.style.display, 'none');
-  assert.deepStrictEqual(env.incoming(), []);
-
   env.answerSecrets({ ok: true, secrets: [SECRET] });
   await flush();
-  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'ack', charId: 'bob' }], 'replayed replies are never forwarded');
 
+  // Roll20 streams more history in over the first seconds: replays, hidden only.
+  const streamed = [];
+  for (let t = 0; t < 6; t++) {
+    streamed.push(env.add('corr1 ' + SECRET + ' resend ada'));
+    env.addPlain('Bob: an old message ' + t);
+    await env.advance(1000);
+  }
+  assert.ok(streamed.every((m) => m.style.display === 'none'));
+  assert.deepStrictEqual(env.incoming(), [], 'neither the replayed ack nor the streamed history is forwarded');
+  // Past 5 s, but another message just arrived: settling waits 1.5 s after it.
+  const late = env.add('corr1 ' + SECRET + ' ack bob');
+  await env.advance(1499);
+  assert.deepStrictEqual(env.incoming(), [], 'still part of the stream');
+  assert.strictEqual(late.style.display, 'none');
+  await env.advance(1);
+
+  // Settled: new replies with a known secret are forwarded, once each.
   const m = env.add('corr1 ' + SECRET + ' resend ada');
   await flush();
   assert.strictEqual(m.style.display, 'none');
   assert.strictEqual(m.getAttribute('data-corr'), '1');
-  assert.deepStrictEqual(env.incoming()[1], { secret: SECRET, kind: 'resend', charId: 'ada' });
+  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'resend', charId: 'ada' }]);
 
   // A secret handed over later by the background is used from then on.
   assert.deepStrictEqual(await env.send({ type: 'syncSecrets', secrets: [SECRET, OTHER] }), { ok: true });
   env.add('corr1 ' + OTHER + ' hi 1');
   await flush();
-  assert.deepStrictEqual(env.incoming()[2], { secret: OTHER, kind: 'hi', version: '1' });
-  assert.strictEqual(env.incoming().length, 3, 'each reply is forwarded once');
+  assert.deepStrictEqual(env.incoming()[1], { secret: OTHER, kind: 'hi', version: '1' });
+  assert.strictEqual(env.incoming().length, 2, 'each reply is forwarded once');
+});
+
+test('a reply that arrives before the secrets is forwarded once they come', async () => {
+  const env = load();
+  await env.advance(5000);
+  const early = env.add('corr1 ' + SECRET + ' ack bob');
+  await flush();
+  assert.strictEqual(early.style.display, 'none');
+  assert.deepStrictEqual(env.incoming(), []);
+  env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await flush();
+  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'ack', charId: 'bob' }]);
+});
+
+test('a new message costs no scan of the whole log', async () => {
+  const env = load({ history: Array.from({ length: 300 }, (_, i) => 'old line ' + i) });
+  env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await env.advance(5000);
+  env.work.visited = 0;
+  for (let i = 0; i < 10; i++) env.add('corr1 ' + SECRET + ' ack c' + i);
+  await flush();
+  assert.strictEqual(env.incoming().length, 10);
+  assert.ok(env.work.visited < 100, 'walked ' + env.work.visited + ' elements for 10 messages in a log of 300');
 });
 
 test('ignores lines with unknown secret', async () => {
   const env = load();
   env.answerSecrets({ ok: true, secrets: [SECRET] });
-  await flush();
+  await env.advance(5000);
   const foreign = env.add('corr1 ' + OTHER + ' ack ada');
   const chat = env.addPlain('Bob: corr1 ' + SECRET + ' ack ada');
   const prose = env.addPlain('corr1 is the protocol name');
