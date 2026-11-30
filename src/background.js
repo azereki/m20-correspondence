@@ -289,13 +289,13 @@ async function syncState(req, sender) {
   if (!where || !isId(charId)) return { ok: false, error: 'No character to sync.' };
   const job = await serial(async () => {
     const sheets = await sessionGet('sync:sheets', {});
+    // Only a frame that has this character open may post its state.
     const entry = own(sheets, where) && sheets[where].charId === charId ? sheets[where] : null;
-    const st = cleanState(req.st, entry ? entry.name : '');
+    if (!entry) return null;
+    const st = cleanState(req.st, entry.name);
     if (!st) return null;
-    if (entry) {
-      entry.st = st;
-      await sessionSet('sync:sheets', sheets);
-    }
+    entry.st = st;
+    await sessionSet('sync:sheets', sheets);
     return { secret: (await playerData()).secret, st };
   });
   if (!job) return { ok: false, error: 'That state cannot be synced.' };
@@ -327,12 +327,27 @@ async function syncBye(req, sender) {
   return { ok: true };
 }
 
-async function syncStatus(req) {
+// Characters whose unsent sheet is being posted now; polls don't post it twice.
+const catchingUp = {};
+
+async function syncStatus(req, sender) {
   if (!(await getSettings()).enabled) return { ok: true, state: 'off' };
   if (!(await findRoll20Tab())) return { ok: true, state: 'no-roll20' };
   const p = await sessionGet('sync:player', null);
   const s = p && isId(req.charId) && own(p.status, req.charId) ? p.status[req.charId] : null;
   if (s && s.acked) return { ok: true, state: 'synced' };
+  // A sheet that arrived while Roll20 was closed or the bridge was off was never
+  // posted; now that a tab is here, post the copy this frame holds.
+  if (s && !s.sent && !own(catchingUp, req.charId)) {
+    const where = frameKey(sender);
+    const sheets = await sessionGet('sync:sheets', {});
+    const e = where && own(sheets, where) && sheets[where].charId === req.charId ? sheets[where] : null;
+    if (e) {
+      catchingUp[req.charId] = true;
+      postSheet(p.secret, e.charId, e.name, e.blob, e.st).catch(() => {})
+        .then(() => { delete catchingUp[req.charId]; });
+    }
+  }
   if (s && s.sent && Date.now() - s.sent >= ACK_WAIT) return { ok: true, state: 'no-mod' };
   return { ok: true, state: 'waiting' };
 }
@@ -532,6 +547,13 @@ api.tabs.onRemoved.addListener((tabId) => {
   dropFrames((k) => k.indexOf(prefix) === 0).catch(() => {});
 });
 
+const SHEET_APP = /^https:\/\/azereki\.github\.io\/m20-correspondence\//;
+// Sync and Table requests come only from the sheet app, through the bridge.
+function fromSheetApp(sender) {
+  const url = (sender && (sender.url || (sender.tab && sender.tab.url))) || '';
+  return !!(sender && sender.tab) && SHEET_APP.test(url);
+}
+
 const SYNC_TYPES = {
   syncSheet, syncState, syncBye, syncStatus,
   tableOpen, tableKeep, tablePoll, tableGet, tableClose,
@@ -545,7 +567,10 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'status') work = status();
   else if (msg.type === 'roll' || msg.type === 'emote' || msg.type === 'rollStart' || msg.type === 'rollResult') work = relay(msg.type, msg.request || {});
   else if (msg.type === 'syncIncoming') work = syncIncoming(msg.reply, sender);
-  else if (own(SYNC_TYPES, msg.type)) work = SYNC_TYPES[msg.type](msg.request || {}, sender);
+  else if (own(SYNC_TYPES, msg.type)) {
+    work = fromSheetApp(sender) ? SYNC_TYPES[msg.type](msg.request || {}, sender)
+      : Promise.resolve({ ok: false, error: 'Table sync requests come from the sheet app only.' });
+  }
   else return;
   work.then(sendResponse, (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
   return true;

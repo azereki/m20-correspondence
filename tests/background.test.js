@@ -378,3 +378,49 @@ test('the Table keeps its subscription alive and closes it', async () => {
   assert.strictEqual(env.session['sync:gm'], null);
   assert.strictEqual((await env.send('tableKeep', {})).ok, false);
 });
+
+test('sync and Table requests come from the sheet app only', async () => {
+  const env = load();
+  const r1 = await env.send('syncSheet', { char: sample, st: ST }, env.roll20());
+  const r2 = await env.send('tableOpen', {}, env.roll20());
+  const r3 = await env.send('tableOpen', {}, { tab: { id: 9, url: 'https://evil.example/m20-correspondence/' }, frameId: 0, url: 'https://evil.example/' });
+  await flush();
+  assert.deepStrictEqual([r1.ok, r2.ok, r3.ok], [false, false, false]);
+  assert.deepStrictEqual(env.posts(), []);
+  assert.strictEqual(env.session['sync:gm'], undefined);
+});
+
+test('state from a frame without that character open is not posted', async () => {
+  const env = load();
+  await env.send('syncSheet', { char: sample, st: ST });
+  await env.advance(5000);
+  await env.send('syncBye', { charId: 'sample-ada-wren' });
+  await flush();
+  env.clear();
+  assert.strictEqual((await env.send('syncState', { charId: 'sample-ada-wren', st: ST })).ok, false);
+  assert.strictEqual((await env.send('syncState', { charId: 'never-opened', st: ST }, env.frame(4))).ok, false);
+  await env.advance(5000);
+  assert.deepStrictEqual(env.lines(), []);
+});
+
+test('a sheet synced before Roll20 opened is posted once a tab appears', async () => {
+  const env = load({ noRoll20: true });
+  await env.send('syncSheet', { char: sample, st: ST });
+  await flush();
+  assert.deepStrictEqual(env.posts(), []);
+  assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'no-roll20');
+  env.tabs.push({ id: 7, url: ROLL20, title: 'Game', lastAccessed: 1 });
+  assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'waiting');
+  await flush();
+  assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'waiting');
+  await flush();
+  const posts = env.posts();
+  assert.strictEqual(posts.length, 1, 'posted once, not on every poll');
+  assert.strictEqual(posts[0].key, 'sheet:sample-ada-wren');
+  assert.ok(posts[0].lines[0].includes(' meta sample-ada-wren '));
+  // The ack clock runs from that post.
+  await env.advance(15000);
+  assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'no-mod');
+  await env.incoming({ secret: env.session['sync:player'].secret, kind: 'ack', charId: 'sample-ada-wren' });
+  assert.strictEqual((await env.send('syncStatus', { charId: 'sample-ada-wren' })).state, 'synced');
+});
