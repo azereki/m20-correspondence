@@ -388,6 +388,11 @@ button.tr.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--gold-500
 .tag { font-family: var(--font-label); font-size: 9px; letter-spacing: .1em; color: var(--gold-300); border: 1px solid var(--gold-500); border-radius: 999px; padding: 0 6px; margin-left: 6px; vertical-align: .2em; }
 .dots { display: inline-flex; gap: 4px; flex: none; align-self: center; }
 .dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--dot-empty); display: block; }
+.dots i.temp { border-radius: 2px; border: 2px dashed currentColor; color: var(--ink-900); background: var(--sel); }
+.dots.buffed { flex-wrap: wrap; justify-content: end; max-width: 50%; }
+#buffDialog { max-width: 650px; }
+#buffDialog input, #buffDialog select { max-width: 100%; }
+#buffList li { margin-bottom: 6px; }
 .dots i.on { background: var(--dot-filled); border-color: var(--dot-filled); }
 .ink .dots i { border-color: var(--gold-500); }
 .ink .dots i.on, .dots.gold i.on { background: var(--gold-300); border-color: var(--gold-300); }
@@ -794,7 +799,7 @@ button[data-tip] { cursor: pointer; }
         <div class="mastbtns">
         <details class="menu" id="charMenu">
           <summary class="pillbtn" aria-label="Characters">Characters ▾</summary>
-          <div class="menupop" id="charList"></div>
+          <div class="menupop"><button type="button" class="btn sm" id="buffMenu">Temporary buffs</button><div id="charList"></div></div>
         </details>
         <button class="pillbtn" id="jsonBtn" type="button" title="See, copy or download this character file">⤓ JSON</button>
         <button class="pillbtn" id="editBtn" type="button" aria-pressed="false" hidden>✎ Edit</button>
@@ -845,6 +850,7 @@ button[data-tip] { cursor: pointer; }
 
     <!-- TRAITS -->
     <section class="stack" data-panel="traits" role="tabpanel">
+      <div class="panel" id="activeBuffPanel" hidden><h2><span>Temporary buffs</span></h2><p id="activeBuffSummary"></p><button class="btn sm" type="button" id="manageBuffs">Manage buffs</button></div>
       <div class="panel"><h2><span>Attributes</span></h2><div class="note">Click an Attribute and an Ability to load a roll.</div><div class="cols3" id="attributes"></div></div>
       <div class="panel"><h2><span>Abilities</span></h2><div class="cols3" id="abilities"></div></div>
       <div class="panel" id="specPanel" hidden><h2><span>Specialties</span></h2><div id="specList"></div></div>
@@ -926,6 +932,18 @@ button[data-tip] { cursor: pointer; }
     <p class="muted" style="text-align:center;margin:0">Reference notes paraphrase the M20 core rules from memory. If the book says otherwise, the book wins.</p>
   </div>
 </main>
+
+<dialog id="buffDialog" class="combat-dialog" aria-labelledby="buffTitle">
+  <div class="dialog-head"><h2 id="buffTitle">Temporary trait buffs</h2><button class="btn" id="closeBuffs" type="button">Close</button></div>
+  <p>Set one total increase per trait, up to 10 effective dots. These buffs stay in this browser for this character.</p>
+  <div id="buffList"></div>
+  <form id="buffForm">
+    <div class="console-fields"><label>Trait <select id="buffTrait" required></select></label>
+      <label>Temporary dots <input id="buffAmount" type="number" min="0" max="10" step="1" required></label>
+      <label>Source (optional) <input id="buffSource" maxlength="120" placeholder="Life magick"></label></div>
+    <p id="buffPreview" aria-live="polite"></p><button class="btn" id="buffSave">Save buff</button>
+  </form><p id="buffStatus" role="status"></p>
+</dialog>
 
 <dialog id="combatConsole" class="combat-dialog" aria-labelledby="consoleTitle">
   <div class="dialog-head"><h2 id="consoleTitle">Combat</h2><button class="btn" id="consoleClose" type="button">Close</button></div>
@@ -1207,12 +1225,101 @@ sheet: {
   document.addEventListener('click', (e) => { const d = $('themes'); if (d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('themes').open = false; $('charMenu').open = false; } });
 
-  const S = { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, sphere: 2, vulgar: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '', busy: false };
+  const S = { mode: 'pool', expression: '', attr: null, abil: null, diff: 6, spec: false, wp: false, sphere: 2, vulgar: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '', busy: false };
 
   /* ================= Traits index ================= */
-  const traits = {};
+  // One key per trait avoids overwriting another view's adjustments to other traits.
+  const buffPrefix = KEY + ':trait-buff:';
+  const buffs = new Map();
+  let buffStorageAvailable = true;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(buffPrefix)) readBuff(key, localStorage.getItem(key));
+    }
+  } catch { buffStorageAvailable = false; }
+  function readBuff(key, value) {
+    const id = key.slice(buffPrefix.length);
+    buffs.delete(id);
+    try {
+      const data = JSON.parse(value);
+      if (Number.isInteger(data?.amount) && data.amount > 0 && data.amount <= 10)
+        buffs.set(id, { amount: data.amount, source: typeof data.source === 'string' ? data.source : '' });
+    } catch { /* Ignore an unreadable entry without losing other buffs. */ }
+  }
+  const traits = Object.create(null);
   let W = [], M = [], AR = {};
-  const add = (kind, group, name, v) => { traits[kind + ':' + name] = { kind, group, name, v: num(v), spec: C.specialties[name] || '' }; return traits[kind + ':' + name]; };
+  function add(kind, group, name, value) {
+    const id = kind + ':' + name, base = num(value);
+    const temporary = clamp(buffs.get(id)?.amount || 0, 0, Math.max(0, 10 - base));
+    traits[id] = { id, kind, group, name, base, temporary, v: base + temporary, spec: C.specialties[name] || '' };
+  }
+  const ratingText = t => t.name + ': ' + t.base + ' permanent, ' + t.temporary + ' temporary, ' + t.v + ' effective';
+  const buffNote = used => [...new Set(used)].filter(t => t?.temporary).map(ratingText).join(' · ');
+  const buffDetail = used => {
+    const note = buffNote(used);
+    return note ? ' <small>' + esc(note) + '</small>' : '';
+  };
+  function buffFields() {
+    const t = traits[$('buffTrait').value], buff = buffs.get(t?.id);
+    $('buffAmount').max = t ? Math.max(0, 10 - t.base) : 0;
+    $('buffAmount').value = Math.min(buff?.amount ?? 1, +$('buffAmount').max);
+    $('buffSource').value = buff?.source || '';
+    $('buffSave').disabled = !t;
+    previewBuff();
+  }
+  function previewBuff() {
+    const t = traits[$('buffTrait').value], amount = $('buffAmount').valueAsNumber;
+    $('buffPreview').textContent = !t ? 'No Attributes or Abilities on this character.' :
+      $('buffAmount').validity.valid ? ratingText({ ...t, temporary: amount, v: t.base + amount }) :
+      'Enter a whole number from 0 to ' + $('buffAmount').max + '.';
+  }
+  function renderBuffs() {
+    const selected = $('buffTrait').value;
+    $('buffTrait').innerHTML = Object.values(traits).map(t => '<option value="' + esc(t.id) + '">' + esc(t.name + ' (' + t.group + ')') + '</option>').join('');
+    if (traits[selected]) $('buffTrait').value = selected;
+    const items = [...buffs].map(([id, buff]) => {
+      const t = traits[id];
+      const text = (t ? ratingText(t) : id.slice(id.indexOf(':') + 1) + ' (trait missing)') + (buff.source ? ' — ' + buff.source : '');
+      return { id, text };
+    });
+    $('buffList').innerHTML = items.length ? '<ul>' + items.map(({id, text}) => '<li>' + esc(text) +
+      (traits[id] ? ' <button type="button" class="btn sm" data-edit-buff="' + esc(id) + '">Adjust</button>' : '') +
+      ' <button type="button" class="btn sm" data-remove-buff="' + esc(id) + '">Remove</button></li>').join('') + '</ul>' : '';
+    $('activeBuffPanel').hidden = !items.length;
+    $('activeBuffSummary').textContent = items.map(item => item.text).join(' · ');
+    buffFields();
+  }
+  function writeBuff(id, data) {
+    if (data) buffs.set(id, data); else buffs.delete(id);
+    try {
+      if (data) localStorage.setItem(buffPrefix + id, JSON.stringify(data));
+      else localStorage.removeItem(buffPrefix + id);
+      buffStorageAvailable = true;
+    } catch { buffStorageAvailable = false; }
+    rerender();
+    $('buffStatus').textContent = buffStorageAvailable ? (data ? 'Buff saved.' : 'Buff removed.') :
+      'Session only. Browser storage is unavailable. This change will be lost when the sheet closes.';
+  }
+  $('buffMenu').onclick = $('manageBuffs').onclick = () => {
+    $('charMenu').open = false;
+    $('buffStatus').textContent = buffStorageAvailable ? '' : 'Session only. This view cannot save buffs in browser storage.';
+    renderBuffs(); $('buffDialog').showModal();
+  };
+  $('closeBuffs').onclick = () => $('buffDialog').close();
+  $('buffTrait').onchange = buffFields;
+  $('buffAmount').oninput = previewBuff;
+  $('buffForm').onsubmit = e => {
+    e.preventDefault();
+    const t = traits[$('buffTrait').value], amount = $('buffAmount').valueAsNumber;
+    if (t && Number.isInteger(amount) && amount >= 0 && amount <= 10 - t.base)
+      writeBuff(t.id, amount ? { amount, source: $('buffSource').value.trim() } : null);
+  };
+  $('buffList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.removeBuff) writeBuff(b.dataset.removeBuff, null);
+    else { $('buffTrait').value = b.dataset.editBuff; buffFields(); $('buffAmount').focus(); }
+  };
   function indexTraits() {
     for (const k in traits) delete traits[k];
     Object.entries(C.attributes).forEach(([g, o]) => Object.entries(o).forEach(([n, v]) => add('attr', g, n, v)));
@@ -1224,9 +1331,14 @@ sheet: {
   // "Dexterity + Firearms", "Strength + 1", "4" → total and the traits used
   function resolve(spec) {
     const terms = String(D(spec, '')).split('+').map((s) => s.trim()).filter(Boolean);
-    let total = 0; const used = [];
-    terms.forEach((t) => { if (/^-?\d+$/.test(t)) total += Number(t); else { const tr = find(t); total += tr ? tr.v : 0; used.push(tr || { name: t, v: 0, missing: true }); } });
-    return { total, used, ok: terms.length > 0 };
+    const used = [];
+    const values = terms.map(term => {
+      if (/^-?\d+$/.test(term)) return Number(term);
+      const trait = find(term) || { name: term, v: 0, missing: true };
+      used.push(trait);
+      return trait.v;
+    });
+    return { total: values.reduce((sum, value) => sum + value, 0), values, used, ok: terms.length > 0 };
   }
 
   /* ================= Edit helpers ================= */
@@ -1239,7 +1351,7 @@ sheet: {
   const addBtn = (list, what) => E.on ? '<button type="button" class="btn sm add" data-add="' + list + '">+ Add ' + esc(what) + '</button>' : '';
 
   function renderSheet() {
-  indexTraits();
+  indexTraits(); renderBuffs();
   /* ================= Render: header ================= */
   document.title = C.name || 'Character';
   $('name').textContent = C.name || 'Unnamed';
@@ -1249,14 +1361,17 @@ sheet: {
   $('ids').innerHTML = Object.entries(C.fields).map(([k, v]) => fieldHtml(k, v, ['fields', k])).join('');
 
   /* ================= Render: traits ================= */
-  const pickRow = (t) => '<button type="button" class="tr pick' + (t.v ? '' : ' zero') + '" data-k="' + t.kind + '" data-n="' + esc(t.name) + '"' + (tip(t.name) ? ' data-tip="' + esc(tip(t.name) + (t.spec ? '\n\nSpecialty: ' + t.spec : '')) + '"' : '') + '><span class="n">' + esc(t.name) + (t.spec ? '<em>(' + esc(t.spec) + ')</em>' : '') + '</span><span class="lead"></span>' + dots(t.v, 5) + '</button>';
+  const traitDots = t => !t.temporary || E.on ? dots(t.base, 5) :
+    '<span class="dots buffed" role="img" aria-label="' + esc(ratingText(t)) + '">' +
+    Array.from({length: Math.max(5, t.v)}, (_, i) => '<i class="' + (i < t.base ? 'on' : i < t.v ? 'temp' : '') + '"></i>').join('') + '</span>';
+  const pickRow = (t) => '<button type="button" class="tr pick' + (t.v ? '' : ' zero') + '" data-k="' + t.kind + '" data-n="' + esc(t.name) + '"' + (tip(t.name) || t.temporary ? ' data-tip="' + esc((t.temporary ? ratingText(t) + '\n' : '') + tip(t.name) + (t.spec ? '\n\nSpecialty: ' + t.spec : '')) + '"' : '') + '><span class="n">' + esc(t.name) + (t.spec ? '<em>(' + esc(t.spec) + ')</em>' : '') + '</span><span class="lead"></span>' + traitDots(t) + '</button>';
   const groupCol = (kind, g, o) => '<div><h3>' + esc(g) + '</h3>' + Object.keys(o).map((n) => pickRow(traits[kind + ':' + n])).join('') + '</div>';
   $('attributes').innerHTML = Object.entries(C.attributes).map(([g, o]) => groupCol('attr', g, o)).join('');
   $('abilities').innerHTML = Object.entries(C.abilities).map(([g, o]) => groupCol('abil', g, o)).join('');
   $('otherTraits').innerHTML = (C.otherTraits.length ? C.otherTraits.map((t, i) => E.on ? '<div class="edrow">' + pickRow(traits['abil:' + t.name]) + edc('otherTraits', i) + '</div>' : pickRow(traits['abil:' + t.name])).join('') : empty('No extra traits. Add Abilities your table uses here.')) + addBtn('otherTraits', 'trait');
   $('pools').innerHTML = C.pools.length ? C.pools.map((p, i) => {
     const r = resolve(p.pool);
-    return '<div class="pool"><span' + tipAttr(p.tip) + '>' + esc(p.pool) + ' <span class="ex">(' + r.used.map((u) => u.v).join(' + ') + ')</span></span><span class="num">' + r.total + '</span>' + (E.on ? edc('pools', i) : '<button class="btn sm" type="button" data-pool="' + i + '">Load</button>') + '</div>';
+    return '<div class="pool"><span' + tipAttr(p.tip) + '>' + esc(p.pool) + buffDetail(r.used) + ' <span class="ex">(' + r.values.join(' + ') + ')</span></span><span class="num">' + r.total + '</span>' + (E.on ? edc('pools', i) : '<button class="btn sm" type="button" data-pool="' + i + '">Load</button>') + '</div>';
   }).join('') : empty();
   $('pools').innerHTML += addBtn('pools', 'pool');
   $('freebies').textContent = C.freebieNote || '';
@@ -1289,12 +1404,12 @@ sheet: {
   $('armor').innerHTML = '<div class="pool"><span>' + esc(AR.class || 'None') + '</span><span class="muted">Rating ' + num(AR.rating) + ' · Penalty ' + num(AR.penalty) + '</span><span></span></div>';
   $('weapons').innerHTML = W.length ? '<table><thead><tr><th>Weapon</th><th>Attack</th><th class="num">Diff</th><th>Damage</th><th class="num">Range</th><th class="num">Rate</th><th class="num">Clip</th><th>Conceal</th><th></th></tr></thead><tbody>' + W.map((w, i) => {
     const a = resolve(w.attack), d = resolve(w.damage);
-    return '<tr><td' + tipAttr(w.note) + '><b>' + esc(w.name) + '</b></td><td>' + esc(w.attack || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(w.difficulty, 6)) + '</td><td>' + (d.ok ? esc(w.damage) + ' ' + esc(w.damageType || '') + ' <span class="muted">(' + d.total + ')</span>' : '<span class="muted">—</span>') + '</td><td class="num">' + esc(w.range || '—') + '</td><td class="num">' + esc(w.rate || '—') + '</td><td class="num">' + esc(w.clip || '—') + '</td><td>' + esc(w.conceal || '—') + '</td><td class="act">' + (E.on ? edc('weapons', i) : '<button class="btn sm" type="button" data-atk="' + i + '"' + (a.ok ? '' : ' disabled') + '>Attack</button> <button class="btn sm" type="button" data-dmg="' + i + '"' + (d.ok ? '' : ' disabled title="Add this weapon’s damage to the character file"') + '>Damage</button>') + '</td></tr>';
+    return '<tr><td' + tipAttr(w.note) + '><b>' + esc(w.name) + '</b></td><td>' + esc(w.attack || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' + buffDetail(a.used) : '') + '</td><td class="num">' + esc(D(w.difficulty, 6)) + '</td><td>' + (d.ok ? esc(w.damage) + ' ' + esc(w.damageType || '') + ' <span class="muted">(' + d.total + ')</span>' + buffDetail(d.used) : '<span class="muted">—</span>') + '</td><td class="num">' + esc(w.range || '—') + '</td><td class="num">' + esc(w.rate || '—') + '</td><td class="num">' + esc(w.clip || '—') + '</td><td>' + esc(w.conceal || '—') + '</td><td class="act">' + (E.on ? edc('weapons', i) : '<button class="btn sm" type="button" data-atk="' + i + '"' + (a.ok ? '' : ' disabled') + '>Attack</button> <button class="btn sm" type="button" data-dmg="' + i + '"' + (d.ok ? '' : ' disabled title="Add this weapon’s damage to the character file"') + '>Damage</button>') + '</td></tr>';
   }).join('') + '</tbody></table>' : empty('No weapons.');
   $('weapons').innerHTML += addBtn('weapons', 'weapon');
   $('maneuvers').innerHTML = M.length ? '<table><thead><tr><th>Maneuver</th><th>Roll</th><th class="num">Diff</th><th>Damage / Effect</th><th></th></tr></thead><tbody>' + M.map((m, i) => {
     const a = resolve(m.roll), d = resolve(m.damage);
-    return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.roll || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' : '') + '</td><td class="num">' + esc(D(m.difficulty, 6)) + '</td><td>' + esc([m.damage, m.effect].filter(Boolean).join(' · ') || '—') + '</td><td class="act">' + (E.on ? edc('maneuvers', i) : '<button class="btn sm" type="button" data-man="' + i + '"' + (a.ok ? '' : ' disabled') + '>Load</button>' + (d.ok ? ' <button class="btn sm" type="button" data-mdmg="' + i + '">Damage</button>' : '')) + '</td></tr>';
+    return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.roll || '—') + (a.ok ? ' <span class="muted">(' + a.total + ')</span>' + buffDetail(a.used) : '') + '</td><td class="num">' + esc(D(m.difficulty, 6)) + '</td><td>' + esc([m.damage, m.effect].filter(Boolean).join(' · ') || '—') + buffDetail(d.used) + '</td><td class="act">' + (E.on ? edc('maneuvers', i) : '<button class="btn sm" type="button" data-man="' + i + '"' + (a.ok ? '' : ' disabled') + '>Load</button>' + (d.ok ? ' <button class="btn sm" type="button" data-mdmg="' + i + '">Damage</button>' : '')) + '</td></tr>';
   }).join('') + '</tbody></table>' : empty('No maneuvers recorded.');
   $('maneuvers').innerHTML += addBtn('maneuvers', 'maneuver');
 
@@ -1402,9 +1517,13 @@ sheet: {
   function renderQuick() {
     const w = wound(); const rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0));
     $('initEx').textContent = '(Dexterity ' + val('Dexterity') + ' + Wits ' + val('Wits') + (w.pen ? ' ' + w.pen : '') + ' + 1 die)';
+    const initBuff = buffNote([find('Dexterity'), find('Wits')]);
+    if (initBuff) $('initEx').textContent += ' · ' + initBuff;
     $('initNum').textContent = rating;
     const soak = val('Stamina') + num(AR.rating);
     $('soakEx').textContent = '(Stamina ' + val('Stamina') + (num(AR.rating) ? ' + armor ' + num(AR.rating) : '') + ')';
+    const soakBuff = buffNote([find('Stamina')]);
+    if (soakBuff) $('soakEx').textContent += ' · ' + soakBuff;
     $('soakNum').textContent = soak;
   }
 
@@ -1412,26 +1531,36 @@ sheet: {
   function compute() {
     const w = wound();
     const o = { type: S.mode, pen: w.pen, incap: w.pen === null, notes: [], diff: S.diff, label: '', base: 0, penApplies: true };
+    let used = [];
     if (S.mode === 'magick') {
       o.base = C.arete;
       const net = clamp(S.mod - S.q, -3, 3);
       o.diff = clamp(S.sphere + (S.vulgar ? 4 : 3) + net, 3, 10);
       o.label = S.rote ? S.rote + ' (' + (S.vulgar ? 'vulgar' : 'coincidental') + ')' : 'Arete: ' + (S.vulgar ? 'vulgar' : 'coincidental') + ' magick, Sphere ' + S.sphere;
     } else if (S.mode === 'damage') {
-      o.base = (S.dmg ? S.dmg.base : 0) + S.extra; o.label = 'Damage: ' + (S.dmg ? S.dmg.label : ''); o.penApplies = false;
+      const damage = resolve(S.dmg?.expression);
+      used = damage.used;
+      o.base = damage.total + S.extra; o.label = 'Damage: ' + (S.dmg ? S.dmg.label : ''); o.penApplies = false;
     } else if (S.mode === 'soak') {
+      used = [find('Stamina')];
       o.base = val('Stamina') + num(AR.rating); o.label = 'Soak'; o.penApplies = false;
     } else if (S.mode === 'initiative') {
+      used = [find('Dexterity'), find('Wits')];
       o.rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0)); o.base = 1; o.label = 'Initiative'; o.penApplies = false;
     } else {
       const a = S.attr, b = S.abil; let mod = 0;
-      o.base = (a ? a.v : 0) + (b ? b.v : 0) + S.combatBonus;
-      o.label = (S.combatName ? S.combatName + ': ' : '') + [a && a.name, b && b.name].filter(Boolean).join(' + ') + (S.combatBonus ? ' +' + S.combatBonus : '');
-      if (b && b.v === 0 && b.group === 'Skills') { mod = 1; o.notes.push('untrained Skill +1'); }
-      if (b && b.v === 0 && b.group === 'Knowledges') o.notes.push('untrained Knowledge: usually no roll allowed');
+      const expression = S.expression ? resolve(S.expression) : null;
+      used = expression ? expression.used : [a, b];
+      o.base = (expression ? expression.total : (a?.v || 0) + (b?.v || 0)) + S.combatBonus;
+      o.label = (S.combatName ? S.combatName + ': ' : '') + (S.expression || [a && a.name, b && b.name].filter(Boolean).join(' + ')) + (S.combatBonus ? ' +' + S.combatBonus : '');
+      if (b && b.base === 0 && b.group === 'Skills') { mod = 1; o.notes.push('untrained Skill +1'); }
+      if (b && b.base === 0 && b.group === 'Knowledges') o.notes.push('untrained Knowledge: usually no roll allowed');
       o.diff = clamp(S.diff + mod, 2, 10);
     }
     o.pool = o.incap && S.mode !== 'soak' ? 0 : Math.max(0, o.base + (o.penApplies ? (o.pen || 0) : 0));
+    o.overLimit = o.pool > 30;
+    o.pool = Math.min(o.pool, 30); // Match the structured Roll20 command's pool limit.
+    o.buffNote = buffNote(used);
     return o;
   }
   const setOn = (id, on) => { $(id).classList.toggle('on', !!on); $(id).setAttribute('aria-pressed', !!on); };
@@ -1441,15 +1570,20 @@ sheet: {
     document.querySelectorAll('button.pick').forEach((el) => { const t = traits[el.dataset.k + ':' + el.dataset.n]; el.classList.toggle('sel', S.mode === 'pool' && (t === S.attr || t === S.abil)); });
     $('areteRow').classList.toggle('sel', S.mode === 'magick');
     const m = S.mode;
-    $('plus').hidden = m === 'soak';
+    const fullExpression = m === 'pool' && S.expression && S.expression !== [S.attr?.name, S.abil?.name].filter(Boolean).join(' + ');
+    $('plus').hidden = m === 'soak' || !!fullExpression;
     if (m === 'magick') { chip($('chipA'), 'Arete ' + C.arete, true); chip($('chipB'), S.rote || 'magick', true); }
-    else if (m === 'damage') { chip($('chipA'), S.dmg ? S.dmg.label + ' ' + S.dmg.base : 'Damage', true); chip($('chipB'), S.extra + ' extra', S.extra > 0); }
+    else if (m === 'damage') { chip($('chipA'), S.dmg ? S.dmg.label + ' ' + (c.base - S.extra) : 'Damage', true); chip($('chipB'), S.extra + ' extra', S.extra > 0); }
     else if (m === 'soak') { chip($('chipA'), 'Stamina ' + val('Stamina') + (num(AR.rating) ? ' + armor ' + num(AR.rating) : ''), true); $('chipB').textContent = ''; $('chipB').classList.remove('f'); }
     else if (m === 'initiative') { chip($('chipA'), 'Dexterity + Wits ' + c.rating, true); chip($('chipB'), '1 die', true); }
+    else if (fullExpression) {
+      chip($('chipA'), S.expression, true); chip($('chipB'), '', false);
+    }
     else { chip($('chipA'), S.attr ? S.attr.name + ' ' + S.attr.v : 'Attribute', !!S.attr); chip($('chipB'), S.abil ? S.abil.name + ' ' + S.abil.v + (S.abil.spec ? ' (' + S.abil.spec + ')' : '') : 'Ability', !!S.abil); }
-    $('chipB').hidden = m === 'soak';
+    $('chipB').hidden = m === 'soak' || !!fullExpression;
     $('penNote').textContent = S.mode === 'pool' && S.combatBonus ? '+' + S.combatBonus + ' accuracy' : '';
     $('penNote').textContent += (S.mode === 'pool' && S.combatBonus && (c.incap || (c.pen && c.penApplies)) ? ' · ' : '') + (c.incap && m !== 'soak' ? 'Incapacitated' : c.pen && c.penApplies ? 'wounded ' + c.pen : '');
+    if (c.buffNote) $('penNote').textContent += ($('penNote').textContent ? ' · ' : '') + c.buffNote;
     $('poolNum').textContent = m === 'initiative' ? c.rating : c.pool;
     $('poolUnit').textContent = m === 'initiative' ? '+ 1 die' : 'dice';
     $('diffLine').hidden = m === 'magick' || m === 'initiative';
@@ -1469,6 +1603,7 @@ sheet: {
     setOn('gm', P.gm);
     const ready = m === 'initiative' ? !c.incap : c.pool >= 1;
     $('rollBtn').disabled = S.busy || !ready;
+    if (c.overLimit) $('penNote').textContent += ' · Maximum roll is 30 dice.';
     $('rollBtn').textContent = S.busy ? 'Rolling…' : m === 'initiative' ? 'Roll initiative' : 'Roll ' + c.pool;
     $('tray').classList.toggle('min', P.min); document.body.classList.toggle('tray-min', P.min);
     $('minBtn').textContent = P.min ? 'Show' : 'Hide'; $('minBtn').setAttribute('aria-expanded', !P.min);
@@ -1477,7 +1612,7 @@ sheet: {
   const open = () => { if (P.min) { P.min = false; save(); } };
   function loadPool(spec, diff) {
     const r = resolve(spec); const a = r.used.find((t) => t.kind === 'attr') || null; const b = r.used.find((t) => t.kind === 'abil') || null;
-    Object.assign(S, { mode: 'pool', attr: a, abil: b, diff: diff || 6, rote: null, combatBonus: 0, combatName: '', spec: !!(b && b.spec) });
+    Object.assign(S, { mode: 'pool', expression: spec, attr: a, abil: b, diff: diff || 6, rote: null, combatBonus: 0, combatName: '', spec: !!(b && b.spec) });
     open(); update();
   }
   // Chart modifiers are relative to the normal difficulty of 6. Special
@@ -1504,7 +1639,7 @@ sheet: {
   ];
   function renderCombatActions() { $('combatActionsList').innerHTML = ['Close combat', 'Ranged combat'].map((group) =>
     '<h3>' + group + '</h3><div class="scroll"><table><thead><tr><th>Action</th><th>Traits</th><th>Accuracy</th><th>Difficulty</th><th>Damage / effect</th><th></th></tr></thead><tbody>' +
-    combatActions.map((a, i) => a[0] !== group ? '' : '<tr><td>' + esc(a[1]) + '</td><td>' + esc(a[2]) + '</td><td>' + esc(a[5]) + '</td><td>' + esc(a[7]) + '</td><td>' + esc(a[6]) + '</td><td class="act"><button class="btn sm" type="button" data-action="' + i + '"' + (a[8] ? ' disabled title="Resolve this action manually"' : resolve(a[2]).used.some((t) => t.missing) ? ' disabled title="Add the missing trait to the character file"' : '') + '>Load</button></td></tr>').join('') + '</tbody></table></div>'
+    combatActions.map((a, i) => a[0] !== group ? '' : '<tr><td>' + esc(a[1]) + '</td><td>' + esc(a[2]) + buffDetail(resolve(a[2]).used) + '</td><td>' + esc(a[5]) + '</td><td>' + esc(a[7]) + '</td><td>' + esc(a[6]) + '</td><td class="act"><button class="btn sm" type="button" data-action="' + i + '"' + (a[8] ? ' disabled title="Resolve this action manually"' : resolve(a[2]).used.some((t) => t.missing) ? ' disabled title="Add the missing trait to the character file"' : '') + '>Load</button></td></tr>').join('') + '</tbody></table></div>'
   ).join(''); }
   $('combatActionsBtn').onclick = () => { renderConsole(); $('combatConsole').showModal(); };
   $('closeCombatActions').onclick = () => $('combatActions').close();
@@ -1523,7 +1658,7 @@ sheet: {
       const t = traits[b.dataset.k + ':' + b.dataset.n];
       if (S.mode !== 'pool') Object.assign(S, { mode: 'pool', rote: null, diff: 6 });
       if (S.combatName) S.diff = 6;
-      S.combatBonus = 0; S.combatName = '';
+      S.expression = ''; S.combatBonus = 0; S.combatName = '';
       if (t.kind === 'attr') S.attr = S.attr === t ? null : t; else { S.abil = S.abil === t ? null : t; S.spec = !!(S.abil && S.abil.spec); }
       open(); update(); return;
     }
@@ -1534,7 +1669,7 @@ sheet: {
     else if (d.rote !== undefined) { const r = C.rotes[+d.rote]; Object.assign(S, { mode: 'magick', rote: r.name, sphere: clamp(num(r.highest) || 1, 1, 5), vulgar: r.type === 'vulgar', mod: 0, q: 0 }); open(); update(); }
     else if (d.atk !== undefined) { const w = W[+d.atk]; loadPool(w.attack, num(D(w.difficulty, 6))); }
     else if (d.man !== undefined) { const m2 = M[+d.man]; loadPool(m2.roll, num(D(m2.difficulty, 6))); }
-    else if (d.dmg !== undefined || d.mdmg !== undefined) { const w = d.dmg !== undefined ? W[+d.dmg] : M[+d.mdmg]; Object.assign(S, { mode: 'damage', dmg: { label: w.name, base: resolve(w.damage).total }, extra: 0, diff: 6 }); open(); update(); }
+    else if (d.dmg !== undefined || d.mdmg !== undefined) { const w = d.dmg !== undefined ? W[+d.dmg] : M[+d.mdmg]; Object.assign(S, { mode: 'damage', dmg: { label: w.name, expression: w.damage }, extra: 0, diff: 6 }); open(); update(); }
   });
   $('areteRow').addEventListener('click', () => { S.mode = S.mode === 'magick' ? 'pool' : 'magick'; S.rote = null; open(); update(); });
   $('initBtn').onclick = () => { S.mode = 'initiative'; open(); update(); };
@@ -1550,7 +1685,7 @@ sheet: {
   $('spec').onclick = () => { S.spec = !S.spec; update(); };
   $('wpBtn').onclick = () => { S.wp = !S.wp; update(); };
   $('gm').onclick = () => { P.gm = !P.gm; save(); update(); };
-  $('clear').onclick = () => { Object.assign(S, { mode: 'pool', attr: null, abil: null, diff: 6, spec: false, wp: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '' }); update(); };
+  $('clear').onclick = () => { Object.assign(S, { mode: 'pool', expression: '', attr: null, abil: null, diff: 6, spec: false, wp: false, mod: 0, q: 0, rote: null, dmg: null, extra: 0, combatBonus: 0, combatName: '' }); update(); };
   $('minBtn').onclick = () => { P.min = !P.min; save(); update(); };
 
   /* ================= Combat console ================= */
@@ -1575,6 +1710,11 @@ sheet: {
   }, true);
   $('combatConsole').addEventListener('change', e => { if (!consoleOwner) { e.stopImmediatePropagation(); renderConsole(); controlMessage(); } }, true);
   window.addEventListener('storage', e => {
+    if (e.key === null || e.key.startsWith(buffPrefix)) {
+      if (e.key === null) buffs.clear(); else readBuff(e.key, e.newValue);
+      rerender();
+      if ($('combatActions').open) renderCombatActions();
+    }
     if (e.key === PLAN_KEY && !consoleOwner && e.newValue) { try { turnPlan = JSON.parse(e.newValue); renderConsole(); } catch (err) {} }
     if (APP && e.key === LIB + APP.id && e.newValue && !consoleBusy) { try { C = JSON.parse(e.newValue); normalize(); rerender(); if ($('combatConsole').open) renderConsole(); } catch (err) {} }
   });
@@ -1631,29 +1771,30 @@ sheet: {
   }
   const pendingAction = a => ['sending', 'pending', 'uncertain'].includes(a.status);
   const editableAction = a => ['ready', 'reserved'].includes(a.status);
-  function actionPool(a) {
-    if (!editableAction(a)) return a.fullPool;
-    const r = resolve(a.expression); return r.total;
-  }
   function renderConsole() {
     if (consoleOwner) prepareWeapons();
     controlMessage();
-    turnPlan.actions.forEach(a => { if (editableAction(a)) a.fullPool = actionPool(a); });
+    turnPlan.actions.forEach(a => {
+      if (!editableAction(a)) return;
+      const pool = resolve(a.expression);
+      a.fullPool = pool.total;
+      a.buffNote = buffNote(pool.used);
+    });
     const budget = CombatModel.budget(turnPlan.actions, wound().pen, turnPlan.adjustment);
     $('consoleBudget').textContent = budget.allocated + ' allocated / ' + budget.effective + ' suggested' + (budget.over ? ': ' + budget.over + ' over.' : '.');
     $('consoleBudget').classList.toggle('console-warning', budget.over > 0);
     $('consoleBudgetAdjustment').value = turnPlan.adjustment;
     $('consoleBudgetNote').value = turnPlan.note;
-    $('consoleHistory').innerHTML = (turnPlan.history || []).map(turn => '<details><summary>Turn ' + esc(turn.id.slice(0,8)) + '</summary>' + turn.actions.map(a => '<p>' + esc(a.name) + ' · ' + esc(a.status) + ' · ' + esc(a.result?.text || 'No result') + (a.request ? ' · ' + a.request.pool + ' dice · difficulty ' + esc(a.request.difficulty ?? '—') : '') + '</p>').join('') + '</details>').join('') || 'No earlier turns.';
+    $('consoleHistory').innerHTML = (turnPlan.history || []).map(turn => '<details><summary>Turn ' + esc(turn.id.slice(0,8)) + '</summary>' + turn.actions.map(a => '<p>' + esc(a.name) + ' · ' + esc(a.status) + ' · ' + esc(a.result?.text || 'No result') + (a.request ? ' · ' + a.request.pool + ' dice · difficulty ' + esc(a.request.difficulty ?? '—') + (a.buffNote ? ' · ' + esc(a.buffNote) : '') : '') + '</p>').join('') + '</details>').join('') || 'No earlier turns.';
     $('consolePlan').innerHTML = turnPlan.actions.map(a => {
       const edit = editableAction(a), count = a.kind === 'initiative' ? 1 : a.request ? a.request.pool : CombatModel.dice(a, wound().pen);
       return '<article class="console-action" data-action-id="' + esc(a.id) + '"><b>' + esc(a.name) + '</b> · ' + esc(a.status) +
-        '<div>' + esc(a.expression || 'No roll') + (a.expression ? ' = ' + a.fullPool + (a.quick || a.exceptional ? ' · wounds ' + (wound().pen ?? 'incapacitated') + ' · adjustment ' + (a.adjustment || 0) : '') : '') + '</div>' +
+        '<div>' + esc(a.expression || 'No roll') + (a.expression ? ' = ' + a.fullPool + (edit && (a.quick || a.exceptional) ? ' · wounds ' + (wound().pen ?? 'incapacitated') + ' · adjustment ' + (a.adjustment || 0) : '') : '') + (a.buffNote ? ' · ' + esc(a.buffNote) : '') + '</div>' +
         '<div class="console-fields"><label>Allocated <input type="number" data-field="allocation" value="' + a.allocation + '"' + (!edit || !CombatModel.ordinary(a) ? ' disabled' : '') + '></label>' +
         '<label>Difficulty <input type="number" min="2" max="10" data-field="difficulty" value="' + esc(a.difficulty ?? '') + '"' + (!edit || count === null || a.kind === 'initiative' ? ' disabled' : '') + '></label>' +
         '<label>Timing <input data-field="timing" value="' + esc(a.timing) + '"' + (!edit ? ' disabled' : '') + '></label></div>' +
         '<div>Actual dice: ' + (count === null ? '—' : count) + ' · Ammunition: ' + esc(a.ammoCost ?? 'untracked') + ' · Difficulty source: ' + esc(a.difficultySource) + '</div>' +
-        '<p class="note">' + esc(a.note || '') + ' Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) + '. Tracker updates are not included.' : '') + '</p>' +
+        '<p class="note">' + esc(a.note || '') + ' Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + (a.request?.rating ?? Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0))) + '. Tracker updates are not included.' : '') + '</p>' +
         (edit ? '<label><input type="checkbox" data-field="exceptional"' + (a.exceptional ? ' checked' : '') + '> Separate allowance</label> <details><summary>Adjust dice / notes</summary>' + (CombatModel.ordinary(a) ? '<span class="note">Change Allocated to adjust this roll’s dice.</span>' : '<input aria-label="Dice adjustment" type="number" data-field="adjustment" value="' + a.adjustment + '">') + '<input data-field="note" value="' + esc(a.note) + '" aria-label="Circumstance note"></details><button class="btn" data-console-act="cancel">Cancel</button>' : '') +
         (edit ? '<div class="console-fields"><label><input type="checkbox" data-field="specialty"' + (a.specialty ? ' checked' : '') + '> Specialty</label>' +
           (a.weaponId && a.kind === 'attack' ? '<label>Ammo cost <input type="number" min="0" data-field="ammoCost" value="' + esc(a.ammoCost ?? '') + '"></label><button class="btn" data-console-act="default">Save as weapon default</button>' : '') +
@@ -1782,9 +1923,12 @@ sheet: {
       }
       a.status = 'resolved'; a.result = {text:'Reload completed.'}; savePlan(); return;
     }
-    a.fullPool = actionPool(a);
+    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
+    const pool = resolve(a.expression);
+    a.fullPool = pool.total;
+    a.buffNote = buffNote(pool.used);
     const dice = CombatModel.dice(a, wound().pen);
-    if (a.expression && resolve(a.expression).used.some(t => t.missing)) throw new Error('An action trait is missing.');
+    if (pool.used.some(t => t.missing)) throw new Error('An action trait is missing.');
     if (a.kind !== 'initiative' && (!Number.isInteger(dice) || dice < 1 || dice > 30)) throw new Error('Choose 1–30 whole dice.');
     if (a.kind !== 'initiative' && (!Number.isInteger(a.difficulty) || a.difficulty < 2 || a.difficulty > 10)) throw new Error('Choose difficulty 2–10.');
     if (a.kind === 'initiative' && Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)) > 30) throw new Error('Initiative rating exceeds the supported limit of 30. Adjust it before rolling.');
@@ -1796,8 +1940,7 @@ sheet: {
       a.ammoOverride = a.ammoCost > w.ammoLoaded;
     }
     if (wound().pen === null && !confirm('This character is incapacitated. Proceed under a Storyteller-approved exception?')) return;
-    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
-    a.request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:a.note || '' };
+    a.request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:[a.buffNote, a.note].filter(Boolean).join(' · ') };
     a.status = 'sending'; savePlan(); renderConsole();
     const response = await Bridge.send('rollStart', a.request, 8000);
     if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
@@ -1888,19 +2031,20 @@ sheet: {
 
   /* Same roll as a plain Roll20 command, for pasting by hand. */
   function manualCommand(r) {
-    const head = (r.whisper ? '/w gm ' : '') + '&{template:default} {{name=' + r.character + '}} {{Roll=' + r.label + '}}';
-    if (r.type === 'initiative') return head + ' {{Initiative=[[1d10+' + r.rating + ']]}}';
+    const plain = text => String(text || '').replace(/[^\p{L}\p{N} .,:;()+'’“”·–—-]/gu, ' ');
+    const head = (r.whisper ? '/w gm ' : '') + '&{template:default} {{name=' + plain(r.character) + '}} {{Roll=' + plain(r.label) + '}}';
+    if (r.type === 'initiative') return head + ' {{Initiative=[[1d10+' + r.rating + ']]}}' + (r.note ? ' {{Note=' + plain(r.note) + '}}' : '');
     const bits = [r.pool + ' dice', 'diff ' + r.difficulty];
     if (r.specialty) bits.push('specialty: 10s count twice');
     if (r.willpower) bits.push('+1 Willpower');
     const f = r.type === 'damage' || r.type === 'soak' ? '>' + r.difficulty : '>' + r.difficulty + 'f1';
-    return head + ' {{Pool=' + bits.join(' · ') + '}}' + (r.note ? ' {{Note=' + r.note + '}}' : '') + ' {{Successes=[[' + r.pool + 'd10' + f + ']]}}';
+    return head + ' {{Pool=' + bits.join(' · ') + '}}' + (r.note ? ' {{Note=' + plain(r.note) + '}}' : '') + ' {{Successes=[[' + r.pool + 'd10' + f + ']]}}';
   }
   const rollHist = [];
   function showResult(r) {
     const diff = r.meta.difficulty; const init = r.meta.type === 'initiative';
     const faces = r.dice.slice().sort((a, b) => b - a).map((d) => '<b class="' + (!init && d >= diff ? 's' : '') + (d === 10 ? ' t' : '') + (d === 1 && !init ? ' o' : '') + '">' + (+d) + '</b>').join('');
-    $('result').innerHTML = '<span class="verdict ' + esc(r.outcome) + '">' + esc(r.text) + '</span><span class="faces">' + faces + '</span><span class="lbl">' + esc(r.meta.label) + (init ? '' : ' · diff ' + (+diff)) + '</span>';
+    $('result').innerHTML = '<span class="verdict ' + esc(r.outcome) + '">' + esc(r.text) + '</span><span class="faces">' + faces + '</span><span class="lbl">' + esc(r.meta.label) + (r.meta.note ? ' · ' + esc(r.meta.note) : '') + (init ? '' : ' · diff ' + (+diff)) + '</span>';
     rollHist.unshift(r.meta.label + ': ' + r.text);
     $('hist').textContent = rollHist.slice(1, 5).map((h) => 'earlier · ' + h).join('   ');
   }
@@ -1925,7 +2069,7 @@ sheet: {
   $('rollBtn').onclick = async () => {
     const c = compute(); if (S.busy) return;
     if (S.mode !== 'initiative' && c.pool < 1) return;
-    const notes = [];
+    const notes = c.buffNote ? [c.buffNote] : [];
     if (c.pen && c.penApplies) notes.push('Wound penalty ' + c.pen);
     if (S.mode === 'magick' && S.q) notes.push('Quintessence ' + S.q + ' spent');
     if (S.mode === 'damage' && S.extra) notes.push(S.extra + ' extra from attack');

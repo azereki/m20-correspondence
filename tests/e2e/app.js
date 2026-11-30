@@ -119,6 +119,37 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await r20.evaluate(() => { window.__holdWhileHidden = false; });
     await page.bringToFront();
 
+    // A real extension posts each die to the mock Roll20 game.
+    await page.click('#charMenu summary'); await page.click('#buffMenu');
+    await page.select('#buffTrait', 'attr:Perception');
+    await page.$eval('#buffAmount', e => { e.value = '3'; });
+    await page.type('#buffSource', 'Life magick'); await page.click('#buffSave');
+    await page.click('#closeBuffs');
+    check('direct tray updates an already selected trait', await page.$eval('#poolNum', e => e.textContent) === '8');
+    await page.click('[data-pool="1"]'); // Perception 3 + temporary 3 + Awareness 3
+    await page.click('#rollBtn');
+    await page.waitForFunction(() => document.querySelector('#result .lbl')?.textContent.includes('3 temporary'));
+    const posted = await r20.evaluate(() => __posted.filter(s => s.includes('{{Dice=')).at(-1));
+    check('buffed saved pool posts nine individual dice and its breakdown',
+      (posted.match(/\[\[1d10/g) || []).length === 9 && posted.includes('9 dice') &&
+      posted.includes('Perception: 3 permanent, 3 temporary, 6 effective'));
+    await page.click('#jsonBtn');
+    const exported = await page.$eval('#dataText', e => JSON.parse(e.value));
+    check('buffed JSON keeps permanent traits and XP', exported.attributes.Mental.Perception === 3 &&
+      JSON.stringify(exported.experience) === JSON.stringify(shown.v.experience) && !JSON.stringify(exported).includes('Life magick'));
+    await page.click('#dataDlg button[value="cancel"]');
+    await lib.bringToFront(); await lib.goto('about:blank');
+    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify({...exported, id:'buff-import-copy'})).toString('base64url'));
+    await lib.click('#yes'); await lib.waitForSelector('.card[data-id="buff-import-copy"]');
+    await page.bringToFront();
+    const sheetUrl = page.url();
+    await page.goto(BASE + 'sheet.html?id=buff-import-copy');
+    check('imported character with new ID starts at permanent rating', await page.$eval('#activeBuffPanel', e => e.hidden));
+    await page.goto(sheetUrl);
+    check('switching back restores the original buff', await page.$eval('#activeBuffSummary', e => e.textContent.includes('Life magick')));
+    await page.click('#manageBuffs'); await page.click('[data-remove-buff="attr:Perception"]'); await page.click('#closeBuffs');
+    check('removing the buff restores permanent dots', await page.$$eval('button[data-n="Perception"] .dots .on', els => els.length) === 3);
+
     // Editing.
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')));
     await page.click('#editBtn'); await sleep(100);
