@@ -66,7 +66,7 @@ The approved mockups are in the brainstorm session (Modern Tarot is option B, Aw
 ### Housekeeping
 
 - Fix `.fields .hint`, which uses the undefined `--font-body`.
-- Bump the version to 0.6.0 (0.5.0 is already released) and add a CHANGELOG entry and README lines.
+- Bump the patch version to 0.5.1 and add a CHANGELOG entry and README lines.
 - Rebuild `sheet/dist/sample-ada-wren.html`.
 - Run the CI checks and the e2e tests, since the engine and the sheet app change.
 
