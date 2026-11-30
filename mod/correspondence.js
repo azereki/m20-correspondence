@@ -116,8 +116,16 @@
     sendChat('Correspondence', '/w "' + name + '" ' + text, null, { noarchive: true });
   }
 
+  // Player-bound replies go by display name (names can be faked, so nothing
+  // but ack, resend and denied is ever sent this way).
   function reply(playerId, secret, rest) {
     whisper(playerId, 'corr1 ' + secret + ' ' + rest);
+  }
+
+  // GM-bound replies go to /w gm, which only GMs receive; a player cannot
+  // intercept them by choosing a look-alike display name.
+  function replyGm(secret, rest) {
+    sendChat('Correspondence', '/w gm corr1 ' + secret + ' ' + rest, null, { noarchive: true });
   }
 
   function liveSubs() {
@@ -130,17 +138,23 @@
     return out;
   }
 
+  // A row line must stay within MAX_LINE once 'corr1 <secret> ' is prepended,
+  // or the extension drops it. Shorten the player name, then the name, to fit.
   function rowText(playerId, charId, rec) {
-    var json = JSON.stringify({
-      name: rec.name, player: rec.player, st: rec.st, updated: rec.updated, open: rec.open
-    });
-    return 'row ' + enc(playerId) + ' ' + charId + ' ' + enc(json);
+    var name = rec.name;
+    var player = clip(rec.player, NAME_MAX);
+    for (;;) {
+      var json = JSON.stringify({ name: name, player: player, st: rec.st, updated: rec.updated, open: rec.open });
+      var text = 'row ' + enc(playerId) + ' ' + charId + ' ' + enc(json);
+      if (text.length + 6 + 32 + 1 <= MAX_LINE || (!player && !name)) return text;
+      if (player) player = clip(player, Math.max(0, player.length - 5));
+      else name = clip(name, Math.max(0, name.length - 5));
+    }
   }
 
   function pushRow(playerId, charId, rec) {
-    liveSubs().forEach(function (gm) {
-      reply(gm, subs[gm].secret, rowText(playerId, charId, rec));
-    });
+    var text = rowText(playerId, charId, rec);
+    liveSubs().forEach(function (gm) { replyGm(subs[gm].secret, text); });
   }
 
   function limited(playerId) {
@@ -244,11 +258,11 @@
   }
 
   function sendTable(gm, secret) {
-    reply(gm, secret, 'hi ' + MOD_VERSION);
+    replyGm(secret, 'hi ' + MOD_VERSION);
     var s = store();
     Object.keys(s.chars).forEach(function (pid) {
       Object.keys(s.chars[pid]).forEach(function (cid) {
-        reply(gm, secret, rowText(pid, cid, s.chars[pid][cid]));
+        replyGm(secret, rowText(pid, cid, s.chars[pid][cid]));
       });
     });
   }
@@ -281,7 +295,7 @@
         if (!rec.blob) return;
         var n = Math.ceil(rec.blob.length / PIECE);
         for (var i = 0; i < n; i++) {
-          reply(playerId, secret, 'sheet ' + enc(target) + ' ' + charId + ' ' + (i + 1) + '/' + n + ' ' +
+          replyGm(secret, 'sheet ' + enc(target) + ' ' + charId + ' ' + (i + 1) + '/' + n + ' ' +
             rec.blob.slice(i * PIECE, (i + 1) * PIECE));
         }
       } else if (verb === 'resend') {
@@ -291,7 +305,7 @@
         if (!Object.keys(chars).length) delete store().chars[target];
         delete pending[target + '|' + charId];
         var gone = 'gone ' + enc(target) + ' ' + charId;
-        liveSubs().forEach(function (gm) { reply(gm, subs[gm].secret, gone); });
+        liveSubs().forEach(function (gm) { replyGm(subs[gm].secret, gone); });
       }
     }
   }

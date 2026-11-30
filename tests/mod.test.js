@@ -41,8 +41,8 @@ function load(stateObj, opts) {
     // whispers sent so far, as { to, text } with the /w prefix split off
     out() {
       return sent.map((s) => {
-        const m = /^\/w "([^"]*)" (.*)$/.exec(s.text);
-        return { to: m[1], text: m[2] };
+        const m = /^\/w (?:"([^"]*)"|(gm)) (.*)$/.exec(s.text);
+        return { to: m[2] || m[1], text: m[3] };
       });
     },
     texts(to) { return this.out().filter((o) => !to || o.to === to).map((o) => o.text); },
@@ -101,8 +101,8 @@ test('pushes row and state to subscribed GMs only', () => {
   m.send('gm1', `!corr1 gm ${GS} list`);
   m.clear();
   upload(m, 'p1', 'ada-wren', 'Ada Wren', S.split(blob(2)));
-  assert.deepStrictEqual(m.out().map((o) => o.to).sort(), ['Alice', 'Gina']);
-  const gm = m.out().find((o) => o.to === 'Gina').text;
+  assert.deepStrictEqual(m.out().map((o) => o.to).sort(), ['Alice', 'gm']);
+  const gm = m.out().find((o) => o.to === 'gm').text;
   const row = S.parseReply(gm, [GS]);
   assert.strictEqual(row.kind, 'row');
   assert.strictEqual(row.playerId, 'p1');
@@ -113,12 +113,12 @@ test('pushes row and state to subscribed GMs only', () => {
   assert.strictEqual(typeof row.row.updated, 'number');
   m.clear();
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
-  assert.deepStrictEqual(m.out().map((o) => o.to), ['Gina']);
+  assert.deepStrictEqual(m.out().map((o) => o.to), ['gm']);
   const r2 = S.parseReply(m.out()[0].text, [GS]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(r2.row.st)), { health: ST.health, wp: 5, q: 3, px: 1 });
   assert.strictEqual(r2.row.name, "Ada O'Brien");
   // gm2 never subscribed, the player is never sent rows
-  assert.ok(!m.out().some((o) => o.to === 'Gus' || o.to === 'Alice'));
+  assert.ok(!m.out().some((o) => o.to === 'Alice'));
 });
 
 test('list answers hi then one row per stored character', () => {
@@ -127,7 +127,7 @@ test('list answers hi then one row per stored character', () => {
   m.send('p2', S.playerLines.state(PS, 'bob-the-mage', ST));
   m.clear();
   m.send('gm1', `!corr1 gm ${GS} list`);
-  const r = kinds(m.texts('Gina'), GS);
+  const r = kinds(m.texts('gm'), GS);
   assert.strictEqual(r[0].kind, 'hi');
   assert.strictEqual(r[0].version, '1.0.0');
   assert.deepStrictEqual(r.slice(1).map((x) => x.kind), ['row', 'row']);
@@ -155,7 +155,7 @@ test('get replies with the stored pieces', () => {
   upload(m, 'p1', 'ada-wren', 'Ada', pieces);
   m.clear();
   m.send('gm1', S.gmLine(GS, 'get', 'p1', 'ada-wren'));
-  const r = kinds(m.texts('Gina'), GS);
+  const r = kinds(m.texts('gm'), GS);
   assert.strictEqual(r.length, 3);
   assert.deepStrictEqual(r.map((x) => [x.kind, x.playerId, x.charId, x.i, x.n]),
     [1, 2, 3].map((i) => ['sheet', 'p1', 'ada-wren', i, 3]));
@@ -191,14 +191,14 @@ test('remove deletes and sends gone; next state recreates the row', () => {
   m.clear();
   m.send('gm1', S.gmLine(GS, 'remove', 'p1', 'ada-wren'));
   assert.ok(!m.state.Correspondence.chars.p1);
-  const g = S.parseReply(m.texts('Gina')[0], [GS]);
+  const g = S.parseReply(m.texts('gm')[0], [GS]);
   assert.deepStrictEqual([g.kind, g.playerId, g.charId], ['gone', 'p1', 'ada-wren']);
   m.clear();
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
   const rec = m.state.Correspondence.chars.p1['ada-wren'];
   assert.strictEqual(rec.blob, null);
   assert.strictEqual(rec.name, "Ada O'Brien");
-  assert.strictEqual(S.parseReply(m.texts('Gina')[0], [GS]).kind, 'row');
+  assert.strictEqual(S.parseReply(m.texts('gm')[0], [GS]).kind, 'row');
 });
 
 test('bye marks open false and pushes the row', () => {
@@ -208,7 +208,7 @@ test('bye marks open false and pushes the row', () => {
   m.clear();
   m.send('p1', S.playerLines.bye(PS, 'ada-wren'));
   assert.strictEqual(m.state.Correspondence.chars.p1['ada-wren'].open, false);
-  assert.strictEqual(S.parseReply(m.texts('Gina')[0], [GS]).row.open, false);
+  assert.strictEqual(S.parseReply(m.texts('gm')[0], [GS]).row.open, false);
   // bye for an unknown character changes nothing
   m.clear();
   m.send('p1', S.playerLines.bye(PS, 'nobody'));
@@ -267,14 +267,14 @@ test('subscription expires after 75 s without keep', () => {
   m.clear();
   m.clock.t += 74000;
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
-  assert.deepStrictEqual(m.out().map((o) => o.to), ['Gina']);
+  assert.deepStrictEqual(m.out().map((o) => o.to), ['gm']);
   m.clear();
   m.clock.t += 2000; // 76 s since the last keep
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
   assert.strictEqual(m.out().length, 0);
   // a keep after expiry re-subscribes and sends the table again
   m.send('gm1', `!corr1 gm ${GS} keep`);
-  assert.strictEqual(S.parseReply(m.texts('Gina')[0], [GS]).kind, 'hi');
+  assert.strictEqual(S.parseReply(m.texts('gm')[0], [GS]).kind, 'hi');
   // bye ends it at once
   m.send('gm1', `!corr1 gm ${GS} bye`);
   m.clear();
@@ -288,9 +288,12 @@ test('each GM is answered with their own secret', () => {
   m.send('gm2', `!corr1 gm ${GS2} list`);
   m.clear();
   m.send('p1', S.playerLines.state(PS, 'ada-wren', ST));
-  assert.strictEqual(S.parseReply(m.texts('Gina')[0], [GS]).kind, 'row');
-  assert.strictEqual(S.parseReply(m.texts('Gus')[0], [GS2]).kind, 'row');
-  assert.strictEqual(S.parseReply(m.texts('Gina')[0], [GS2]), null);
+  // one /w gm whisper per subscriber, each stamped with that GM's secret
+  const t = m.texts('gm');
+  assert.strictEqual(t.length, 2);
+  assert.strictEqual(S.parseReply(t[0], [GS]).kind, 'row');
+  assert.strictEqual(S.parseReply(t[1], [GS2]).kind, 'row');
+  assert.strictEqual(S.parseReply(t[0], [GS2]), null);
 });
 
 test('whisper target strips quotes', () => {
@@ -318,7 +321,7 @@ test('state survives a reload of the script', () => {
   const b = load(saved);
   assert.strictEqual(b.state.Correspondence.chars.p1['ada-wren'].blob.length, S.split(blob(2)).join('').length);
   b.send('gm1', `!corr1 gm ${GS} list`);
-  const r = kinds(b.texts('Gina'), GS);
+  const r = kinds(b.texts('gm'), GS);
   assert.deepStrictEqual(r.map((x) => x.kind), ['hi', 'row']);
   b.clear();
   b.send('gm1', S.gmLine(GS, 'get', 'p1', 'ada-wren'));
@@ -344,7 +347,7 @@ test('fixture: lines from src/sync.js are accepted and replies parse and are saf
   }
   const player = kinds(m.texts('Alice'), PS);
   assert.deepStrictEqual(player.map((x) => [x.kind, x.charId]), [['ack', sample.id]]);
-  const gm = kinds(m.texts('Gina'), GS);
+  const gm = kinds(m.texts('gm'), GS);
   assert.deepStrictEqual(gm.map((x) => x.kind), ['row', 'row', 'row']);
   assert.strictEqual(gm[1].row.name, NASTY);
   assert.strictEqual(gm[2].row.open, false);
@@ -354,17 +357,54 @@ test('fixture: lines from src/sync.js are accepted and replies parse and are saf
   m.send('gm1', S.gmLine(GS, 'keep'));
   m.send('gm1', S.gmLine(GS, 'remove', 'p1', sample.id));
   for (const o of m.out()) assert.ok(S.isSafeLine(o.text), 'unsafe reply: ' + o.text);
-  const sheets = kinds(m.texts('Gina'), GS).filter((x) => x.kind === 'sheet');
+  const sheets = kinds(m.texts('gm'), GS).filter((x) => x.kind === 'sheet');
   assert.strictEqual(sheets.length, pieces.length);
   assert.strictEqual(sheets.map((x) => x.piece).join(''), blobStr);
-  assert.strictEqual(kinds(m.texts('Gina'), GS).pop().kind, 'gone');
+  assert.strictEqual(kinds(m.texts('gm'), GS).pop().kind, 'gone');
   assert.strictEqual(S.parseReply(m.texts('Alice')[0], [PS]).kind, 'resend');
   // a player id and a name with awkward characters survive the round trip
   const odd = load(null, { names: { 'p-odd_1': "O'Brien (GM)" } });
   odd.send('gm1', S.gmLine(GS, 'list'));
   odd.clear();
   odd.send('p-odd_1', S.playerLines.state(PS, 'ada-wren', ST));
-  const row = S.parseReply(odd.texts('Gina')[0], [GS]);
+  const row = S.parseReply(odd.texts('gm')[0], [GS]);
   assert.strictEqual(row.playerId, 'p-odd_1');
   assert.strictEqual(row.row.player, "O'Brien (GM)");
+});
+
+test('GM-bound replies are /w gm, never by display name', () => {
+  // a player who renames themselves to the GM's name gets nothing
+  const m = load(null, { names: { p2: 'Gina' } });
+  m.send('gm1', `!corr1 gm ${GS} list`);
+  upload(m, 'p1', 'ada-wren', 'Ada', S.split(blob(1)));
+  m.send('gm1', S.gmLine(GS, 'get', 'p1', 'ada-wren'));
+  m.send('gm1', S.gmLine(GS, 'remove', 'p1', 'ada-wren'));
+  const gmBound = m.sent.filter((s) => / corr1 gmsecretnumber01 /.test(s.text));
+  assert.ok(gmBound.length >= 4);
+  gmBound.forEach((s) => assert.ok(s.text.startsWith('/w gm corr1 '), s.text));
+  assert.ok(!m.sent.some((s) => s.text.startsWith('/w "Gina"')));
+  // player-bound replies still go by name
+  assert.ok(m.sent.some((s) => s.text === `/w "Alice" corr1 ${PS} ack ada-wren`));
+});
+
+test('rows with max-length non-ASCII names still fit and parse', () => {
+  const cjk = '漢'.repeat(80);
+  const m = load(null, { names: { p1: '字'.repeat(200) } });
+  m.send('gm1', S.gmLine(GS, 'list'));
+  m.clear();
+  m.send('p1', S.playerLines.state(PS, 'ada-wren', Object.assign({}, ST, { name: cjk })));
+  const text = m.out()[0].text;
+  assert.ok(S.isSafeLine(text), 'row line too long: ' + text.length);
+  const row = S.parseReply(text, [GS]);
+  assert.strictEqual(row.kind, 'row');
+  assert.ok(row.row.name.length > 0 && row.row.player.length > 0);
+  // the same fit applies when the table is listed
+  m.clear();
+  m.send('gm1', S.gmLine(GS, 'list'));
+  assert.strictEqual(S.parseReply(m.texts('gm')[1], [GS]).kind, 'row');
+  // a 32-char secret leaves less room and still fits
+  const long = 'a1'.repeat(16);
+  m.clear();
+  m.send('gm1', S.gmLine(long, 'list'));
+  assert.ok(S.parseReply(m.texts('gm')[1], [long]));
 });
