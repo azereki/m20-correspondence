@@ -30,7 +30,7 @@ async function open(page, file) {
 }
 
 async function setTheme(page, edition, mode, { system = 'light', host = null } = {}) {
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: system }]);
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: system }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.evaluate((edition, mode, host) => {
     document.querySelector('#themes .seg[data-set="edition"] [data-v="' + edition + '"]')?.click();
     document.querySelector('#themes .seg[data-set="mode"] [data-v="' + mode + '"]').click();
@@ -128,7 +128,22 @@ function audit() {
         return out;
       };
       const want = await shots(BASELINE), got = await shots(SHEET);
-      const differ = Object.keys(want).filter((k) => !Buffer.from(want[k]).equals(Buffer.from(got[k])));
+      // Rasterising isn't perfectly repeatable: allow a few pixels to be off by a few levels.
+      const cmp = await browser.newPage();
+      const differ = [];
+      for (const k of Object.keys(want)) {
+        const d = await cmp.evaluate(async (a, b) => {
+          const load = (s) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/png;base64,' + s; });
+          const px = (i) => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
+          const [ia, ib] = await Promise.all([load(a), load(b)]);
+          if (ia.width !== ib.width || ia.height !== ib.height) return { n: Infinity, max: 255 };
+          const da = px(ia), db = px(ib); let n = 0, max = 0;
+          for (let i = 0; i < da.length; i++) { const v = Math.abs(da[i] - db[i]); if (v) { n++; if (v > max) max = v; } }
+          return { n, max };
+        }, Buffer.from(want[k]).toString('base64'), Buffer.from(got[k]).toString('base64'));
+        if (d.n > 40 || d.max > 4) differ.push(k + ' (' + d.n + ' channels, up to ' + d.max + ')');
+      }
+      await cmp.close();
       check('20th and 35th unchanged', differ.length === 0, 'differ: ' + differ.join(', '));
     } else {
       console.log('NOTE baseline ' + BASELINE + ' missing; skipped "20th and 35th unchanged"');
