@@ -112,6 +112,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
 
   /* ---------- State ---------- */
+  const busy = {};
   let rows = [], mod = 'unknown', problem = '', opened = false, closed = false, armed = '';
   const keyOf = (r) => encodeURIComponent(r.playerId) + '.' + r.charId;
 
@@ -138,9 +139,14 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
     return '<span class="health" role="img" aria-label="Health">' + out + '</span>';
   }
 
+  // Redraw only when something shown has changed, so buttons keep focus and clicks land.
+  let drawn = '';
   function render() {
     const msg = message();
     $('state').innerHTML = msg; $('state').hidden = !msg;
+    const snap = JSON.stringify([msg, rows.map((r) => Object.assign({}, r, { updated: 0 })), mod, opened, armed, Object.keys(busy)]);
+    if (snap === drawn) { document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = ago(+e.dataset.t); }); return; }
+    drawn = snap;
     const showRows = !problem && opened && mod === 'ok';
     const list = showRows ? rows.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.player).localeCompare(String(b.player))) : [];
     $('rows').innerHTML = list.map((r) => {
@@ -150,9 +156,9 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
         : '<span class="muted">No state yet.</span>';
       return '<article class="char" data-key="' + esc(k) + '">' +
         '<div><h3>' + esc(r.name) + '</h3><div class="who">' + esc(r.player) + '</div></div>' +
-        '<div class="meta">updated ' + esc(ago(r.updated)) + ' ago · ' + (r.open ? 'sheet open' : 'sheet closed') + '</div>' +
+        '<div class="meta">updated <span data-t="' + esc(r.updated) + '">' + esc(ago(r.updated)) + '</span> ago · ' + (r.open ? 'sheet open' : 'sheet closed') + '</div>' +
         '<div class="stats" style="grid-column:1/-1">' + stats + '</div>' +
-        '<div class="acts"><button class="btn sm go" type="button" data-act="view">View</button><button class="btn sm" type="button" data-act="resend">Ask to resend</button>' +
+        '<div class="acts"><button class="btn sm go" type="button" data-act="view"' + (busy[k] ? ' disabled' : '') + '>' + (busy[k] ? 'Loading…' : 'View') + '</button><button class="btn sm" type="button" data-act="resend">Ask to resend</button>' +
         '<button class="btn sm warn" type="button" data-act="remove">' + (armed === k ? 'Really remove?' : 'Remove') + '</button></div>' +
         '</article>';
     }).join('');
@@ -173,6 +179,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
     if (!opened) { if (Date.now() - tried > 3000) await open(); return; } // keep trying until a Roll20 game is open
     const r = await send('tablePoll', {}, 4000);
     if (r.ok) {
+      problem = '';
       mod = r.mod || 'unknown'; rows = Array.isArray(r.rows) ? r.rows : [];
     } else if (opened) { problem = failure(r); }
     render();
@@ -188,10 +195,9 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   $('refresh').onclick = () => { if (!ext || !atLeast('0.7.0')) return; mod = 'unknown'; rows = []; flash(''); open(); };
 
   /* ---------- Row actions ---------- */
-  const busy = {};
-  async function view(r, b) {
+    async function view(r, b) {
     const k = keyOf(r);
-    if (busy[k]) return; busy[k] = true; b.disabled = true; b.textContent = 'Loading…';
+    if (busy[k]) return; busy[k] = true; render();
     try {
       const until = Date.now() + 25000; let got = null, last = null;
       while (Date.now() < until) {
@@ -206,7 +212,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
       const href = 'sheet.html?view=' + k;
       if (!window.open(href, '_blank')) flash(esc(r.name) + '’s sheet is ready. <a href="' + esc(href) + '" target="_blank">Open it</a>');
       else flash('');
-    } finally { delete busy[k]; b.disabled = false; b.textContent = 'View'; }
+    } finally { delete busy[k]; render(); }
   }
   $('rows').addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
