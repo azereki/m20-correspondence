@@ -102,6 +102,7 @@ writeFileSync(join(out, 'changelog.html'), fill(readFileSync(join(root, 'site', 
 // loads that character from the browser's library, and the library fills it in for exports.
 const sheet = join(root, 'sheet');
 copyFileSync(join(sheet, 'app', 'index.html'), join(out, 'sheets', 'index.html'));
+copyFileSync(join(sheet, 'app', 'table.html'), join(out, 'sheets', 'table.html'));
 copyFileSync(join(sheet, 'engine.html'), join(out, 'sheets', 'sheet.html'));
 copyFileSync(join(sheet, 'characters', 'sample.json'), join(out, 'sheets', 'sample.json'));
 copyFileSync(join(sheet, 'character.schema.json'), join(out, 'sheets', 'character.schema.json'));

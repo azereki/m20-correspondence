@@ -340,6 +340,15 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await lib.goto(BASE + 'sheet.html?id=nobody', { waitUntil: 'load' }); await sleep(400);
     check('unknown id returns to the library', lib.url().startsWith(BASE + '#missing=nobody') && /isn’t in this browser/.test(await lib.$eval('#flash', (e) => e.textContent)));
 
+    // The GM's Table: linked from the library; with no Mod in the mock game it says so after 15 s.
+    await lib.goto(BASE, { waitUntil: 'load' });
+    check('table link in header', (await lib.$eval('#tableLink', (a) => a.getAttribute('href'))) === 'table.html');
+    await lib.goto(BASE + 'table.html', { waitUntil: 'load' }); await sleep(1500);
+    check('table waits for the Mod', /Waiting for the Correspondence Mod/.test(await lib.$eval('#state', (e) => e.textContent)));
+    await sleep(15000);
+    check('table shows Mod missing state', /Correspondence Mod isn’t installed in this game/.test(await lib.$eval('#state', (e) => e.textContent)), await lib.$eval('#state', (e) => e.textContent));
+    await lib.goto('about:blank');
+
     check('no page errors', errors.length === 0, errors.join(' | '));
   } catch (e) {
     results.push('ERROR ' + (e && e.stack || e));
