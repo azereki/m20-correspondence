@@ -78,7 +78,10 @@ jobs:
           npx --yes web-ext@8 build --artifacts-dir build --filename "webext-$VERSION.zip" --overwrite-dest
           node scripts/package-chrome.mjs "build/webext-$VERSION.zip" "dist/correspondence-chrome-$VERSION.zip"
 
+      # A store problem (say, the previous version still in review) must not stop the release:
+      # the Chrome zip is on the GitHub release either way and can be uploaded by hand.
       - name: Submit to the Chrome Web Store
+        continue-on-error: true
         env:
           CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
           CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
