@@ -3,7 +3,7 @@
 // lines through the chat box and reading the Mod's whispers back. Runs
 // src/m20.js, src/sync.js and src/roll20.js in a vm context with a small
 // hand-rolled DOM (elements, simple selectors, MutationObserver) and a fake
-// `chrome` runtime.
+// `chrome` runtime, on a fake clock that moves only when a test advances it.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -16,7 +16,6 @@ const SECRET = 'abc123def456ghi7';
 const OTHER = 'zzz999yyy888xxx7';
 const tick = () => new Promise((r) => setImmediate(r));
 const flush = async () => { for (let i = 0; i < 20; i++) await tick(); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- A minimal DOM ----
 let observers = [];
@@ -90,8 +89,13 @@ function load(opts) {
   const box = body.appendChild(new El('div', { id: 'textchat-input' }));
   const input = box.appendChild(new El('textarea'));
   const send = box.appendChild(new El('button', { class: 'btn' }));
+  const clock = { now: 1000000000, timers: [], seq: 0 };
+  const addTimer = (fn, ms, every) => { const id = ++clock.seq; clock.timers.push({ id, fn, at: clock.now + Math.max(0, ms || 0), every }); return id; };
+  const dropTimer = (id) => { clock.timers = clock.timers.filter((t) => t.id !== id); };
+  const FakeDate = class extends Date {};
+  FakeDate.now = () => clock.now;
   const posted = [];
-  send.addEventListener('click', () => { posted.push({ text: input.value, at: Date.now() }); });
+  send.addEventListener('click', () => { posted.push({ text: input.value, at: clock.now }); });
   (opts.history || []).forEach((t) => content.appendChild(whisper(t)));
 
   const document = {
@@ -124,7 +128,9 @@ function load(opts) {
   const ctx = vm.createContext({
     window, document, chrome, MutationObserver, console, location: { pathname: '/editor/' },
     Event: class Event { constructor(type) { this.type = type; } },
-    setTimeout, clearTimeout, setInterval, clearInterval, Promise, Date, Set, Map, WeakSet,
+    setTimeout: (fn, ms) => addTimer(fn, ms, 0), clearTimeout: dropTimer,
+    setInterval: (fn, ms) => addTimer(fn, ms, ms), clearInterval: dropTimer,
+    Promise, Date: FakeDate, Set, Map, WeakSet,
     queueMicrotask
   });
   ctx.self = ctx;
@@ -140,8 +146,22 @@ function load(opts) {
   }
 
   return {
-    content, posted, toBackground,
+    content, posted, toBackground, clock,
     answerSecrets,
+    async advance(ms) {
+      const end = clock.now + ms;
+      for (;;) {
+        clock.timers.sort((a, b) => a.at - b.at);
+        const t = clock.timers[0];
+        if (!t || t.at > end) break;
+        clock.now = t.at;
+        if (t.every) t.at += t.every; else clock.timers.shift();
+        t.fn();
+        await flush();
+      }
+      clock.now = end;
+      await flush();
+    },
     lines: () => posted.map((p) => p.text),
     incoming: () => toBackground.filter((m) => m.type === 'syncIncoming').map((m) => m.reply),
     add(text) { return content.appendChild(whisper(text)); },
@@ -173,8 +193,6 @@ test('posts safe lines only', async () => {
   const r1 = await env.send({ type: 'syncPost', lines: good, key: 'sheet:ada' });
   assert.deepStrictEqual(r1, { ok: true });
   assert.deepStrictEqual(env.lines(), good);
-  // Paced: at least 400 ms between sync lines.
-  assert.ok(env.posted[1].at - env.posted[0].at >= 390, 'lines are paced');
 
   const bad = [
     ['!corr1 p ' + SECRET + ' bye ada', '/w gm <b>hi</b>'],
@@ -190,6 +208,33 @@ test('posts safe lines only', async () => {
   }
   await flush();
   assert.deepStrictEqual(env.lines(), good, 'nothing from a rejected request is posted');
+});
+
+test('paces sync lines to 25 per 10 s', async () => {
+  const env = load();
+  env.answerSecrets({ ok: true, secrets: [SECRET] });
+  const line = (n) => '!corr1 p ' + SECRET + ' sheet ada ' + n + '/30 AAAA';
+  // A typical sheet posts at once, with no timer.
+  const r1 = await env.send({ type: 'syncPost', lines: [1, 2, 3, 4, 5].map(line), key: 'sheet:ada' });
+  assert.deepStrictEqual(r1, { ok: true });
+  assert.strictEqual(env.posted.length, 5);
+  assert.ok(env.posted.every((p) => p.at === env.clock.now), 'no delay');
+  await env.advance(3000);
+  // 20 more fill the window; the 26th waits for the first 5 to drop out.
+  let done = false;
+  const all = [];
+  for (let n = 6; n <= 30; n++) all.push(line(n));
+  const r2 = env.send({ type: 'syncPost', lines: all, key: 'sheet:bob' }).then((r) => { done = true; return r; });
+  await flush();
+  assert.strictEqual(env.posted.length, 25, 'window full');
+  assert.strictEqual(done, false);
+  await env.advance(6999);
+  assert.strictEqual(env.posted.length, 25, 'still inside the window');
+  await env.advance(1);
+  assert.strictEqual(env.posted.length, 30, 'the first five dropped out at 10 s');
+  assert.strictEqual(env.posted[25].at - env.posted[0].at, 10000);
+  assert.deepStrictEqual(await r2, { ok: true });
+  assert.deepStrictEqual(env.lines(), [1, 2, 3, 4, 5].map(line).concat(all));
 });
 
 test('coalesces state behind a pending roll', async () => {
@@ -229,9 +274,15 @@ test('hides and forwards known-secret replies', async () => {
   assert.deepStrictEqual(env.incoming(), [], 'nothing is forwarded before the secrets arrive');
   assert.ok(env.toBackground.some((m) => m.type === 'syncSecretsGet'), 'asks the background for secrets');
 
+  // A reply that arrives after startup but before the secrets is forwarded once they come.
+  const early = env.add('corr1 ' + SECRET + ' ack bob');
+  await flush();
+  assert.strictEqual(early.style.display, 'none');
+  assert.deepStrictEqual(env.incoming(), []);
+
   env.answerSecrets({ ok: true, secrets: [SECRET] });
   await flush();
-  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'ack', charId: 'ada' }], 'the startup scan forwards known replies');
+  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'ack', charId: 'bob' }], 'replayed replies are never forwarded');
 
   const m = env.add('corr1 ' + SECRET + ' resend ada');
   await flush();

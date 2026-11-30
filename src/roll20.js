@@ -201,28 +201,34 @@
    * the Mod stamps on its replies (syncSecrets). Lines are posted through the
    * chat box inside the roll queue, so they never interleave a roll's read-back.
    * The Mod's replies are whispers reading `corr1 <secret> <kind> ...`: every
-   * one is hidden, whatever its secret, and only those carrying a current
-   * secret are forwarded to the background as syncIncoming.
+   * one is hidden, whatever its secret, and only those that arrive after this
+   * script started and carry a current secret are forwarded as syncIncoming.
+   * Replies already in the chat when the page loaded are replays: hidden only.
    */
-  var SYNC_GAP_MS = 400; // the Mod takes at most 30 commands per 10 s from a player
+  // The Mod takes at most 30 commands per 10 s from a player; stay under it.
+  var SYNC_WINDOW_MS = 10000;
+  var SYNC_WINDOW_MAX = 25;
   var SECRET_OK = /^[a-z0-9]{1,32}$/;
   var WHISPER_REPLY = /^.*?\((?:From|To) [^)]*\):\s*(corr1 [a-z0-9]{1,32} [a-z]+(?: [A-Za-z0-9._~%\-\/ ]*)?)$/;
   var syncSecrets = [];
   var secretsGiven = false;
-  var lastSyncAt = 0;
+  var syncTimes = []; // when the sync lines of the last SYNC_WINDOW_MS were posted
   var syncWaiting = Object.create(null); // key -> request not yet started
-  var forwarded = new WeakSet();
+  var handled = new WeakSet(); // replies forwarded, or replayed at startup
+  var chatScope = null;
 
+  // Posts at once while the window has room; otherwise waits for the oldest
+  // line in it to drop out.
   function postSyncLines(lines) {
     var i = 0;
     function next() {
       if (i >= lines.length) return;
-      var wait = lastSyncAt + SYNC_GAP_MS - Date.now();
-      return (wait > 0 ? delay(wait) : Promise.resolve()).then(function () {
-        postToChat(lines[i++]);
-        lastSyncAt = Date.now();
-        return next();
-      });
+      var now = Date.now();
+      while (syncTimes.length && syncTimes[0] <= now - SYNC_WINDOW_MS) syncTimes.shift();
+      if (syncTimes.length >= SYNC_WINDOW_MAX) return delay(syncTimes[0] + SYNC_WINDOW_MS - now).then(next);
+      postToChat(lines[i++]);
+      syncTimes.push(Date.now());
+      return next();
     }
     return Promise.resolve().then(next);
   }
@@ -259,7 +265,11 @@
   }
 
   function setSecrets(list) {
-    syncSecrets = Array.isArray(list) ? list.filter(function (s) { return typeof s === 'string' && SECRET_OK.test(s); }) : [];
+    var next = Array.isArray(list) ? list.filter(function (s) { return typeof s === 'string' && SECRET_OK.test(s); }) : [];
+    var changed = next.join(' ') !== syncSecrets.join(' ');
+    syncSecrets = next;
+    // Replies that arrived before these secrets were known.
+    if (changed && chatScope) scanChat(chatScope);
   }
 
   // The reply text of a Mod whisper ("(From Correspondence): corr1 ..."), or null.
@@ -278,10 +288,10 @@
       msg.style.display = 'none';
       msg.setAttribute('data-corr', '1');
     }
-    if (forwarded.has(msg)) return;
+    if (handled.has(msg)) return;
     var reply = CorrSync.parseReply(text, syncSecrets);
     if (!reply) return;
-    forwarded.add(msg);
+    handled.add(msg);
     try {
       var sent = api.runtime.sendMessage({ target: 'background', type: 'syncIncoming', reply: reply });
       if (sent && typeof sent.catch === 'function') sent.catch(function () {});
@@ -308,19 +318,25 @@
     seen.forEach(checkMessage);
   }
 
-  // Watches the chat log once it exists; hides replies at once, and forwards
-  // replayed ones after the background has said which secrets are current.
+  // Watches the chat log once it exists. Replies already there are replays
+  // from before this page loaded: they are hidden and never forwarded, so a
+  // stale ack can't confirm a newer sheet.
   function watchChat() {
     var scope = document.getElementById('textchat') || first(SEL_LOG);
     if (!scope) { setTimeout(watchChat, 1000); return; }
+    Array.prototype.forEach.call(scope.querySelectorAll('.message'), function (msg) {
+      if (!replyText(msg)) return;
+      msg.style.display = 'none';
+      msg.setAttribute('data-corr', '1');
+      handled.add(msg);
+    });
+    chatScope = scope;
     new MutationObserver(onChatChange).observe(scope, { childList: true, subtree: true, characterData: true });
-    scanChat(scope);
     var asked;
     try { asked = api.runtime.sendMessage({ target: 'background', type: 'syncSecretsGet' }); } catch (e) { return; }
     if (!asked || typeof asked.then !== 'function') return;
     asked.then(function (r) {
       if (!secretsGiven && r && r.ok) setSecrets(r.secrets);
-      scanChat(scope);
     }, function () {});
   }
   watchChat();
