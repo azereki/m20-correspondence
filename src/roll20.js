@@ -351,6 +351,11 @@
   }
 
   function watchChat() {
+    // A document that can't look elements up yet (or a test's stand-in) has no chat to watch now.
+    if (typeof document.getElementById !== 'function' || typeof document.querySelector !== 'function') {
+      if (typeof setTimeout === 'function') setTimeout(watchChat, 1000);
+      return;
+    }
     var scope = document.getElementById('textchat') || first(SEL_LOG);
     if (!scope) { setTimeout(watchChat, 1000); return; }
     chatScope = scope;
