@@ -173,6 +173,15 @@ const corrShown = (page) => page.evaluate(() => {
     const stored = await until(() => rowInfo(lateTable, ADA), 20000);
     check('late GM sees stored character', !!stored && stored.name === 'Ada Wren' && stored.who === 'Pat' && /sheet closed/.test(stored.meta) && stored.health[0] === 'm1' && stored.health[1] === 'm1', JSON.stringify(stored));
 
+    // Leaving through the back-forward cache closes the Table; coming back opens it again.
+    await lateTable.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    await sleep(1500);
+    await lateTable.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await sleep(1500);
+    await lateTable.click(rowSel(ADA) + ' [data-act="resend"]');
+    const flashed = await until(() => lateTable.$eval('#flash', (e) => (e.hidden ? '' : e.textContent)), 5000);
+    check('Table works again after a back-forward cache restore', /^Asked Pat’s sheet to resend\.$/.test(flashed || ''), flashed);
+
     if (errors.length) console.log('page errors: ' + errors.join(' | '));
   } catch (e) {
     results.push('ERROR ' + (e && e.stack || e));

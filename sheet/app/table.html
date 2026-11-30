@@ -185,13 +185,21 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
     } else if (opened) { problem = failure(r); }
     render();
   }
+  let begun = false;
   function begin() {
     if (!atLeast('0.7.0')) { problem = 'Update Correspondence to 0.7.0 or newer to use the Table.'; render(); return; }
+    begun = true;
     open();
     setInterval(poll, 1000);
     setInterval(() => { if (opened) send('tableKeep', {}, 4000); }, 30000);
   }
   window.addEventListener('pagehide', () => { closed = true; send('tableClose', {}, 1000); });
+  // Back from the back-forward cache: pagehide closed the Table, so open it again; the timers resume by themselves.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    closed = false; opened = false;
+    if (begun) open();
+  });
 
   $('refresh').onclick = () => { if (!ext || !atLeast('0.7.0')) return; mod = 'unknown'; rows = []; flash(''); open(); };
 
