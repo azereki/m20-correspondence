@@ -434,3 +434,9 @@ test('rows with max-length non-ASCII names still fit and parse', () => {
   m.send('gm1', S.gmLine(long, 'list'));
   assert.ok(S.parseReply(m.texts('gm')[1], [long]));
 });
+
+test('the Mod file is pure ASCII, so it pastes into the Roll20 script editor intact', () => {
+  const raw = fs.readFileSync(path.join(__dirname, '..', 'mod', 'correspondence.js'));
+  const at = raw.findIndex((b) => b > 0x7f);
+  assert.strictEqual(at, -1, 'non-ASCII byte at offset ' + at);
+});

@@ -67,7 +67,7 @@
         out += s.charAt(i) + s.charAt(i + 1);
         i++;
       } else {
-        out += (c >= 0xD800 && c <= 0xDFFF) ? '�' : s.charAt(i);
+        out += (c >= 0xD800 && c <= 0xDFFF) ? '\uFFFD' : s.charAt(i);
       }
     }
     return out;
