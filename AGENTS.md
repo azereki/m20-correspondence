@@ -67,9 +67,14 @@ What's in and what's out. Name the files, screens or commands involved, if known
 How to prove it: which automated tests to add or run, and what someone must check by hand (real Roll20, a real Claude artifact, Firefox or Chrome).
 ```
 
-Write `None` or `Unknown` under a heading rather than dropping it. A `Suggestion:` may leave Acceptance criteria and Testing as `To be decided` until it is agreed.
+Keep every heading, even if you have little to put under it. Scope may say `Unknown`. Summary, Goal and Testing need real text, and Acceptance criteria needs at least one `- [ ]` item. A `Suggestion:` may leave Acceptance criteria and Testing as `To be decided` until it is agreed.
 
-Before you work on an issue that doesn't meet this standard, fill in the missing sections from what you can find in the code and the discussion, and mark anything you had to guess. If the scope or acceptance criteria are still unclear, ask in the issue before you start. Link the issue from the pull request (`Closes #12`) and check each acceptance criterion in the pull request description.
+How the standard is enforced:
+
+- On GitHub the issue forms ask for these sections; blank issues are turned off. When you file with `gh issue create` or the API the forms don't apply, so check your draft first: `node scripts/issue-check.mjs --title "<title>" --body-file <file>`. To check an existing issue, run `node scripts/issue-check.mjs --issue <number>`.
+- The Issue standards workflow runs the same check whenever an issue is opened or edited. It adds the type label, then labels the issue `agent-ready`, or `needs-info` with a comment listing what's missing.
+- **Only start work on an issue labelled `agent-ready`.** If it is labelled `needs-info`, first edit it to meet the standard: fill the gaps from the code and the discussion, and mark anything you had to guess. If the scope or acceptance criteria are still unclear, ask in the issue and wait.
+- A pull request must close its issue in the description (`Closes #12`), and every issue it closes must be `agent-ready`. CI fails otherwise, unless the maintainer labels the pull request `no-issue`. Use the pull request template, and tick off each acceptance criterion from the issue.
 
 ### Branches and pull requests
 
@@ -92,7 +97,7 @@ Run what CI runs and fix anything that fails:
 
 ```sh
 node scripts/changelog.mjs check
-node --test tests/m20.test.js
+node --test tests/m20.test.js tests/issue-check.test.mjs
 npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
 node sheet/build.mjs
 node scripts/make-site.mjs

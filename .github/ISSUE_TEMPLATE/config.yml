@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/azereki/m20-correspondence/security/advisories/new
+    about: For a security problem others could exploit. This stays private until it is fixed.
