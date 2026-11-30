@@ -74,7 +74,7 @@ How the standard is enforced:
 - On GitHub the issue forms ask for these sections; blank issues are turned off. When you file with `gh issue create` or the API the forms don't apply, so check your draft first: `node scripts/issue-check.mjs --title "<title>" --body-file <file>`. To check an existing issue, run `node scripts/issue-check.mjs --issue <number>`.
 - The Issue standards workflow runs the same check whenever an issue is opened or edited. It adds the type label, then labels the issue `agent-ready`, or `needs-info` with a comment listing what's missing.
 - **Only start work on an issue labelled `agent-ready`.** If it is labelled `needs-info`, first edit it to meet the standard: fill the gaps from the code and the discussion, and mark anything you had to guess. If the scope or acceptance criteria are still unclear, ask in the issue and wait.
-- A pull request must close its issue in the description (`Closes #12`), and every issue it closes must be `agent-ready`. CI fails otherwise, unless the maintainer labels the pull request `no-issue`. Use the pull request template, and tick off each acceptance criterion from the issue.
+- A pull request doesn't need an issue. If it does fix one, close it in the description (`Closes #12`) and tick off each of the issue's acceptance criteria in the pull request template.
 
 ### Branches and pull requests
 
