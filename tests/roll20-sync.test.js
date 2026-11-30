@@ -192,6 +192,7 @@ const ROLL = { character: 'Ada Wren', label: 'Test', pool: 1, difficulty: 6 };
 test('posts safe lines only', async () => {
   const env = load();
   env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await env.advance(5000); // the chat settles
   const good = ['!corr1 p ' + SECRET + ' state ada %7B%7D', '!corr1 p ' + SECRET + ' bye ada'];
   const r1 = await env.send({ type: 'syncPost', lines: good, key: 'sheet:ada' });
   assert.deepStrictEqual(r1, { ok: true });
@@ -216,6 +217,7 @@ test('posts safe lines only', async () => {
 test('paces sync lines to 25 per 10 s', async () => {
   const env = load();
   env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await env.advance(5000);
   const line = (n) => '!corr1 p ' + SECRET + ' sheet ada ' + n + '/30 AAAA';
   // A typical sheet posts at once, with no timer.
   const r1 = await env.send({ type: 'syncPost', lines: [1, 2, 3, 4, 5].map(line), key: 'sheet:ada' });
@@ -243,6 +245,7 @@ test('paces sync lines to 25 per 10 s', async () => {
 test('coalesces state behind a pending roll', async () => {
   const env = load();
   env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await env.advance(5000);
   const roll = env.send({ type: 'roll', request: ROLL, settings: { postOutcome: false } });
   await flush();
   assert.strictEqual(env.posted.length, 1, 'the roll is posted');
@@ -346,4 +349,28 @@ test('ignores lines with unknown secret', async () => {
   assert.strictEqual(chat.style.display, undefined);
   assert.strictEqual(chat.getAttribute('data-corr'), null);
   assert.strictEqual(prose.style.display, undefined);
+});
+
+test('sync lines wait for the chat to settle, so their ack is forwarded', async () => {
+  const env = load({ history: ['corr1 ' + SECRET + ' ack ada'] });
+  env.answerSecrets({ ok: true, secrets: [SECRET] });
+  await flush();
+  let answer = null;
+  const line = '!corr1 p ' + SECRET + ' bye ada';
+  env.send({ type: 'syncPost', lines: [line], key: 'sheet:ada' }).then((r) => { answer = r; });
+  // A roll during the settling is not held up by the waiting sync line.
+  const roll = env.send({ type: 'roll', request: ROLL, settings: { postOutcome: false } });
+  await flush();
+  assert.strictEqual(env.posted.length, 1, 'only the roll is posted');
+  env.resolveRoll(env.lines()[0]);
+  assert.strictEqual((await roll).ok, true);
+  await env.advance(4999);
+  assert.strictEqual(env.posted.length, 1, 'held while the chat settles');
+  assert.strictEqual(answer, null, 'not answered before it posts');
+  await env.advance(1);
+  assert.deepStrictEqual(env.lines().slice(1), [line]);
+  assert.deepStrictEqual(answer, { ok: true });
+  env.add('corr1 ' + SECRET + ' ack ada');
+  await flush();
+  assert.deepStrictEqual(env.incoming(), [{ secret: SECRET, kind: 'ack', charId: 'ada' }], 'the ack to it is forwarded, the replayed one is not');
 });

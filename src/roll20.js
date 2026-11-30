@@ -255,9 +255,13 @@
       entry.superseded.forEach(function (a) { a(Object.assign({ superseded: true }, r)); });
       entry.answer(r);
     }
-    enqueue(function () {
-      if (key && syncWaiting[key] === entry) delete syncWaiting[key];
-      return postSyncLines(entry.lines);
+    // Held until the chat has settled, so the Mod's answer can't be taken for
+    // a replay; queued only then, so rolls don't wait on the settling.
+    chatReadyOrGiveUp().then(function () {
+      return enqueue(function () {
+        if (key && syncWaiting[key] === entry) delete syncWaiting[key];
+        return postSyncLines(entry.lines);
+      });
     }).then(
       function () { settle({ ok: true }); },
       function (err) { settle({ ok: false, error: String((err && err.message) || err) }); }
@@ -331,12 +335,18 @@
   // hidden, never forwarded, so a stale ack or resend isn't acted on.
   var SETTLE_MIN_MS = 5000;
   var SETTLE_QUIET_MS = 1500;
+  var SETTLE_GIVE_UP_MS = 30000; // no chat log by then: post anyway, and fail if it's still missing
   var chatSettled = false;
   var chatWatchedAt = 0;
   var chatLastAdd = 0;
+  var markChatReady;
+  var chatReady = new Promise(function (r) { markChatReady = r; });
+  function chatReadyOrGiveUp() {
+    return chatSettled ? Promise.resolve() : Promise.race([chatReady, delay(SETTLE_GIVE_UP_MS)]);
+  }
   function settleCheck() {
     var at = Math.max(chatWatchedAt + SETTLE_MIN_MS, chatLastAdd + SETTLE_QUIET_MS);
-    if (Date.now() >= at) { chatSettled = true; return; }
+    if (Date.now() >= at) { chatSettled = true; markChatReady(); return; }
     setTimeout(settleCheck, at - Date.now());
   }
 
