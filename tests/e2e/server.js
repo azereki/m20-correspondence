@@ -7,7 +7,7 @@ const SHEET = process.argv[2];
 
 const roll20 = `<!doctype html><html><head><title>Mock Roll20 Game</title></head><body>
 <div id="textchat"><div class="content"></div></div>
-<div id="textchat-input"><textarea></textarea><button class="btn">Send</button></div>
+<div id="textchat-input"><textarea contenteditable="true"></textarea><button class="btn">Send</button></div>
 <script>
 window.__posted = []; window.__forced = null;
 document.querySelector('#textchat-input .btn').addEventListener('click', () => {
