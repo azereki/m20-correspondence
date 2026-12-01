@@ -94,22 +94,25 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     v = await waitVerdict();
     check('specialty + willpower verdict', v === '2 successes', v);
     await r20.evaluate(() => { window.__lateTitle = false; });
+    check('Willpower chat effect and receipt agree', await r20.evaluate(() => window.__posted.some(line => line.includes('1 Willpower selected for +1 automatic success'))) &&
+      (await page.$eval('#result', e => e.textContent)).includes('Deducted 1 Willpower'));
     check('willpower spent', (await page.$eval('#wpNum', (e) => e.textContent)) === '6 / 7');
 
     // Roll 3: magick botch, GM whisper
     await r20.evaluate(() => { window.__forced = [1, 3]; window.__posted = []; });
     await click('#areteRow'); await click('#gm');
-    check('magick difficulty coincidental Sphere 2 = 5', (await page.$eval('#mDiffNote', (e) => e.textContent)) === '→ difficulty 5');
+    check('magick difficulty coincidental Sphere 2 = 5', (await page.$eval('#mDiffNote', (e) => e.textContent)).includes('Difficulty 5 → 5'));
     await click('#qUp');
-    check('spending 1 Quintessence lowers difficulty to 4', (await page.$eval('#mDiffNote', (e) => e.textContent)) === '→ difficulty 4');
+    check('spending 1 Quintessence lowers difficulty to 4', (await page.$eval('#mDiffNote', (e) => e.textContent)).includes('Difficulty 5 → 4 · Spend 1 Quintessence · 3 left afterward'));
     await page.$eval('#result', (e) => { e.innerHTML = ''; });
     await click('#rollBtn');
     v = await waitVerdict();
+    check('confirmed botch records the selected Quintessence', (await page.$eval('#result', e => e.textContent)).includes('Deducted 1 Quintessence'));
     check('magick botch', v === 'BOTCH', v);
     check('Quintessence spent 4 → 3', (await page.$eval('#qNumTop', (e) => e.textContent)) === '3');
     await sleep(400);
     posted = await r20.evaluate(() => window.__posted.slice());
-    check('whispered to GM', posted[0].startsWith('/w gm &{template:default}') && /Quintessence 1 spent/.test(posted[0]) && posted[1] === '/w gm Evan “Null” Marsh: Arete: coincidental magick, Sphere 2 → BOTCH', posted.join(' || '));
+    check('whispered to GM', posted[0].startsWith('/w gm &{template:default}') && /Selected 1 Quintessence/.test(posted[0]) && posted[1] === '/w gm Evan “Null” Marsh: Arete: coincidental magick, Sphere 2 → BOTCH', posted.join(' || '));
 
     // Wound penalty
     await click('#areteRow'); await click('#gm');

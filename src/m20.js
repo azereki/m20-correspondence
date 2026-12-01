@@ -78,7 +78,7 @@
     var bits = [m.pool + (m.pool === 1 ? ' die' : ' dice'), 'diff ' + m.difficulty];
     if (m.type === 'damage' || m.type === 'soak') bits.push('1s do not cancel');
     if (m.specialty) bits.push('specialty: 10s count twice');
-    if (m.willpower) bits.push('+1 Willpower');
+    if (m.willpower) bits.push('1 Willpower selected for +1 automatic success');
     return bits.join(' · ');
   }
 
