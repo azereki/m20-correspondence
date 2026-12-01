@@ -142,9 +142,12 @@ const corrShown = (page) => page.evaluate(() => {
     const gone = await until(async () => !(await rowInfo(table, ADA)), 8000);
     await sleep(2000);
     const stillGone = !(await rowInfo(table, ADA));
+    const notice = await table.$eval('#flash', (e) => (e.hidden ? '' : e.textContent));
     await sheet.$eval('[data-h="1"]', (e) => e.click());
     const back = await until(() => rowInfo(table, ADA), 10000);
     check('remove then next state brings the row back', !!gone && stillGone && !!back && back.health[1] === 'm1', JSON.stringify({ gone, stillGone, back }));
+    const noticeAfter = await table.$eval('#flash', (e) => (e.hidden ? '' : e.textContent));
+    check('removal notice clears when the row comes back', /^Removed Ada Wren from the Table\.$/.test(notice) && noticeAfter === '', JSON.stringify({ notice, noticeAfter }));
 
     const chats = [await corrShown(gmGame), await corrShown(pGame)];
     check('no corr line visible in either chat', chats[0].whispers > 0 && chats[1].whispers > 0 && chats.every((c) => c.visible === 0) &&

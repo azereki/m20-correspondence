@@ -115,7 +115,9 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
   let rows = [], mod = 'unknown', problem = '', opened = false, closed = false, armed = '';
   const keyOf = (r) => encodeURIComponent(r.playerId) + '.' + r.charId;
 
-  function flash(html, bad) { const f = $('flash'); f.innerHTML = html; f.classList.toggle('bad', !!bad); f.hidden = !html; }
+  // While "Removed …" shows: the removed row's key, and whether a poll has since come back without it.
+  let removed = null;
+  function flash(html, bad) { removed = null; const f = $('flash'); f.innerHTML = html; f.classList.toggle('bad', !!bad); f.hidden = !html; }
 
   // The fixed message for the page's state, or '' when there are rows to show.
   function message() {
@@ -181,6 +183,8 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
     if (r.ok) {
       problem = '';
       mod = r.mod || 'unknown'; rows = Array.isArray(r.rows) ? r.rows : [];
+      // The sheet's next state brings a removed row back; the "Removed …" notice would contradict it.
+      if (removed) { if (!rows.some((y) => keyOf(y) === removed.key)) removed.gone = true; else if (removed.gone) flash(''); }
     } else if (opened) { problem = failure(r); }
     render();
   }
@@ -234,7 +238,7 @@ footer { margin-top: 36px; font-size: 15px; color: var(--ink-500); }
       if (armed === k) {
         armed = '';
         const x = await send('tableRemove', { playerId: r.playerId, charId: r.charId });
-        if (x.ok) { rows = rows.filter((y) => keyOf(y) !== k); flash('Removed <b>' + esc(r.name) + '</b> from the Table.'); } else flash(failure(x), true);
+        if (x.ok) { rows = rows.filter((y) => keyOf(y) !== k); flash('Removed <b>' + esc(r.name) + '</b> from the Table.'); removed = { key: k, gone: false }; } else flash(failure(x), true);
         render();
       } else {
         armed = k; render();
