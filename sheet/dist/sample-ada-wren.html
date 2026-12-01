@@ -1254,16 +1254,32 @@ sheet: {
     traits[id] = { id, kind, group, name, base, temporary, v: base + temporary, spec: C.specialties[name] || '' };
   }
   const ratingText = t => t.name + ': ' + t.base + ' permanent, ' + t.temporary + ' temporary, ' + t.v + ' effective';
-  const buffNote = used => [...new Set(used)].filter(t => t?.temporary).map(ratingText).join(' · ');
+  const buffedTraits = used => [...new Set(used)].filter(t => t?.temporary);
+  const buffNote = used => buffedTraits(used).map(ratingText).join(' · ');
+  function rollNote(notes, used) {
+    const buffed = buffedTraits(used);
+    const context = notes.filter(Boolean).join(' · ');
+    if (!buffed.length) return context;
+    const prefix = context ? context + ' · ' : '';
+    const full = prefix + buffed.map(ratingText).join(' · ');
+    // The bridge sanitizes and clips notes at 120 characters. Give the original
+    // roll context first claim on that space, then use a shorter buff breakdown.
+    if (full.length <= 120) return full;
+    return prefix + 'Buffs: ' + buffed.map(t => t.name + ' ' + t.base + '+' + t.temporary + ' to ' + t.v).join(', ');
+  }
   const buffDetail = used => {
     const note = buffNote(used);
     return note ? ' <small>' + esc(note) + '</small>' : '';
   };
-  function buffFields() {
+  let buffDraftEdited = false;
+  function buffFields(keepDraft = false) {
     const t = traits[$('buffTrait').value], buff = buffs.get(t?.id);
     $('buffAmount').max = t ? Math.max(0, 10 - t.base) : 0;
-    $('buffAmount').value = Math.min(buff?.amount ?? 1, +$('buffAmount').max);
-    $('buffSource').value = buff?.source || '';
+    if (!keepDraft) {
+      buffDraftEdited = false;
+      $('buffAmount').value = Math.min(buff?.amount ?? 1, +$('buffAmount').max);
+      $('buffSource').value = buff?.source || '';
+    }
     $('buffSave').disabled = !t;
     previewBuff();
   }
@@ -1287,7 +1303,7 @@ sheet: {
       ' <button type="button" class="btn sm" data-remove-buff="' + esc(id) + '">Remove</button></li>').join('') + '</ul>' : '';
     $('activeBuffPanel').hidden = !items.length;
     $('activeBuffSummary').textContent = items.map(item => item.text).join(' · ');
-    buffFields();
+    buffFields(buffDraftEdited && $('buffDialog').open && selected === $('buffTrait').value && !!traits[selected]);
   }
   function writeBuff(id, data) {
     if (data) buffs.set(id, data); else buffs.delete(id);
@@ -1297,6 +1313,7 @@ sheet: {
       buffStorageAvailable = true;
     } catch { buffStorageAvailable = false; }
     rerender();
+    if (id === $('buffTrait').value) buffFields();
     $('buffStatus').textContent = buffStorageAvailable ? (data ? 'Buff saved.' : 'Buff removed.') :
       'Session only. Browser storage is unavailable. This change will be lost when the sheet closes.';
   }
@@ -1306,8 +1323,9 @@ sheet: {
     renderBuffs(); $('buffDialog').showModal();
   };
   $('closeBuffs').onclick = () => $('buffDialog').close();
-  $('buffTrait').onchange = buffFields;
-  $('buffAmount').oninput = previewBuff;
+  $('buffTrait').onchange = () => buffFields();
+  $('buffAmount').oninput = () => { buffDraftEdited = true; previewBuff(); };
+  $('buffSource').oninput = () => { buffDraftEdited = true; };
   $('buffForm').onsubmit = e => {
     e.preventDefault();
     const t = traits[$('buffTrait').value], amount = $('buffAmount').valueAsNumber;
@@ -1337,7 +1355,7 @@ sheet: {
       used.push(trait);
       return trait.v;
     });
-    return { total: values.reduce((sum, value) => sum + value, 0), values, used, ok: terms.length > 0 };
+    return { terms, total: values.reduce((sum, value) => sum + value, 0), values, used, ok: terms.length > 0 };
   }
 
   /* ================= Edit helpers ================= */
@@ -1550,6 +1568,7 @@ sheet: {
       const a = S.attr, b = S.abil; let mod = 0;
       const expression = S.expression ? resolve(S.expression) : null;
       used = expression ? expression.used : [a, b];
+      o.fullExpression = expression && expression.terms.join(' + ') !== [a?.name, b?.name].filter(Boolean).join(' + ');
       o.base = (expression ? expression.total : (a?.v || 0) + (b?.v || 0)) + S.combatBonus;
       o.label = (S.combatName ? S.combatName + ': ' : '') + (S.expression || [a && a.name, b && b.name].filter(Boolean).join(' + ')) + (S.combatBonus ? ' +' + S.combatBonus : '');
       if (b && b.base === 0 && b.group === 'Skills') { mod = 1; o.notes.push('untrained Skill +1'); }
@@ -1559,6 +1578,7 @@ sheet: {
     o.pool = o.incap && S.mode !== 'soak' ? 0 : Math.max(0, o.base + (o.penApplies ? (o.pen || 0) : 0));
     o.overLimit = o.pool > 30;
     o.pool = Math.min(o.pool, 30); // Match the structured Roll20 command's pool limit.
+    o.used = used;
     o.buffNote = buffNote(used);
     return o;
   }
@@ -1569,7 +1589,7 @@ sheet: {
     document.querySelectorAll('button.pick').forEach((el) => { const t = traits[el.dataset.k + ':' + el.dataset.n]; el.classList.toggle('sel', S.mode === 'pool' && (t === S.attr || t === S.abil)); });
     $('areteRow').classList.toggle('sel', S.mode === 'magick');
     const m = S.mode;
-    const fullExpression = m === 'pool' && S.expression && S.expression !== [S.attr?.name, S.abil?.name].filter(Boolean).join(' + ');
+    const fullExpression = !!c.fullExpression;
     $('plus').hidden = m === 'soak' || !!fullExpression;
     if (m === 'magick') { chip($('chipA'), 'Arete ' + C.arete, true); chip($('chipB'), S.rote || 'magick', true); }
     else if (m === 'damage') { chip($('chipA'), S.dmg ? S.dmg.label + ' ' + (c.base - S.extra) : 'Damage', true); chip($('chipB'), S.extra + ' extra', S.extra > 0); }
@@ -1922,10 +1942,8 @@ sheet: {
       }
       a.status = 'resolved'; a.result = {text:'Reload completed.'}; savePlan(); return;
     }
-    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
     const pool = resolve(a.expression);
     a.fullPool = pool.total;
-    a.buffNote = buffNote(pool.used);
     const dice = CombatModel.dice(a, wound().pen);
     if (pool.used.some(t => t.missing)) throw new Error('An action trait is missing.');
     if (a.kind !== 'initiative' && (!Number.isInteger(dice) || dice < 1 || dice > 30)) throw new Error('Choose 1–30 whole dice.');
@@ -1939,7 +1957,9 @@ sheet: {
       a.ammoOverride = a.ammoCost > w.ammoLoaded;
     }
     if (wound().pen === null && !confirm('This character is incapacitated. Proceed under a Storyteller-approved exception?')) return;
-    a.request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:[a.buffNote, a.note].filter(Boolean).join(' · ') };
+    const request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:rollNote([a.note], pool.used) };
+    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
+    Object.assign(a, {request, fullPool:pool.total, buffNote:buffNote(pool.used)});
     a.status = 'sending'; savePlan(); renderConsole();
     const response = await Bridge.send('rollStart', a.request, 8000);
     if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
@@ -2069,11 +2089,11 @@ sheet: {
   $('rollBtn').onclick = async () => {
     const c = compute(); if (S.busy) return;
     if (S.mode !== 'initiative' && c.pool < 1) return;
-    const notes = c.buffNote ? [c.buffNote] : [];
+    const notes = [];
     if (c.pen && c.penApplies) notes.push('Wound penalty ' + c.pen);
     if (S.mode === 'magick' && S.q) notes.push('Quintessence ' + S.q + ' spent');
     if (S.mode === 'damage' && S.extra) notes.push(S.extra + ' extra from attack');
-    const req = { type: S.mode, character: C.name, label: c.label || 'Roll', pool: c.pool, difficulty: c.diff, rating: c.rating, specialty: S.spec && S.mode === 'pool', willpower: S.wp, whisper: P.gm, note: notes.join(' · ') };
+    const req = { type: S.mode, character: C.name, label: c.label || 'Roll', pool: c.pool, difficulty: c.diff, rating: c.rating, specialty: S.spec && S.mode === 'pool', willpower: S.wp, whisper: P.gm, note: rollNote(notes, c.used) };
     $('fallback').hidden = true;
     if (!Bridge.ready) await Bridge.poll();
     if (!Bridge.ready) {

@@ -45,11 +45,13 @@ Characters you keep in `sheet/characters/private/` stay out of git.
 
 Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image URL or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
-**Themes**
+**Temporary buffs**
 
-Open **Characters → Temporary buffs** to set an increase and optional source on an Attribute, Ability, or custom Ability. Enter the total increase agreed with your Storyteller. The Traits tab lists active buffs and has a **Manage buffs** button. Solid circles are permanent dots and dashed squares are temporary dots. Effective ratings stop at 10. Edit mode shows permanent dots for XP purchases.
+Open **Characters → Temporary buffs** to set an increase and optional source on an Attribute, Ability, or custom Ability. Enter the total increase agreed with your Storyteller. The Traits tab lists active buffs and has a **Manage buffs** button. Solid circles are permanent dots and dashed squares are temporary dots. Effective ratings stop at 10. Edit mode shows permanent dots for XP purchases. Buffs add dice. The permanent Ability rating determines the untrained Skill difficulty and Knowledge warning.
 
 Buffs are saved per character ID, viewer, browser profile and site. They survive refreshes, browser restarts and switching characters. The sheet app and standalone sheets use the same rule. JSON, HTML and library exports carry permanent character data. Importing the same ID on the same site keeps that viewer's local buffs. A new ID, browser profile or site starts with none. A sandbox that blocks storage can keep changes only until the sheet closes. Removing a buff restores the permanent contribution. Roll20 chat records the dice and temporary contribution used when rolling. In a combat plan, suggested pools update while declared allocations and submitted rolls keep their values.
+
+**Themes**
 
 Four looks are built in. **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels) follow the design system. **Modern Tarot** (bone-white card in a thin black frame, violet and gold, Marcellus and Jost) and **Awakened** (frameless rounded cards on slate, Fraunces and Atkinson Hyperlegible) are easier to read, especially in a narrow window next to Roll20: larger labels, no italics, and text contrast of at least 4.5:1. Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet and to the character library. **Auto** follows the viewer's system setting.
 

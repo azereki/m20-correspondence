@@ -139,12 +139,31 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
       JSON.stringify(exported.experience) === JSON.stringify(shown.v.experience) && !JSON.stringify(exported).includes('Life magick'));
     await page.click('#dataDlg button[value="cancel"]');
     await lib.bringToFront(); await lib.goto('about:blank');
-    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify({...exported, id:'buff-import-copy'})).toString('base64url'));
+    const custom = 'Unusually Long Custom Ability';
+    const copy = {...exported, id:'buff-import-copy', otherTraits:[...exported.otherTraits, {name:custom, value:2}],
+      pools:[{pool:'  Intelligence+' + custom + '  '}, {pool:'Intelligence + ' + custom + ' + 1'}]};
+    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify(copy)).toString('base64url'));
     await lib.click('#yes'); await lib.waitForSelector('.card[data-id="buff-import-copy"]');
     await page.bringToFront();
     const sheetUrl = page.url();
     await page.goto(BASE + 'sheet.html?id=buff-import-copy');
     check('imported character with new ID starts at permanent rating', await page.$eval('#activeBuffPanel', e => e.hidden));
+    await page.click('#charMenu summary'); await page.click('#buffMenu');
+    for (const trait of ['attr:Intelligence', 'abil:' + custom]) {
+      await page.select('#buffTrait', trait);
+      await page.$eval('#buffAmount', e => { e.value = '2'; }); await page.click('#buffSave');
+    }
+    await page.click('#closeBuffs');
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) document.querySelectorAll('#health [data-h]')[i].click(); });
+    await page.click('[data-pool="0"]');
+    check('spacing around + preserves both tray chips', await page.$eval('#chipB', e => !e.hidden && e.textContent.includes('Unusually Long Custom Ability')));
+    await page.click('#rollBtn');
+    await page.waitForFunction(() => document.querySelector('#result .verdict'));
+    const wounded = await r20.evaluate(() => __posted.filter(s => s.includes('{{Dice=')).at(-1));
+    check('two buffs leave room for the wound penalty on the Roll20 card', wounded.includes(
+      '{{Note=Wound penalty -2 · Buffs: Intelligence 3+2 to 5, ' + custom + ' 2+2 to 4}}') && wounded.includes('7 dice'), wounded);
+    await page.click('[data-pool="1"]');
+    check('numeric terms stay visible in the full expression', await page.$eval('#chipA', e => e.textContent.endsWith(' + 1')));
     await page.goto(sheetUrl);
     check('switching back restores the original buff', await page.$eval('#activeBuffSummary', e => e.textContent.includes('Life magick')));
     await page.click('#manageBuffs'); await page.click('[data-remove-buff="attr:Perception"]'); await page.click('#closeBuffs');
