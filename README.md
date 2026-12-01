@@ -69,6 +69,28 @@ Plans and results stay in this browser, separate from character exports. Only on
 
 See [combat console notes](docs/combat-console.md) for state handling and test commands.
 
+## Table sync
+
+While you play, the GM can see every player's character, live, on the **Table** in the sheet app (**https://azereki.github.io/m20-correspondence/sheets/table.html**, or **Table** at the top of the library).
+
+There's nothing to switch on. A character syncs to your Roll20 game whenever its sheet is open in the sheet app, Correspondence is switched on, and the game is open in another tab. The sheet's status pill then says **Synced to GM**. Close the sheet and it stops; the popup's on/off switch turns syncing off along with everything else. Portraits and tokens stay in your browser.
+
+The Table shows one row per synced character: its name and player, health, Willpower, Quintessence and Paradox, when it last changed, and whether its sheet is open. Changes to the tracks show within a couple of seconds, and edits (traits, experience, notes) a few seconds after the player stops typing. **View** opens the full sheet, read-only, and keeps it up to date. **Ask to resend** asks the player's sheet to send itself again, and **Remove** clears the stored copy (an open sheet comes back with its next change).
+
+The game keeps the latest copy of each character, so a GM who opens the Table late, or between sessions, still sees everyone, including sheets that are closed. Only the game's GMs can see the Table; a player who opens it is told so. With Correspondence installed, sync lines stay out of the game's chat. A co-GM without the extension, or with an older version that lacks Table sync, sees the Mod's encoded `/w gm` lines in chat while another GM has the Table open.
+
+Table sync needs the **Correspondence Mod** in the game. Without it, sheets work as before and the pill says **Correspondence Mod not installed in this game**.
+
+## Installing the Mod
+
+Mods need a Roll20 **Pro** subscription on the account that created the game (players and other GMs don't need one). The game's creator does this once per game:
+
+1. Open [`mod/correspondence.js`](mod/correspondence.js) and copy the whole file.
+2. In Roll20, open the game's page, then **Settings → Mod (API) Scripts**.
+3. Choose **New Script**, name it `Correspondence`, paste the file, and click **Save Script**.
+
+That's all; there's nothing to configure. When a new version of the Mod comes out, paste it over the old one the same way.
+
 ## Dice rules
 
 | Roll | Rules |
@@ -88,7 +110,13 @@ sheet (the sheet app)                                Roll20 game tab
   window.postMessage ──► src/bridge.js ──► src/background.js ──► src/roll20.js
                                                                    types into chat, sends,
                                                                    reads the dice back
+                                                                        │  !corr1 lines   ▲ whispers
+                                                                        ▼                 │
+                                                              Correspondence Mod (mod/correspondence.js)
+                                                              in the Roll20 game: stores synced sheets
 ```
+
+Table sync uses the same path. The sheet hands its character to the extension, which posts it as `!corr1` command lines; Roll20 shows `!` commands to nobody and passes them to the Mod. The Mod answers with whispers that start with `corr1` and a secret only that browser knows (to the GMs with `/w gm`, kept out of the chat archive). The extension hides those whispers and hands them to the Table or the sheet.
 
 The extension never forwards chat text from a page. It builds every Roll20 command itself from a structured request and strips Roll20 markup (`[[ ]]`, `{{ }}`, `@{}`, `%{}`, `#macro`, `?{}`, leading `/` or `!`), so a page cannot run API commands or macros through it. Each roll carries a short random tag in its tooltip, so the extension never confuses it with older rolls Roll20 redraws.
 
@@ -110,7 +138,7 @@ window.addEventListener('message', (ev) => {
 });
 ```
 
-Other request types: `status` and `emote` (`{ text, whisper }`). The `hello` answer carries the extension's `version`, and `status` answers with `connected`, `hidden` (the Roll20 tab is in the background), `version`, `latest` and `updateAvailable`.
+Other request types: `status` and `emote` (`{ text, whisper }`). The `hello` answer carries the extension's `version` and its `features` (a list such as `sync`), and `status` answers with `connected`, `hidden` (the Roll20 tab is in the background), `version`, `latest` and `updateAvailable`.
 
 From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which answers at once with `{ rollId, tab, hidden }`, then poll `rollResult` with `{ rollId, tab }` until it answers `state: 'done'` (with `result`) or an error. A roll can then wait for a background Roll20 tab without a message held open. The bundled sheet does this whenever the extension is 0.4.0 or newer.
 
@@ -118,6 +146,10 @@ From 0.4.0, a sheet can instead send `rollStart` (same request as `roll`), which
 
 ```
 node --test tests/m20.test.js          # dice rules, parsing, sanitizer
+node --test tests/sync.test.js         # table sync protocol (src/sync.js)
+node --test tests/mod.test.js          # Roll20 Mod script (mod/correspondence.js)
+node --test tests/background.test.js   # table sync routing in the service worker (src/background.js)
+node --test tests/roll20-sync.test.js  # table sync in the Roll20 content script (src/roll20.js)
 node --test tests/issue-check.test.mjs  # issue standard checker (scripts/issue-check.mjs)
 node --test tests/changelog.test.mjs   # changelog fragments and release assembly
 node --test tests/tracks.test.mjs      # which files are the extension and which the site
@@ -127,7 +159,7 @@ node scripts/make-site.mjs             # build the Pages site and sheet app into
 npx web-ext lint --self-hosted         # Firefox checks
 ```
 
-`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
+`tests/e2e/` loads the unpacked extension into headless Chrome, maps `app.roll20.net` and `azereki.github.io` to a mock server, and clicks real rolls on a built sheet served from the mocked sheet-app host (`run.js`; its numeric checks expect the maintainer's private test character). `app.js` does the same for the sheet app, with `azereki.github.io` served from `site-dist/` (library, import and `#add=` links, rolling, a Roll20 tab held in the background, editing with experience costs, the list forms, JSON export, update notices, the combat action picker, escaping). `sync.js` runs Table sync in two Chrome instances, a player and a GM, against a mock game that runs the real Mod in a `vm` (live tracks and edits, viewing, removing, closing, a late GM, escaping, and no sync lines left in chat). `themes.js` opens a built sheet straight from disk (no server or extension) and checks the theme menu, that 20th and 35th Anniversary still match `origin/main` pixel for pixel, and the fonts, label sizes, lack of italics and text contrast of Modern Tarot and Awakened in every light mode, on the sheet and on the character library (pass the library baseline as a third argument). They need `npm i puppeteer-core`, Chrome for Testing (`CHROME=/path/to/chrome`) and a self-signed cert:
 
 ```
 openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/e2e/key.pem -out tests/e2e/cert.pem -days 2 -subj "/CN=test"
@@ -135,6 +167,7 @@ node scripts/make-site.mjs
 node tests/e2e/server.js sheet/dist/<character>.html &
 node tests/e2e/run.js
 node tests/e2e/app.js
+node tests/e2e/sync.js
 git show origin/main:sheet/dist/sample-ada-wren.html > "$TMP/baseline.html"
 git show origin/main:sheet/app/index.html > "$TMP/baseline-library.html"
 node tests/e2e/themes.js sheet/dist/sample-ada-wren.html "$TMP/baseline.html" "$TMP/baseline-library.html"
@@ -192,6 +225,11 @@ The Release workflow needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT
 - Works with sheets in the sheet app (`azereki.github.io/m20-correspondence`) only.
 - One roll at a time. Browsers hold back background tabs, so a Roll20 tab in the background can delay a roll until you look at it.
 - The sheet app keeps characters in one browser's storage. Download them to back them up or to move them.
+- Table sync needs the Correspondence Mod in the game, and Mods need Roll20 Pro on the game creator's account.
+- Table sync reads the Mod's whispers from Roll20's classic chat, with the same selectors as rolling.
+- Sheets are sent in pieces of up to 1,000 characters. How long a `!` command Roll20 accepts in a real game is still to be confirmed.
+- The Mod answers a player by Roll20 display name. A display name containing a double quote, or one that matches a character's name, can stop the **Synced to GM** confirmation from arriving; the sheet still syncs.
+- Sync starts a few seconds after the Roll20 tab loads, once Roll20 has finished replaying earlier chat.
 - Experience costs and dice rules follow the M20 core book as summarised here; house rules can change experience costs with `xpCosts`.
 
 ## Credits

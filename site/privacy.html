@@ -36,16 +36,17 @@
 
   <h2>What it touches</h2>
   <ul>
-    <li><b>Your character sheet page.</b> The extension passes roll requests from the sheet to your Roll20 tab and passes the results back. Nothing leaves your browser except the chat messages you ask it to post.</li>
-    <li><b>Roll20 chat.</b> When you press Roll, the extension types the roll into your own Roll20 chat and reads the dice result Roll20 shows. It reads only messages that carry its own roll tag.</li>
-    <li><b>Browser storage.</b> Three settings (enabled, post the outcome line, whisper by default) are kept in the browser's extension storage. Sheets keep health, Willpower, Quintessence, images and theme in the browser's local storage for that page.</li>
+    <li><b>Your character sheet page.</b> The extension passes roll requests from the sheet to your Roll20 tab and passes the results back. Nothing leaves your browser except the chat messages you ask it to post, and the sheets below.</li>
+    <li><b>Table sync.</b> While a sheet is open in the sheet app and your Roll20 game is open, the extension sends that character (without its portrait and token) and its health, Willpower, Quintessence and Paradox through Roll20 to the Correspondence Mod installed in that game. The Mod keeps the latest copy in the game's own Mod storage and shows it only to the game's GMs. It goes nowhere else. A GM can remove a stored copy from the Table.</li>
+    <li><b>Roll20 chat.</b> When you press Roll, the extension types the roll into your own Roll20 chat and reads the dice result Roll20 shows. It reads only messages that carry its own roll tag, and hides and reads the Correspondence Mod's whispers to you.</li>
+    <li><b>Browser storage.</b> Table sync keeps its working copies in the browser's session storage, which is cleared when the browser closes. Three settings (enabled, post the outcome line, whisper by default) are kept in the browser's extension storage. Sheets keep health, Willpower, Quintessence, images and theme in the browser's local storage for that page.</li>
   </ul>
 
   <h2>What it never does</h2>
   <ul>
     <li>It does not send any data to the developer or to any third party.</li>
-    <li>It does not read your Roll20 account, other players' data, or pages other than Roll20 and your character sheet.</li>
-    <li>It does not sell, share or transfer user data, and does not use it for any purpose beyond rolling dice.</li>
+    <li>It does not read your Roll20 account, or pages other than Roll20 and your character sheet. It shows other players' characters only to a GM of the same game, through that game's Mod.</li>
+    <li>It does not sell, share or transfer user data, and does not use it for any purpose beyond rolling dice and syncing sheets to your game's GMs.</li>
   </ul>
 
   <h2>Contact</h2>
