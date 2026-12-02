@@ -67,8 +67,21 @@
     <li>Open your Roll20 game, then your sheet. Reload both if they were open before you installed.</li>
     <li>The sheet's status pill should read <b>Connected to Roll20</b>.</li>
     <li>Pick an Attribute and an Ability, then press Roll. The roll appears in the Roll20 chat and the result comes back to the sheet.</li>
+    <li>If your game has the <a href="#mod">Correspondence Mod</a>, your open sheet syncs to it on its own and the pill adds <b>Synced to GM</b>. The GM sees everyone on the <a href="sheets/table.html">Table</a>.</li>
   </ol>
   <p class="muted">Tip: keep Roll20 in its own window. Browsers hold back background tabs, so a roll can wait until you look at a Roll20 tab that's hidden behind your sheet.</p>
+
+  <h2>Table sync</h2>
+  <p>The GM can watch every player's character live on the <a href="sheets/table.html">Table</a>: name and player, health, Willpower, Quintessence and Paradox, and whether the sheet is open. <b>View</b> opens the full sheet, read-only. There's nothing for players to switch on: a sheet open in the sheet app syncs whenever Correspondence is on and the Roll20 game is open. The game keeps the latest copy of each character, so a GM who arrives late still sees everyone. Only the game's GMs can see the Table, and nothing shows in chat. Portraits and tokens are never sent.</p>
+
+  <h2 id="mod">Installing the Mod</h2>
+  <p>Table sync needs the Correspondence Mod in your game. Mods need Roll20 <b>Pro</b> on the account that created the game; players and other GMs don't need it. The game's creator does this once:</p>
+  <ol>
+    <li>Open <a href="{{REPO}}/blob/main/mod/correspondence.js">mod/correspondence.js</a> and copy the whole file.</li>
+    <li>In Roll20, open the game's page, then <b>Settings → Mod (API) Scripts</b>.</li>
+    <li>Choose <b>New Script</b>, name it <code>Correspondence</code>, paste the file and click <b>Save Script</b>.</li>
+  </ol>
+  <p class="muted">Without the Mod, sheets work as before and the pill says the Mod isn't installed. Sync starts a few seconds after the Roll20 tab loads.</p>
 
   <h2>What’s new in {{VERSION}}</h2>
   <div class="notes">{{NOTES}}</div>

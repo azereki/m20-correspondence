@@ -35,7 +35,9 @@
     if (!input || !send) {
       throw new Error('Could not find the Roll20 chat box. Wait for the game to finish loading, then try again.');
     }
-    var editable = input.isContentEditable;
+    // Roll20's textarea carries contenteditable="true"; a form field still takes .value
+    // (its textContent only sets the default, which a used textarea ignores).
+    var editable = input.isContentEditable && !('value' in input);
     var draft = editable ? input.textContent : input.value;
     if (editable) input.textContent = text; else input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -196,8 +198,199 @@
     return id;
   }
 
+  /* ---------- Table sync ----------
+   * The background hands this tab `!corr1 ...` lines (syncPost) and the secrets
+   * the Mod stamps on its replies (syncSecrets). Lines are posted through the
+   * chat box inside the roll queue, so they never interleave a roll's read-back.
+   * The Mod's replies are whispers reading `corr1 <secret> <kind> ...`: every
+   * one is hidden, whatever its secret, and only those that arrive once the
+   * chat has settled after load and carry a current secret are forwarded as
+   * syncIncoming. Replies Roll20 replays on load are hidden only.
+   */
+  // The Mod takes at most 30 commands per 10 s from a player; stay under it.
+  var SYNC_WINDOW_MS = 10000;
+  var SYNC_WINDOW_MAX = 25;
+  var SECRET_OK = /^[a-z0-9]{1,32}$/;
+  var WHISPER_REPLY = /^.*?\((?:From|To) [^)]*\):\s*(corr1 [a-z0-9]{1,32} [a-z]+(?: [A-Za-z0-9._~%\-\/ ]*)?)$/;
+  var syncSecrets = [];
+  var secretsGiven = false;
+  var syncTimes = []; // when the sync lines of the last SYNC_WINDOW_MS were posted
+  var syncWaiting = Object.create(null); // key -> request not yet started
+  var handled = new WeakSet(); // replies forwarded, or replayed at startup
+  var chatScope = null;
+
+  // Posts at once while the window has room; otherwise waits for the oldest
+  // line in it to drop out.
+  function postSyncLines(lines) {
+    var i = 0;
+    function next() {
+      if (i >= lines.length) return;
+      var now = Date.now();
+      while (syncTimes.length && syncTimes[0] <= now - SYNC_WINDOW_MS) syncTimes.shift();
+      if (syncTimes.length >= SYNC_WINDOW_MAX) return delay(syncTimes[0] + SYNC_WINDOW_MS - now).then(next);
+      postToChat(lines[i++]);
+      syncTimes.push(Date.now());
+      return next();
+    }
+    return Promise.resolve().then(next);
+  }
+
+  // Answers once the lines are posted. While a request for the same key still
+  // waits in the queue, a newer one takes its place; the older is answered with
+  // the newer's outcome, marked superseded.
+  // Only Mod commands: a reply-shaped line (no "!") would show in the game's chat.
+  function isCommand(line) {
+    return CorrSync.isSafeLine(line) && line.indexOf('!corr1 ') === 0;
+  }
+
+  function syncPost(lines, key, answer) {
+    if (!Array.isArray(lines) || !lines.length || !lines.every(isCommand)) {
+      answer({ ok: false, error: 'Refused to post a table sync line that is not in the safe format.' });
+      return;
+    }
+    key = typeof key === 'string' ? key : '';
+    var waiting = key ? syncWaiting[key] : null;
+    if (waiting) {
+      waiting.superseded.push(waiting.answer);
+      waiting.lines = lines.slice();
+      waiting.answer = answer;
+      return;
+    }
+    var entry = { lines: lines.slice(), answer: answer, superseded: [] };
+    if (key) syncWaiting[key] = entry;
+    function settle(r) {
+      entry.superseded.forEach(function (a) { a(Object.assign({ superseded: true }, r)); });
+      entry.answer(r);
+    }
+    // Held until the chat has settled, so the Mod's answer can't be taken for
+    // a replay; queued only then, so rolls don't wait on the settling.
+    chatReadyOrGiveUp().then(function () {
+      return enqueue(function () {
+        if (key && syncWaiting[key] === entry) delete syncWaiting[key];
+        return postSyncLines(entry.lines);
+      });
+    }).then(
+      function () { settle({ ok: true }); },
+      function (err) { settle({ ok: false, error: String((err && err.message) || err) }); }
+    );
+  }
+
+  function setSecrets(list) {
+    var next = Array.isArray(list) ? list.filter(function (s) { return typeof s === 'string' && SECRET_OK.test(s); }) : [];
+    var changed = next.join(' ') !== syncSecrets.join(' ');
+    syncSecrets = next;
+    // Replies that arrived before these secrets were known.
+    if (changed && chatScope) scanChat(chatScope);
+  }
+
+  // The reply text of a Mod whisper ("(From Correspondence): corr1 ..."), or null.
+  function replyText(msg) {
+    var text = String(msg.textContent || '');
+    if (text.length > 2000) return null; // the Mod never sends more than 1200 characters
+    var m = WHISPER_REPLY.exec(text.replace(/\s+/g, ' ').trim());
+    return m ? m[1] : null;
+  }
+
+  // Hides a reply-shaped message. Forwards it only once the chat has settled
+  // (see watchChat) and only if it carries a current secret.
+  function checkMessage(msg) {
+    if (!msg) return;
+    var text = replyText(msg);
+    if (!text) return;
+    if (msg.getAttribute('data-corr') !== '1') {
+      msg.style.display = 'none';
+      msg.setAttribute('data-corr', '1');
+    }
+    if (handled.has(msg)) return;
+    if (!chatSettled) { handled.add(msg); return; } // a replay from before this page loaded
+    var reply = CorrSync.parseReply(text, syncSecrets);
+    if (!reply) return;
+    handled.add(msg);
+    try {
+      var sent = api.runtime.sendMessage({ target: 'background', type: 'syncIncoming', reply: reply });
+      if (sent && typeof sent.catch === 'function') sent.catch(function () {});
+    } catch (e) { /* the extension was reloaded; this page is stale */ }
+  }
+
+  function scanChat(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('.message'), checkMessage);
+  }
+
+  // Looks only at what changed: the message around each added or edited node,
+  // or the messages inside an added node. Never the whole log.
+  function onChatChange(mutations) {
+    var seen = new Set();
+    var added = false;
+    function visit(node) {
+      var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+      if (!el) return;
+      var msg = el.closest('.message');
+      if (msg) seen.add(msg);
+      else if (node.nodeType === 1) Array.prototype.forEach.call(el.querySelectorAll('.message'), function (m) { seen.add(m); });
+    }
+    mutations.forEach(function (m) {
+      if (m.type === 'characterData') { visit(m.target); return; }
+      Array.prototype.forEach.call(m.addedNodes || [], function (n) { added = true; visit(n); });
+    });
+    if (added && !chatSettled) chatLastAdd = Date.now();
+    seen.forEach(checkMessage);
+  }
+
+  // Roll20 replays recent chat after the page loads, possibly in a stream after
+  // this script starts. Until the log has settled (watched for SETTLE_MIN_MS,
+  // and nothing added for SETTLE_QUIET_MS), every reply is treated as a replay:
+  // hidden, never forwarded, so a stale ack or resend isn't acted on.
+  var SETTLE_MIN_MS = 5000;
+  var SETTLE_QUIET_MS = 1500;
+  var SETTLE_GIVE_UP_MS = 30000; // no chat log by then: post anyway, and fail if it's still missing
+  var chatSettled = false;
+  var chatWatchedAt = 0;
+  var chatLastAdd = 0;
+  var markChatReady;
+  var chatReady = new Promise(function (r) { markChatReady = r; });
+  function chatReadyOrGiveUp() {
+    return chatSettled ? Promise.resolve() : Promise.race([chatReady, delay(SETTLE_GIVE_UP_MS)]);
+  }
+  function settleCheck() {
+    var at = Math.max(chatWatchedAt + SETTLE_MIN_MS, chatLastAdd + SETTLE_QUIET_MS);
+    if (Date.now() >= at) { chatSettled = true; markChatReady(); return; }
+    setTimeout(settleCheck, at - Date.now());
+  }
+
+  function watchChat() {
+    // A document that can't look elements up yet (or a test's stand-in) has no chat to watch now.
+    if (typeof document.getElementById !== 'function' || typeof document.querySelector !== 'function') {
+      if (typeof setTimeout === 'function') setTimeout(watchChat, 1000);
+      return;
+    }
+    var scope = document.getElementById('textchat') || first(SEL_LOG);
+    if (!scope) { setTimeout(watchChat, 1000); return; }
+    chatScope = scope;
+    chatWatchedAt = chatLastAdd = Date.now();
+    scanChat(scope);
+    new MutationObserver(onChatChange).observe(scope, { childList: true, subtree: true, characterData: true });
+    setTimeout(settleCheck, SETTLE_MIN_MS);
+    var asked;
+    try { asked = api.runtime.sendMessage({ target: 'background', type: 'syncSecretsGet' }); } catch (e) { return; }
+    if (!asked || typeof asked.then !== 'function') return;
+    asked.then(function (r) {
+      if (!secretsGiven && r && r.ok) setSecrets(r.secrets);
+    }, function () {});
+  }
+  watchChat();
+
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || msg.target !== 'roll20') return;
+    if (msg.type === 'syncSecrets') {
+      secretsGiven = true;
+      setSecrets(msg.secrets);
+      sendResponse({ ok: true });
+      return;
+    }
+    if (msg.type === 'syncPost') {
+      syncPost(msg.lines, msg.key, sendResponse);
+      return true;
+    }
     if (msg.type === 'status') {
       sendResponse({ ok: true, status: status() });
       return;

@@ -26,7 +26,7 @@ Rules that trip people up:
 - `src/` is the extension (Manifest V3, Firefox and Chrome). `src/m20.js` holds the dice rules and the Roll20 command builder; `tests/m20.test.js` covers it (`node --test tests/m20.test.js`).
 - `sheet/engine.html` is the whole sheet in one file. It runs as a built standalone sheet (character embedded) or inside the sheet app (`sheet/app/index.html`, character loaded from the browser's storage). Keep it a single self-contained file.
 - Escape everything from a character file before it reaches HTML (`esc()` in the engine and the library). Character files come from other people.
-- End-to-end tests drive real Chrome with the extension against mock Roll20 and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js` and `tests/e2e/app.js`.
+- End-to-end tests drive real Chrome with the extension against mock Roll20 and GitHub Pages hosts; see the comments at the top of `tests/e2e/run.js`, `tests/e2e/app.js` and `tests/e2e/sync.js` (Table sync, with the real Mod running in the mock Roll20 game in `tests/e2e/server.js`).
 - Never change `version` in `manifest.json`; only the maintainer picks it, when releasing, and it is a patch release unless they say otherwise. Every version needs a `CHANGELOG.md` entry in [Common Changelog](https://common-changelog.org/) format, written at release time from the `changes/` fragments that extension pull requests add; site pull requests add `changes/site/` fragments instead (see Versions and the changelog). `node scripts/changelog.mjs check` lints them all, and CI runs it.
 - Never commit real characters, the M20 rulebook or any official art, fonts or logos.
 
@@ -97,7 +97,7 @@ Run what CI runs and fix anything that fails:
 
 ```sh
 node scripts/changelog.mjs check
-node --test tests/m20.test.js tests/issue-check.test.mjs tests/changelog.test.mjs tests/tracks.test.mjs
+node --test tests/m20.test.js tests/sync.test.js tests/mod.test.js tests/background.test.js tests/roll20-sync.test.js tests/issue-check.test.mjs tests/changelog.test.mjs tests/tracks.test.mjs
 npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
 node sheet/build.mjs
 node scripts/make-site.mjs

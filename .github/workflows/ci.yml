@@ -24,7 +24,7 @@ jobs:
         run: node scripts/changelog.mjs check
 
       - name: Unit tests
-        run: node --test tests/m20.test.js tests/issue-check.test.mjs tests/changelog.test.mjs tests/tracks.test.mjs
+        run: node --test tests/m20.test.js tests/sync.test.js tests/mod.test.js tests/background.test.js tests/roll20-sync.test.js tests/issue-check.test.mjs tests/changelog.test.mjs tests/tracks.test.mjs
 
       - name: Sample character matches the format
         run: npx --yes ajv-cli@5 validate -s sheet/character.schema.json -d sheet/characters/sample.json --strict=false
