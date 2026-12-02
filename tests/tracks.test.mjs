@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tracksFor, parseNameStatus, problems } from '../scripts/tracks.mjs';
+import { reconcile, githubApi } from '../scripts/label-tracks.mjs';
 
 const ns = (...lines) => parseNameStatus(lines.join('\n'));
 
@@ -44,4 +45,42 @@ test('CHANGELOG.md is off limits, and no-changelog waives everything', () => {
 
 test('changes outside both tracks need nothing', () => {
   assert.deepEqual(problems(ns('M\ttests/m20.test.js', 'M\tREADME.md')), []);
+});
+
+test('reconciles renamed files without touching unrelated labels', async () => {
+  const operations = [];
+  const pr = {state:'open', changed_files:1, head:{sha:'h'}, base:{sha:'b'}, labels:[{name:'site'}, {name:'review'}]};
+  const api = {labelExists:async () => true, openPulls:async () => [{number:1}], pull:async () => pr,
+    files:async () => [{filename:'docs/a', previous_filename:'src/a.js'}],
+    add:async (...v) => operations.push(['add', ...v]), remove:async (...v) => operations.push(['remove', ...v])};
+  await reconcile(api);
+  assert.deepEqual(operations, [['add', 1, 'extension'], ['remove', 1, 'site']]);
+});
+
+test('does not change labels for an incomplete or changing diff', async () => {
+  let updates = 0;
+  const pr = {state:'open', changed_files:2, head:{sha:'h'}, base:{sha:'b'}, labels:[]};
+  const api = {labelExists:async () => true, openPulls:async () => [{number:2}], pull:async () => pr,
+    files:async () => [{filename:'src/a'}], add:async () => updates++, remove:async () => updates++};
+  await assert.rejects(reconcile(api), /incomplete changed-file list/);
+  assert.equal(updates, 0);
+  api.files = async () => [{filename:'src/a'}, {filename:'sheet/b'}];
+  let reads = 0;
+  api.pull = async () => ++reads === 1 ? pr : {...pr, head:{sha:'new'}};
+  await assert.rejects(reconcile(api), /changed during classification/);
+  assert.equal(updates, 0);
+});
+
+test('paginates PR files and sends label names as JSON data', async () => {
+  const calls = [];
+  const fetchFn = async (url, options) => {
+    calls.push({url, options});
+    const rows = new URL(url).searchParams.get('page') === '1' ? Array.from({length:100}, (_, i) => ({filename:`src/${i}`})) : [{filename:'sheet/a'}];
+    return {ok:true, status:200, json:async () => rows};
+  };
+  const api = githubApi('owner/repo', 'test-token', fetchFn);
+  assert.equal((await api.files(7)).length, 101);
+  await api.add(7, 'site');
+  assert.deepEqual(JSON.parse(calls[2].options.body), {labels:['site']});
+  assert.equal(calls[2].options.method, 'POST');
 });
