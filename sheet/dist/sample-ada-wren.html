@@ -2126,7 +2126,7 @@ sheet: {
       '<p>Confirmed expenditure selections: ' + magic.rolls.reduce((n,r)=>n+r.q,0) + ' Quintessence · ' + (magic.rolls.filter(r=>r.request.autoWillpower).length + (magic.mitigation?.status==='confirmed' ? 1 : 0)) + ' temporary Willpower. Fictional time entries: ' + esc(magic.rolls.map(r=>r.settings.time || 'not entered').join(' + ')) + '.</p>' +
       (magic.mitigation?.status==='confirmed' ? '<p>Botch mitigation used: 1 temporary Willpower; ' + (magic.mitigation.lostSuccess ? 'one accumulated success lost' : 'Storyteller permitted no previous success') + '.</p>' : '');
     const history='<details><summary>Casting history</summary>' + magic.rolls.map((r,i)=>'<p>Roll ' + (i+1) + ': difficulty ' + r.request.difficulty + ' (calculated ' + r.calculation.calculated + '); dice ' + esc(r.dice.join(', ')) + '; raw ' + esc(r.raw.outcome) + '; adjusted successes ' + (r.adjustedSuccesses ?? 'awaiting ruling') + '; ' + r.q + ' Quintessence, ' + (r.request.autoWillpower ? 1 : 0) + ' Willpower; ' + esc(r.receipt || 'no resource spend') + '; time ' + esc(r.settings.time || 'not entered') + '.</p>').join('') + '</details>';
-    const extras='<details><summary>Additional checks and interruptions</summary>' + (magic.checks || []).map(c=>'<p>Check: ' + esc(c.note) + '</p>').join('') + (magic.interruptions || []).map(x=>'<p>Interruption: ' + esc(x) + '</p>').join('') + '<button class="btn" id="magicCheckNote">Record check</button> <button class="btn" id="magicInterrupt">Record interruption</button></details>';
+    const extras='<details><summary>Additional checks and interruptions</summary>' + (magic.checks || []).map(c=>'<p>Check: ' + esc(c.note) + ' · successes explicitly added: ' + c.add + '</p>').join('') + (magic.interruptions || []).map(x=>'<p>Interruption: ' + esc(x) + '</p>').join('') + '<button class="btn" id="magicCheckNote">Record check</button> <button class="btn" id="magicInterrupt">Record interruption</button></details>';
     if (magic.status === 'resolved') return summary + raw + total + history + extras + (magic.target && (magic.rolls.reduce((n,r)=>n+(r.adjustedSuccesses || 0),0) + (magic.checks || []).reduce((n,c)=>n+c.add,0))>=Number(magic.target) ? '<p>Target reached; you may release or continue.</p>' : '') + (magic.extended ? '<button class="btn" id="magicContinue">Continue</button> ' : '') + '<button class="btn" id="magicRelease">Release Effect</button> <button class="btn" id="magicStop">Stop / abandon</button> <button class="btn" id="magicReviewParadox">Review Paradox for this roll</button>';
     if (magic.status === 'botch') {
       const second=magic.rolls.filter(r=>r.raw.outcome==='botch' && !r.botchRuling?.startsWith('Automatic success')).length>1;
@@ -2221,9 +2221,10 @@ sheet: {
       if (currentWP()<1) throw new Error('No temporary Willpower is available.');
       const previous=magic.rolls.slice(0,-1).findLast(r=>(r.adjustedSuccesses || 0)>0);
       if (!previous && !confirm('No previously accumulated success is available. Has the Storyteller explicitly permitted mitigation without losing one?')) return;
-      if ((a.request.autoWillpower || magic.rolls.some(r=>r.request.autoWillpower && (!a.settings.turn || r.settings.turn===a.settings.turn))) && !confirm('Automatic-success Willpower may also have been spent this turn. Has the Storyteller permitted both uses in the same turn?')) return;
+      const sameTurn=!!(a.request.autoWillpower || magic.rolls.some(r=>r.request.autoWillpower && (!a.settings.turn || r.settings.turn===a.settings.turn)));
+      if (sameTurn && !confirm('Automatic-success Willpower may also have been spent this turn. Has the Storyteller permitted both uses in the same turn?')) return;
       if (!confirm('Spend one temporary Willpower and lose one previously accumulated success (unless the Storyteller ruled otherwise). This casting roll still fails; the Storyteller decides Paradox and whether the worst backlash is averted. Confirm?')) return;
-      magic.mitigation={id:a.id+':botch-mitigation',status:'pending',previousId:previous?.id || '',noPrevious:!previous,sameTurn:!!a.request.autoWillpower}; saveMagic();
+      magic.mitigation={id:a.id+':botch-mitigation',status:'pending',previousId:previous?.id || '',noPrevious:!previous,sameTurn}; saveMagic();
     }
     const mitigation=magic.mitigation;
     await changeResources(r=>{
@@ -2307,7 +2308,7 @@ sheet: {
   }
   function renderCounterResult() {
     const a=magic.attempt;
-    return '<h3>' + esc(magic.counterMethod || 'Countermagick') + '</h3><p>This roll: ' + a.q + ' Quintessence · ' + (a.request.autoWillpower ? 1 : 0) + ' temporary Willpower. ' + esc(a.receipt || 'No resource spend.') + '</p><p>These procedures require a Storyteller ruling. Record the defense result; the raw dice above do not determine it automatically.</p>' +
+    return '<h3>' + esc(magic.counterMethod || 'Countermagick') + '</h3><p>Relevant Spheres: ' + esc(a.settings.spheres || 'not entered') + '.</p><p>This roll: ' + a.q + ' Quintessence · ' + (a.request.autoWillpower ? 1 : 0) + ' temporary Willpower. ' + esc(a.receipt || 'No resource spend.') + '</p><p>These procedures require a Storyteller ruling. Record the defense result; the raw dice above do not determine it automatically.</p>' +
       '<div class="console-fields">' + magicInput('counterSuccess','Defense successes ruled','number','min="0" step="1"') + magicInput('counterOpposition','Known opposing successes (optional)','number','min="0" step="1"') + magicInput('counterNotes','Resolution / Sphere / consequence notes') + '</div>' +
       '<label>What successes do <select data-magic="counterEffect"><option value="">Storyteller adjudicates</option><option value="reduce"' + (magic.counterEffect==='reduce' ? ' selected' : '') + '>Reduce Effect successes</option><option value="difficulty"' + (magic.counterEffect==='difficulty' ? ' selected' : '') + '>Increase opposing difficulty</option></select></label>' +
       '<p id="counterPreview">' + esc(counterPreviewText()) + '</p>' +
