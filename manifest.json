@@ -13,19 +13,19 @@
     }
   },
   "permissions": ["storage"],
-  "host_permissions": ["https://app.roll20.net/*", "https://*.claudeusercontent.com/*", "https://azereki.github.io/m20-correspondence/*"],
+  "host_permissions": ["https://app.roll20.net/*", "https://azereki.github.io/m20-correspondence/*"],
   "background": {
     "service_worker": "src/background.js",
-    "scripts": ["src/background.js"]
+    "scripts": ["src/sync.js", "src/background.js"]
   },
   "content_scripts": [
     {
       "matches": ["https://app.roll20.net/editor*"],
-      "js": ["src/m20.js", "src/roll20.js"],
+      "js": ["src/m20.js", "src/sync.js", "src/roll20.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://*.claudeusercontent.com/*", "https://azereki.github.io/m20-correspondence/*"],
+      "matches": ["https://azereki.github.io/m20-correspondence/*"],
       "js": ["src/bridge.js"],
       "all_frames": true,
       "run_at": "document_start"

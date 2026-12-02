@@ -11,7 +11,7 @@
 
 ## Changelog
 
-<!-- Name your changes/<branch-name>.md fragment (see changes/README.md), or say why players won't notice this change so the maintainer can label it no-changelog. Don't edit CHANGELOG.md or the version in manifest.json. -->
+<!-- Name your fragments (see changes/README.md): changes/<branch-name>.md if this changes the extension, changes/site/<branch-name>.md if it changes the site or sheets. Or say why players won't notice this change so the maintainer can label it no-changelog. Don't edit CHANGELOG.md or the version in manifest.json. -->
 
 ## How I checked it
 
@@ -19,4 +19,4 @@
 
 ## Manual testing
 
-<!-- What a reviewer must check by hand: real Roll20, a real Claude artifact, Firefox or Chrome. Write None if nothing. -->
+<!-- What a reviewer must check by hand: real Roll20, the sheet app, Firefox or Chrome. Write None if nothing. -->

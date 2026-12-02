@@ -52,6 +52,4 @@ From then on, each release uploads the Chrome package and submits it for review.
 
 **Host permission app.roll20.net:** Types the requested roll into the user's own Roll20 chat and reads the dice result Roll20 displays for that roll.
 
-**Host permission \*.claudeusercontent.com:** Claude artifact character sheets are served from this domain; the extension relays roll requests from the sheet and results back to it.
-
 **Remote code:** No. All code ships in the package.

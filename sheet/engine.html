@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="claude:viewport-fit-sides" content="cover">
 <title>__TITLE__</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Grenze+Gotisch:wght@400;500&family=Marcellus&family=Jost:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
@@ -281,6 +280,15 @@ h1 { margin: 0; font-family: var(--font-name); font-weight: 900; font-size: clam
 .eb-msg:empty { display: none; }
 .eb-msg.bad { color: #ffb4a8; }
 @media (max-width: 640px) { .editbar { grid-template-columns: 1fr; } .eb-ctl { justify-content: flex-start; } }
+.viewbar { margin: 0 0 18px; padding: 10px 14px; border-radius: 5px; background: var(--jewel); color: var(--on-dark); box-shadow: inset 0 0 0 1px var(--gold-500); font-size: 14px; }
+.viewbar.bad { color: #ffb4a8; }
+/* A synced sheet the GM is viewing: nothing on it rolls or changes. */
+body.viewing { padding-bottom: 40px; }
+body.view-loading .sheet .inner > :not(.viewbar) { display: none !important; }
+body.viewing .tray, body.viewing #editBtn, body.viewing .mediabar, body.viewing #combatActionsBtn, body.viewing #initBtn, body.viewing #soakBtn,
+body.viewing [data-pool], body.viewing [data-rote], body.viewing [data-atk], body.viewing [data-dmg], body.viewing [data-man], body.viewing [data-mdmg],
+body.viewing #areteRow .tag, body.viewing #pxDown, body.viewing #pxUp { display: none !important; }
+body.viewing #health, body.viewing #wpcurrent, body.viewing #qp, body.viewing #portraitBtn, body.viewing button.pick, body.viewing #areteRow { pointer-events: none; }
 body.editing .dots i { cursor: pointer; }
 body.editing .dots i:hover { box-shadow: 0 0 0 2px var(--gold-400); }
 body.editing button.pick { cursor: default; }
@@ -591,6 +599,7 @@ button[data-tip] { cursor: pointer; }
       </div>
       <div class="eb-msg" id="editMsg" aria-live="polite"></div>
     </div>
+    <div class="viewbar" id="viewBar" aria-live="polite" hidden></div>
     <div class="ids" id="ids"></div>
 
     <nav class="tabs" role="tablist" aria-label="Sheet sections">
@@ -836,10 +845,30 @@ sheet: {
   /* ================= Character data ================= */
   // A built sheet carries its character in the script tag above. The sheet app serves this page
   // with the placeholder left in, and loads the character from this browser's library instead.
-  let C = null, APP = null;
+  // A third way in: the GM's Table opens sheet.html?view=<encodeURIComponent(playerId)>.<charId> to show a
+  // synced character read-only. The Table leaves {sheet, row} (row as tablePoll gives it) in this tab's sessionStorage; when it is
+  // missing (a reload, a lost handoff) the sheet asks the extension for it.
+  let C = null, APP = null, VIEW = null;
   const LIB = 'correspondence:char:';
+  const VIEW_PREFIX = 'correspondence:view:';
   const rawData = document.getElementById('character').textContent.trim();
+  const viewParam = rawData.charAt(0) === '{' ? null : /[?&]view=([^&#]*)/.exec(location.search);
   if (rawData.charAt(0) === '{') { try { C = JSON.parse(rawData); } catch (e) { C = null; } }
+  else if (viewParam) {
+    const raw = viewParam[1], dot = raw.lastIndexOf('.');
+    let playerId = '';
+    try { playerId = decodeURIComponent(raw.slice(0, dot)); } catch (e) { playerId = ''; }
+    const charId = dot > 0 ? raw.slice(dot + 1) : '';
+    if (!playerId || !/^[a-z0-9-]{1,64}$/.test(charId)) { document.body.textContent = 'This link doesn’t name a synced character.'; break sheet; }
+    const key = encodeURIComponent(playerId) + '.' + charId;
+    VIEW = { key, playerId, charId, row: null, loaded: false };
+    let copy = null;
+    try { copy = JSON.parse(sessionStorage.getItem(VIEW_PREFIX + key) || sessionStorage.getItem(VIEW_PREFIX + raw) || 'null'); } catch (e) { copy = null; }
+    const sheetOk = copy && copy.sheet && typeof copy.sheet === 'object' && !Array.isArray(copy.sheet) && copy.sheet.id === charId;
+    const rowOk = sheetOk && copy.row && typeof copy.row === 'object' && copy.row.playerId === playerId && copy.row.charId === charId;
+    if (sheetOk) { C = copy.sheet; VIEW.loaded = true; VIEW.row = rowOk ? copy.row : null; }
+    else C = { id: charId, name: '' }; // drawn empty and hidden until the extension sends the sheet
+  }
   else {
     const id = new URLSearchParams(location.search).get('id') || '';
     APP = { id };
@@ -857,6 +886,32 @@ sheet: {
   C.arete = D(C.arete, 1); C.willpower = D(C.willpower, 5); C.quintessence = D(C.quintessence, 0); C.paradox = D(C.paradox, 0);
   C.experience.log = D(C.experience.log, []);
   }
+  // A synced sheet comes from someone else and is checked only for its keys and size. Keep the shapes
+  // the sheet draws (objects, lists of objects, lists of text) so a malformed one can't break rendering.
+  function viewSheet(raw) {
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const obj = (v) => (isObj(v) ? v : {});
+    const objs = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+    const strs = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+    const groups = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([, g]) => isObj(g)));
+    const rated = (v) => (Array.isArray(v) ? v.filter((x) => Array.isArray(x) || isObj(x)) : obj(v));
+    const int = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined);
+    const c = Object.assign({}, obj(raw));
+    c.name = typeof c.name === 'string' ? c.name : '';
+    ['fields', 'specialties', 'spheres', 'tips', 'xpCosts', 'theme'].forEach((k) => { c[k] = obj(c[k]); });
+    c.attributes = groups(c.attributes); c.abilities = groups(c.abilities);
+    c.backgrounds = rated(c.backgrounds); c.resonance = rated(c.resonance);
+    ['otherTraits', 'merits', 'flaws', 'pools', 'rotes', 'wonders'].forEach((k) => { c[k] = objs(c[k]); });
+    c.focus = Object.assign({}, obj(c.focus)); c.focus.practices = strs(c.focus.practices); c.focus.instruments = strs(c.focus.instruments);
+    const cb = c.combat = Object.assign({}, obj(c.combat)); cb.weapons = objs(cb.weapons); cb.maneuvers = objs(cb.maneuvers); cb.armor = obj(cb.armor);
+    const st = c.story = Object.assign({}, obj(c.story)); st.description = obj(st.description); st.expandedBackgrounds = obj(st.expandedBackgrounds); st.chantry = obj(st.chantry);
+    st.possessions = Object.assign({}, obj(st.possessions)); st.possessions.gear = strs(st.possessions.gear); st.possessions.equipment = strs(st.possessions.equipment);
+    c.experience = Object.assign({}, obj(c.experience)); c.experience.log = Array.isArray(c.experience.log) ? c.experience.log.filter(Array.isArray) : [];
+    c.arete = int(c.arete, 1, 10); c.willpower = int(c.willpower, 1, 10); c.quintessence = int(c.quintessence, 0, 20); c.paradox = int(c.paradox, 0, 20);
+    delete c.portrait; delete c.token; // never fetch an image URL someone else put in their sheet
+    return c;
+  }
+  if (VIEW) C = viewSheet(C);
   normalize();
 
   /* ================= Helpers ================= */
@@ -960,15 +1015,31 @@ sheet: {
   /* ================= Per-viewer state ================= */
   const KEY = 'correspondence:' + (C.id || C.name);
   let P = { health: [0, 0, 0, 0, 0, 0, 0], wp: C.willpower, q: C.quintessence, px: C.paradox, gm: false, min: window.innerWidth < 600, portrait: '', token: '' };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) P = Object.assign(P, s); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { return false; } };
+  // Table sync (sheet app only) fills these in further down; save() and saveChar() call them.
+  const syncHook = { state: null, sheet: null };
+  // A viewed sheet shows the player's synced tracks and never reads or keeps this browser's own.
+  const viewState = (st) => {
+    if (!st || typeof st !== 'object') return false;
+    const ok = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi;
+    if (!Array.isArray(st.health) || st.health.length !== 7 || !st.health.every((h) => ok(h, 3)) || !ok(st.wp, 20) || !ok(st.q, 20) || !ok(st.px, 20)) return false;
+    Object.assign(P, { health: st.health.slice(), wp: st.wp, q: st.q, px: st.px });
+    return true;
+  };
+  if (VIEW) { P.min = true; if (VIEW.row) viewState(VIEW.row.st); }
+  else { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) P = Object.assign(P, s); } catch (e) {} }
+  const save = () => {
+    if (VIEW) return true;
+    try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { return false; }
+    if (syncHook.state) syncHook.state();
+    return true;
+  };
   // Store the balances and their pending debit together. Unrelated viewer-state
   // saves (health, tray visibility, etc.) cannot overwrite a completed debit.
   const resourceKey = KEY + ':roll-resources:v1';
   const initialResources = { wp: clamp(P.wp, 0, C.willpower), q: clamp(P.q, 0, 20 - P.px), px: P.px, pending: null, receipt: null };
   let resources = { ...initialResources }, resourceStorage = true;
   const readResources = () => JSON.parse(localStorage.getItem(resourceKey) || 'null') || { ...initialResources };
-  try { resources = readResources(); } catch { resourceStorage = false; }
+  try { if (!VIEW) resources = readResources(); } catch { resourceStorage = false; }
   const liveSpends = new Set();
   const eligibleWP = type => type === 'pool' || type === 'magick';
   const currentWP = () => clamp(resources.wp, 0, C.willpower);
@@ -982,6 +1053,7 @@ sheet: {
       const result = change(next);
       if (resourceStorage) localStorage.setItem(resourceKey, JSON.stringify(next));
       resources = next;
+      if (syncHook.state) syncHook.state();
       refreshResources();
       return result;
     };
@@ -990,7 +1062,7 @@ sheet: {
     return navigator.locks.request(resourceKey, commit);
   }
   window.addEventListener('storage', e => {
-    if (resourceStorage && (e.key === resourceKey || e.key === null)) {
+    if (!VIEW && resourceStorage && (e.key === resourceKey || e.key === null)) {
       resources = readResources(); refreshResources();
     }
   });
@@ -1077,6 +1149,7 @@ sheet: {
   document.querySelectorAll('#themes .seg').forEach((g) => g.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     T[g.dataset.set] = b.dataset.v; applyTheme();
+    if (VIEW) return; // a viewed sheet changes the look for this tab only
     try { localStorage.setItem(THEME_KEY, JSON.stringify(T)); } catch (err) {}
   }));
   document.addEventListener('click', (e) => { const d = $('themes'); if (d.open && !d.contains(e.target)) d.open = false; });
@@ -1112,16 +1185,32 @@ sheet: {
     traits[id] = { id, kind, group, name, base, temporary, v: base + temporary, spec: C.specialties[name] || '' };
   }
   const ratingText = t => t.name + ': ' + t.base + ' permanent, ' + t.temporary + ' temporary, ' + t.v + ' effective';
-  const buffNote = used => [...new Set(used)].filter(t => t?.temporary).map(ratingText).join(' · ');
+  const buffedTraits = used => [...new Set(used)].filter(t => t?.temporary);
+  const buffNote = used => buffedTraits(used).map(ratingText).join(' · ');
+  function rollNote(notes, used) {
+    const buffed = buffedTraits(used);
+    const context = notes.filter(Boolean).join(' · ');
+    if (!buffed.length) return context;
+    const prefix = context ? context + ' · ' : '';
+    const full = prefix + buffed.map(ratingText).join(' · ');
+    // The bridge sanitizes and clips notes at 120 characters. Give the original
+    // roll context first claim on that space, then use a shorter buff breakdown.
+    if (full.length <= 120) return full;
+    return prefix + 'Buffs: ' + buffed.map(t => t.name + ' ' + t.base + '+' + t.temporary + ' to ' + t.v).join(', ');
+  }
   const buffDetail = used => {
     const note = buffNote(used);
     return note ? ' <small>' + esc(note) + '</small>' : '';
   };
-  function buffFields() {
+  let buffDraftEdited = false;
+  function buffFields(keepDraft = false) {
     const t = traits[$('buffTrait').value], buff = buffs.get(t?.id);
     $('buffAmount').max = t ? Math.max(0, 10 - t.base) : 0;
-    $('buffAmount').value = Math.min(buff?.amount ?? 1, +$('buffAmount').max);
-    $('buffSource').value = buff?.source || '';
+    if (!keepDraft) {
+      buffDraftEdited = false;
+      $('buffAmount').value = Math.min(buff?.amount ?? 1, +$('buffAmount').max);
+      $('buffSource').value = buff?.source || '';
+    }
     $('buffSave').disabled = !t;
     previewBuff();
   }
@@ -1145,7 +1234,7 @@ sheet: {
       ' <button type="button" class="btn sm" data-remove-buff="' + esc(id) + '">Remove</button></li>').join('') + '</ul>' : '';
     $('activeBuffPanel').hidden = !items.length;
     $('activeBuffSummary').textContent = items.map(item => item.text).join(' · ');
-    buffFields();
+    buffFields(buffDraftEdited && $('buffDialog').open && selected === $('buffTrait').value && !!traits[selected]);
   }
   function writeBuff(id, data) {
     if (data) buffs.set(id, data); else buffs.delete(id);
@@ -1155,6 +1244,7 @@ sheet: {
       buffStorageAvailable = true;
     } catch { buffStorageAvailable = false; }
     rerender();
+    if (id === $('buffTrait').value) buffFields();
     $('buffStatus').textContent = buffStorageAvailable ? (data ? 'Buff saved.' : 'Buff removed.') :
       'Session only. Browser storage is unavailable. This change will be lost when the sheet closes.';
   }
@@ -1164,8 +1254,9 @@ sheet: {
     renderBuffs(); $('buffDialog').showModal();
   };
   $('closeBuffs').onclick = () => $('buffDialog').close();
-  $('buffTrait').onchange = buffFields;
-  $('buffAmount').oninput = previewBuff;
+  $('buffTrait').onchange = () => buffFields();
+  $('buffAmount').oninput = () => { buffDraftEdited = true; previewBuff(); };
+  $('buffSource').oninput = () => { buffDraftEdited = true; };
   $('buffForm').onsubmit = e => {
     e.preventDefault();
     const t = traits[$('buffTrait').value], amount = $('buffAmount').valueAsNumber;
@@ -1195,7 +1286,7 @@ sheet: {
       used.push(trait);
       return trait.v;
     });
-    return { total: values.reduce((sum, value) => sum + value, 0), values, used, ok: terms.length > 0 };
+    return { terms, total: values.reduce((sum, value) => sum + value, 0), values, used, ok: terms.length > 0 };
   }
 
   /* ================= Edit helpers ================= */
@@ -1287,7 +1378,8 @@ sheet: {
   $('name').contentEditable = E.on ? 'plaintext-only' : 'false'; $('name').dataset.edit = E.on ? '["name"]' : '';
   $('subtitle').contentEditable = E.on ? 'plaintext-only' : 'false'; $('subtitle').dataset.edit = E.on ? '["subtitle"]' : '';
   }
-  renderSheet();
+  const VIEW_BROKEN = 'This synced sheet couldn’t be displayed.';
+  try { renderSheet(); } catch (e) { if (!VIEW) throw e; document.body.textContent = VIEW_BROKEN; break sheet; }
 
   /* ================= Portrait & token ================= */
   const img = (src, alt) => '<img src="' + esc(src) + '" alt="' + esc(alt) + '">';
@@ -1295,6 +1387,7 @@ sheet: {
   const token = () => P.token || C.token || '';
   // In the sheet app the images belong to the character; on a shared sheet they are kept per viewer.
   const keepImage = (kind, data) => {
+    if (VIEW) return false;
     if (APP) { C[kind] = data; P[kind] = ''; save(); return saveChar(); }
     P[kind] = data; return save();
   };
@@ -1326,7 +1419,7 @@ sheet: {
   }
   function mediaMsg(t) { $('mediaNote').textContent = t; }
   async function takeUpload(input, kind) {
-    const f = input.files && input.files[0]; input.value = ''; if (!f) return;
+    const f = input.files && input.files[0]; input.value = ''; if (!f || VIEW) return;
     try {
       const raw = await readFile(f);
       const data = kind === 'portrait' ? await shrink(raw, 720, 900, 'image/jpeg') : await shrink(raw, 280, 280, 'image/png');
@@ -1360,15 +1453,15 @@ sheet: {
     $('qp').innerHTML = Array.from({ length: 20 }, (_, i) => { const isP = i >= 20 - resources.px; return '<i tabindex="0" role="button" data-q="' + i + '" class="' + (i < resources.q ? 'q' : '') + (isP ? ' p' : '') + '" aria-label="' + (isP ? 'Paradox' : 'Set Quintessence to ' + (i + 1)) + '"></i>'; }).join('');
     $('qNumTop').textContent = resources.q; $('pxNum').textContent = resources.px;
   }
-  $('health').addEventListener('click', (e) => { const b = e.target.closest('[data-h]'); if (!b) return; const i = +b.dataset.h; P.health[i] = (P.health[i] + 1) % 4; save(); renderHealth(); renderQuick(); update(); });
-  const setWP = (i) => { if (i >= C.willpower) return; manualTrack('wp', r => r.wp === i + 1 ? i : i + 1); };
+  $('health').addEventListener('click', (e) => { if (VIEW) return; const b = e.target.closest('[data-h]'); if (!b) return; const i = +b.dataset.h; P.health[i] = (P.health[i] + 1) % 4; save(); renderHealth(); renderQuick(); update(); });
+  const setWP = (i) => { if (VIEW || i >= C.willpower) return; manualTrack('wp', r => r.wp === i + 1 ? i : i + 1); };
   $('wpcurrent').addEventListener('click', (e) => { const t = e.target.closest('[data-wp]'); if (t) setWP(+t.dataset.wp); });
   $('wpcurrent').addEventListener('keydown', (e) => { const t = e.target.closest('[data-wp]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setWP(+t.dataset.wp); } });
-  const setQ = (i) => { manualTrack('q', r => i >= 20 - r.px ? r.q : r.q === i + 1 ? i : i + 1); };
+  const setQ = (i) => { if (VIEW) return; manualTrack('q', r => i >= 20 - r.px ? r.q : r.q === i + 1 ? i : i + 1); };
   $('qp').addEventListener('click', (e) => { const t = e.target.closest('[data-q]'); if (t) setQ(+t.dataset.q); });
   $('qp').addEventListener('keydown', (e) => { const t = e.target.closest('[data-q]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setQ(+t.dataset.q); } });
-  $('pxDown').onclick = () => { manualTrack('px', r => clamp(r.px - 1, 0, 20)); };
-  $('pxUp').onclick = () => { manualTrack('px', r => clamp(r.px + 1, 0, 20 - r.q)); };
+  $('pxDown').onclick = () => { if (VIEW) return; manualTrack('px', r => clamp(r.px - 1, 0, 20)); };
+  $('pxUp').onclick = () => { if (VIEW) return; manualTrack('px', r => clamp(r.px + 1, 0, 20 - r.q)); };
 
   function renderQuick() {
     const w = wound(); const rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0));
@@ -1410,6 +1503,7 @@ sheet: {
       const a = S.attr, b = S.abil; let mod = 0;
       const expression = S.expression ? resolve(S.expression) : null;
       used = expression ? expression.used : [a, b];
+      o.fullExpression = expression && expression.terms.join(' + ') !== [a?.name, b?.name].filter(Boolean).join(' + ');
       o.base = (expression ? expression.total : (a?.v || 0) + (b?.v || 0)) + S.combatBonus;
       o.label = (S.combatName ? S.combatName + ': ' : '') + (S.expression || [a && a.name, b && b.name].filter(Boolean).join(' + ')) + (S.combatBonus ? ' +' + S.combatBonus : '');
       if (b && b.base === 0 && b.group === 'Skills') { mod = 1; o.notes.push('untrained Skill +1'); }
@@ -1419,6 +1513,7 @@ sheet: {
     o.pool = o.incap && S.mode !== 'soak' ? 0 : Math.max(0, o.base + (o.penApplies ? (o.pen || 0) : 0));
     o.overLimit = o.pool > 30;
     o.pool = Math.min(o.pool, 30); // Match the structured Roll20 command's pool limit.
+    o.used = used;
     o.buffNote = buffNote(used);
     return o;
   }
@@ -1430,7 +1525,7 @@ sheet: {
     document.querySelectorAll('button.pick').forEach((el) => { const t = traits[el.dataset.k + ':' + el.dataset.n]; el.classList.toggle('sel', S.mode === 'pool' && (t === S.attr || t === S.abil)); });
     $('areteRow').classList.toggle('sel', S.mode === 'magick');
     const m = S.mode;
-    const fullExpression = m === 'pool' && S.expression && S.expression !== [S.attr?.name, S.abil?.name].filter(Boolean).join(' + ');
+    const fullExpression = !!c.fullExpression;
     $('plus').hidden = m === 'soak' || !!fullExpression;
     if (m === 'magick') { chip($('chipA'), 'Arete ' + C.arete, true); chip($('chipB'), S.rote || 'magick', true); }
     else if (m === 'damage') { chip($('chipA'), S.dmg ? S.dmg.label + ' ' + (c.base - S.extra) : 'Damage', true); chip($('chipB'), S.extra + ' extra', S.extra > 0); }
@@ -1508,7 +1603,7 @@ sheet: {
     '<h3>' + group + '</h3><div class="scroll"><table><thead><tr><th>Action</th><th>Traits</th><th>Accuracy</th><th>Difficulty</th><th>Damage / effect</th><th></th></tr></thead><tbody>' +
     combatActions.map((a, i) => a[0] !== group ? '' : '<tr><td>' + esc(a[1]) + '</td><td>' + esc(a[2]) + buffDetail(resolve(a[2]).used) + '</td><td>' + esc(a[5]) + '</td><td>' + esc(a[7]) + '</td><td>' + esc(a[6]) + '</td><td class="act"><button class="btn sm" type="button" data-action="' + i + '"' + (a[8] ? ' disabled title="Resolve this action manually"' : resolve(a[2]).used.some((t) => t.missing) ? ' disabled title="Add the missing trait to the character file"' : '') + '>Load</button></td></tr>').join('') + '</tbody></table></div>'
   ).join(''); }
-  $('combatActionsBtn').onclick = () => { renderConsole(); $('combatConsole').showModal(); };
+  $('combatActionsBtn').onclick = () => { if (VIEW) return; renderConsole(); $('combatConsole').showModal(); };
   $('closeCombatActions').onclick = () => $('combatActions').close();
   $('combatActionsList').addEventListener('click', (e) => {
     const button = e.target.closest('[data-action]'); if (!button) return;
@@ -1520,6 +1615,7 @@ sheet: {
     if ($('combatConsole').open) $('combatConsole').close();
   });
   document.querySelector('.sheet').addEventListener('click', (e) => {
+    if (VIEW) return; // a viewed sheet loads no rolls
     const b = e.target.closest('button.pick');
     if (b) {
       const t = traits[b.dataset.k + ':' + b.dataset.n];
@@ -1538,9 +1634,9 @@ sheet: {
     else if (d.man !== undefined) { const m2 = M[+d.man]; loadPool(m2.roll, num(D(m2.difficulty, 6))); }
     else if (d.dmg !== undefined || d.mdmg !== undefined) { const w = d.dmg !== undefined ? W[+d.dmg] : M[+d.mdmg]; Object.assign(S, { mode: 'damage', dmg: { label: w.name, expression: w.damage }, extra: 0, diff: 6 }); open(); update(); }
   });
-  $('areteRow').addEventListener('click', () => { S.mode = S.mode === 'magick' ? 'pool' : 'magick'; S.rote = null; open(); update(); });
-  $('initBtn').onclick = () => { S.mode = 'initiative'; open(); update(); };
-  $('soakBtn').onclick = () => { Object.assign(S, { mode: 'soak', diff: 6 }); open(); update(); };
+  $('areteRow').addEventListener('click', () => { if (VIEW) return; S.mode = S.mode === 'magick' ? 'pool' : 'magick'; S.rote = null; open(); update(); });
+  $('initBtn').onclick = () => { if (VIEW) return; S.mode = 'initiative'; open(); update(); };
+  $('soakBtn').onclick = () => { if (VIEW) return; Object.assign(S, { mode: 'soak', diff: 6 }); open(); update(); };
   const bump = (k, d, lo, hi) => () => { S[k] = clamp(S[k] + d, lo, hi); update(); };
   $('dDown').onclick = bump('diff', -1, 2, 10); $('dUp').onclick = bump('diff', 1, 2, 10);
   $('sDown').onclick = bump('sphere', -1, 1, 5); $('sUp').onclick = bump('sphere', 1, 1, 5);
@@ -1559,10 +1655,12 @@ sheet: {
   const PLAN_KEY = KEY + ':combat-plan:v1';
   const freshPlan = () => ({ id: crypto.randomUUID(), actions: [], adjustment: 0, note: '', history: [] });
   let turnPlan;
-  try { turnPlan = JSON.parse(localStorage.getItem(PLAN_KEY)); } catch (e) {}
+  if (!VIEW) { try { turnPlan = JSON.parse(localStorage.getItem(PLAN_KEY)); } catch (e) {} }
   if (!turnPlan || !Array.isArray(turnPlan.actions)) turnPlan = freshPlan();
   let consoleOwner = false, consoleSessionOnly = false;
-  try { localStorage.getItem(PLAN_KEY); } catch (e) { consoleSessionOnly = true; consoleOwner = true; }
+  // A viewed sheet has no combat console and keeps nothing: never owner, never stored.
+  if (VIEW) consoleSessionOnly = true;
+  else { try { localStorage.getItem(PLAN_KEY); } catch (e) { consoleSessionOnly = true; consoleOwner = true; } }
   const savePlan = () => {
     if (!consoleOwner) throw new Error('Another view controls this character’s combat plan. Close that view and reopen this one.');
     if (!consoleSessionOnly) localStorage.setItem(PLAN_KEY, JSON.stringify(turnPlan));
@@ -1577,18 +1675,19 @@ sheet: {
   }, true);
   $('combatConsole').addEventListener('change', e => { if (!consoleOwner) { e.stopImmediatePropagation(); renderConsole(); controlMessage(); } }, true);
   window.addEventListener('storage', e => {
+    if (VIEW) return;
     if (e.key === null || e.key.startsWith(buffPrefix)) {
       if (e.key === null) buffs.clear(); else readBuff(e.key, e.newValue);
       rerender();
       if ($('combatActions').open) renderCombatActions();
     }
     if (e.key === PLAN_KEY && !consoleOwner && e.newValue) { try { turnPlan = JSON.parse(e.newValue); renderConsole(); } catch (err) {} }
-    if (APP && e.key === LIB + APP.id && e.newValue && !consoleBusy) { try { C = JSON.parse(e.newValue); normalize(); rerender(); if ($('combatConsole').open) renderConsole(); } catch (err) {} }
+    if (APP && e.key === LIB + APP.id && e.newValue && !consoleBusy) { try { C = JSON.parse(e.newValue); normalize(); rerender(); if ($('combatConsole').open) renderConsole(); if (syncHook.sheet) syncHook.sheet(); } catch (err) {} }
   });
   turnPlan.actions.forEach(a => { if (a.status === 'sending') a.status = 'uncertain'; });
   const AMMO_KEY = KEY + ':combat-weapons:v1';
   let localWeapons = {};
-  try { localWeapons = JSON.parse(localStorage.getItem(AMMO_KEY)) || {}; } catch (e) {}
+  if (!VIEW) { try { localWeapons = JSON.parse(localStorage.getItem(AMMO_KEY)) || {}; } catch (e) {} }
   const weaponById = id => (C.combat.weapons || []).find(w => w.id === id);
   function prepareWeapons() {
     const seen = new Set(), occurrences = new Map(); let changed = false;
@@ -1803,10 +1902,8 @@ sheet: {
       }
       a.status = 'resolved'; a.result = {text:'Reload completed.'}; savePlan(); return;
     }
-    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
     const pool = resolve(a.expression);
     a.fullPool = pool.total;
-    a.buffNote = buffNote(pool.used);
     const dice = CombatModel.dice(a, wound().pen);
     if (pool.used.some(t => t.missing)) throw new Error('An action trait is missing.');
     if (a.kind !== 'initiative' && (!Number.isInteger(dice) || dice < 1 || dice > 30)) throw new Error('Choose 1–30 whole dice.');
@@ -1820,7 +1917,9 @@ sheet: {
       a.ammoOverride = a.ammoCost > w.ammoLoaded;
     }
     if (wound().pen === null && !confirm('This character is incapacitated. Proceed under a Storyteller-approved exception?')) return;
-    const request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:[a.buffNote, a.note].filter(Boolean).join(' · ') };
+    const request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:rollNote([a.note], pool.used) };
+    await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
+    Object.assign(a, {request, fullPool:pool.total, buffNote:buffNote(pool.used)});
     request.willpower = eligibleWP(request.type) && !!a.willpower;
     if (request.willpower) return withAttempt(request.attemptId, () => sendAction(a, request));
     return sendAction(a, request);
@@ -1882,10 +1981,10 @@ sheet: {
 
   /* ================= Bridge to the Correspondence extension ================= */
   const Bridge = (() => {
-    let ext = false, version = '', roll20 = null, seq = 0; const pending = {};
+    let ext = false, version = '', features = [], roll20 = null, seq = 0; const pending = {};
     window.addEventListener('message', (ev) => {
       const d = ev.data; if (!d || d.source !== 'correspondence:ext') return;
-      if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; if (!ext) { ext = true; poll(); } return; }
+      if (d.type === 'hello') { if (typeof d.version === 'string') version = d.version; features = Array.isArray(d.features) ? d.features.filter((f) => typeof f === 'string') : []; if (!ext) { ext = true; poll(); } return; }
       if (d.type === 'response' && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
     });
     function send(type, request, ms) {
@@ -1895,13 +1994,27 @@ sheet: {
         setTimeout(() => { if (pending[id]) { delete pending[id]; resolve({ ok: false, error: ext ? 'Correspondence did not answer in time.' : 'Correspondence not detected.' }); } }, ms || 4000);
       });
     }
-    async function poll() { if (!ext) return; const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null; paint(); checkUpdate(); if (roll20?.connected) checkSpend(true); }
+    // Table sync: an open sheet in the sheet app sends itself to the Roll20 game once Roll20 is connected
+    // (again after a reconnect), and the pill says whether the Correspondence Mod has acknowledged it.
+    // syncErr: why the last sheet sent, or the last status asked, failed ('' when it didn't).
+    let syncState = '', wasReady = false; const onReady = [], syncErr = { sheet: '', status: '' };
+    async function poll() {
+      if (!ext) return;
+      const r = await send('status', {}, 4000); roll20 = r && r.ok ? r : null;
+      const ready = !!(roll20 && roll20.connected && roll20.enabled);
+      if (ready && !wasReady) onReady.forEach((f) => f());
+      wasReady = ready;
+      if (syncing()) { const s = await send('syncStatus', { charId: C.id }, 4000); syncState = s && s.ok ? s.state : ''; syncErr.status = s && s.ok ? '' : String((s && s.error) || 'Correspondence did not answer.'); }
+      else { syncState = ''; syncErr.status = ''; }
+      paint(); checkUpdate(); if (roll20?.connected) checkSpend(true);
+    }
+    const sheetSent = (r) => { syncErr.sheet = r && r.ok ? '' : String((r && r.error) || 'Correspondence did not answer.'); paint(); };
     // Says when a newer Correspondence is out. Extensions from 0.4.0 report the latest version in their
-    // status; for older ones the sheet asks the site itself (which may be blocked inside an artifact).
+    // status; for older ones the sheet asks the site itself (which may be blocked in some browsers).
     let latest = '', asked = false;
     const newerThan = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
     async function checkUpdate() {
-      if (!version) return;
+      if (!version || !$('updLink')) return;
       if (roll20 && roll20.latest) latest = roll20.latest;
       else if (!asked) { asked = true; try { const j = await (await fetch('https://azereki.github.io/m20-correspondence/version.json', { cache: 'no-cache' })).json(); if (j && typeof j.version === 'string') latest = j.version; } catch (e) {} }
       const show = !!latest && newerThan(latest, version);
@@ -1909,8 +2022,13 @@ sheet: {
       if (show) { $('updLink').textContent = 'Update: Correspondence ' + latest + ' is out'; $('updLink').title = 'You have ' + version + '. Click for how to update.'; }
     }
     function paint() {
+      if (!$('link')) return; // a viewed sheet that couldn't be displayed
       $('link').className = 'link' + (ext && roll20 && roll20.connected && roll20.enabled ? ' ok' : ext ? ' half' : '');
-      $('linkText').textContent = !ext ? 'Correspondence not detected' : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
+      $('linkText').textContent = !ext ? (location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/') ? 'Correspondence not detected' : 'Rolling works from the sheet app') : !roll20 ? 'Correspondence found, checking Roll20…' : !roll20.enabled ? 'Correspondence is switched off' : roll20.connected ? 'Connected to Roll20' : (roll20.reason || 'Roll20 not connected');
+      const err = syncing() ? syncErr.sheet || syncErr.status : '';
+      if (err) $('linkText').textContent += ' · Can’t sync: ' + err; // textContent: the message is never markup
+      else if (ext && syncState === 'synced') $('linkText').textContent += ' · Synced to GM';
+      else if (ext && syncState === 'no-mod') $('linkText').textContent += ' · Correspondence Mod not installed in this game';
     }
     const hello = () => window.postMessage({ source: 'correspondence:sheet', type: 'hello' }, '*');
     hello(); setTimeout(hello, 600); setTimeout(() => { hello(); paint(); }, 2000);
@@ -1918,7 +2036,9 @@ sheet: {
     // Extensions from 0.4.0 start a roll and let the sheet collect the result, so a roll can wait
     // for a background Roll20 tab without holding a message open.
     const atLeast = (want) => { const a = version.split('.').map(Number), b = want.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; } return true; };
-    return { send, poll, get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
+    // Sync needs the extension to report the sync feature, and only an editable sheet in the sheet app syncs; a viewed one never does.
+    function syncing() { return !!(ext && APP && !VIEW && features.includes('sync')); }
+    return { send, poll, syncing, sheetSent, onReady: (f) => onReady.push(f), get ext() { return ext; }, get polled() { return atLeast('0.4.0'); }, get combatReady() { return atLeast('0.6.0'); }, get ready() { return !!(ext && roll20 && roll20.connected && roll20.enabled); } };
   })();
 
   /* Same roll as a plain Roll20 command, for pasting by hand. */
@@ -2016,15 +2136,15 @@ sheet: {
   $('spendDismiss').onclick = () => reconcileSpend(false);
   $('rollBtn').onclick = async () => {
     const c = compute();
-    if (S.busy || c.pool < 1) return;
+    if (VIEW || S.busy || c.pool < 1) return;
     S.busy = true;
     const q = S.mode === 'magick' ? S.q : 0;
-    const notes = c.buffNote ? [c.buffNote] : [];
+    const notes = [];
     if (c.pen && c.penApplies) notes.push('Wound penalty ' + c.pen);
     if (q) notes.unshift('Selected ' + q + ' Quintessence');
     if (S.mode === 'damage' && S.extra) notes.push(S.extra + ' extra from attack');
     const req = { attemptId:crypto.randomUUID(), type:S.mode, character:C.name, label:c.label || 'Roll', pool:c.pool,
-      difficulty:c.diff, rating:c.rating, specialty:S.spec && S.mode === 'pool', willpower:eligibleWP(S.mode) && S.wp, whisper:P.gm, note:notes.join(' · ') };
+      difficulty:c.diff, rating:c.rating, specialty:S.spec && S.mode === 'pool', willpower:eligibleWP(S.mode) && S.wp, whisper:P.gm, note:rollNote(notes, c.used) };
     const spending = q > 0 || req.willpower;
     $('fallback').hidden = true;
     update();
@@ -2079,7 +2199,9 @@ sheet: {
   function saveChar() {
     if (!APP) return false;
     C.updated = new Date().toISOString();
-    try { localStorage.setItem(LIB + APP.id, JSON.stringify(C)); return true; } catch (e) { editMsg('Could not save: this browser is out of storage space for the sheet app.', true); return false; }
+    try { localStorage.setItem(LIB + APP.id, JSON.stringify(C)); } catch (e) { editMsg('Could not save: this browser is out of storage space for the sheet app.', true); return false; }
+    if (syncHook.sheet) syncHook.sheet();
+    return true;
   }
   function editMsg(t, bad) { const m = $('editMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   function rerender() {
@@ -2320,20 +2442,10 @@ sheet: {
   }
   $('jsonBtn').onclick = () => openData(false);
   $('dataCopy').onclick = async () => { try { await navigator.clipboard.writeText($('dataText').value); $('dataCopy').textContent = 'Copied'; setTimeout(() => { $('dataCopy').textContent = 'Copy'; }, 1500); } catch (err) { $('dataText').focus(); $('dataText').select(); $('dataErr').textContent = 'Copying isn’t allowed here. The text is selected: press Ctrl+C (⌘C on a Mac).'; $('dataErr').hidden = false; } };
-  // Inside a Claude artifact, files are saved through the viewer's downloads capability.
-  let saver = null;
-  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { saver = d; }, () => {}); } catch (e) {}
   $('dataDown').onclick = async () => {
     const name = (C.id || 'character') + '.json', text = JSON.stringify(fileData(), null, 2);
-    if (saver) {
-      try { await saver.save({ filename: name, data: text }); } catch (err) {
-        if (err && err.code === 'declined') return;
-        $('dataErr').textContent = 'Saving isn’t available here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false;
-      }
-      return;
-    }
     try {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(fileData(), null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       a.download = name; document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     } catch (err) { $('dataErr').textContent = 'Downloads aren’t allowed here. Use Copy and save the text as a .json file.'; $('dataErr').hidden = false; }
@@ -2355,6 +2467,8 @@ sheet: {
       try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(LIB) === 0) { const c = JSON.parse(localStorage.getItem(k)); if (c && c.name) list.push(c); } } } catch (e) {}
       list.sort((a, b) => a.name.localeCompare(b.name));
       $('charList').innerHTML = list.map((c) => '<a href="sheet.html?id=' + encodeURIComponent(c.id) + '"' + (c.id === APP.id ? ' class="cur" aria-current="page"' : '') + '>' + esc(c.name) + (c.subtitle ? '<span class="sub">' + esc(c.subtitle) + '</span>' : '') + '</a>').join('') + '<hr><a href="./">All characters, add or import…</a>';
+    } else if (VIEW) {
+      $('charList').innerHTML = '<a href="./">Open the sheet app</a><p class="fine">This is a read-only copy of a character synced to your Roll20 game.</p>';
     } else {
       $('charList').innerHTML = '<a href="' + esc(addLink()) + '" target="_blank" rel="noopener">Add ' + esc(C.name) + ' to the sheet app</a><a href="' + APP_URL + '" target="_blank" rel="noopener">Open the sheet app</a><p class="fine">The sheet app keeps your characters in your browser, where you can edit them and spend experience.</p>';
     }
@@ -2402,7 +2516,95 @@ sheet: {
   window.addEventListener('resize', hide);
 
   showTab(location.hash.slice(1));
-  renderMedia(); renderHealth(); renderWP(); renderQP(); renderQuick(); update();
+  try { renderMedia(); renderHealth(); renderWP(); renderQP(); renderQuick(); update(); } catch (e) { if (!VIEW) throw e; document.body.textContent = VIEW_BROKEN; break sheet; }
+
+  /* ================= Table sync (an open sheet in the sheet app) ================= */
+  // Sends this character (images are stripped by the extension) and its tracks to the Roll20 game
+  // through the extension, which posts them for the Correspondence Mod. Needs an extension that reports the sync feature.
+  if (APP) {
+    const tracks = () => ({ health: P.health.slice(), wp: resources.wp, q: resources.q, px: resources.px, name: C.name });
+    let sentSheet = '', sentState = '', stateTimer = null, sheetTimer = null;
+    const sendSheet = (again) => {
+      if (!Bridge.syncing()) return;
+      const char = fileData(), text = JSON.stringify(char), st = tracks();
+      if (!again && text === sentSheet) return;
+      sentSheet = text; sentState = JSON.stringify(st);
+      Bridge.send('syncSheet', { char, st }, 8000).then(Bridge.sheetSent);
+    };
+    // The sheet carries the tracks, so there is nothing to update until it has gone.
+    const sendState = () => {
+      if (!Bridge.syncing() || !sentSheet) return;
+      const st = tracks(), text = JSON.stringify(st);
+      if (text === sentState) return;
+      sentState = text;
+      Bridge.send('syncState', { charId: C.id, st }, 4000);
+    };
+    syncHook.state = () => { clearTimeout(stateTimer); stateTimer = setTimeout(sendState, 1000); };
+    syncHook.sheet = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => sendSheet(false), 3000); };
+    Bridge.onReady(() => sendSheet(true));
+    window.addEventListener('pagehide', () => {
+      if (sentSheet && Bridge.syncing()) Bridge.send('syncBye', { charId: C.id }, 2000);
+      sentSheet = '';
+    });
+    window.addEventListener('pageshow', (e) => { if (e.persisted && Bridge.ready) sendSheet(true); });
+  }
+
+  /* ================= Viewing a synced sheet (the GM's Table) ================= */
+  if (VIEW) {
+    document.body.classList.add('viewing');
+    document.body.classList.toggle('view-loading', !VIEW.loaded);
+    $('editBtn').hidden = true; $('tray').hidden = true; $('rollBtn').disabled = true; $('combatActionsBtn').disabled = true;
+    let dead = false, fetching = false, timer = null;
+    // A row's sheetAt moves only when the Mod stores a new sheet (updated also moves with tracks and bye).
+    const sheetAt = (r) => (r && typeof r.sheetAt === 'number' ? r.sheetAt : null);
+    let shown = VIEW.loaded ? sheetAt(VIEW.row) : null; // the sheetAt the shown sheet belongs to
+    const broken = () => { dead = true; clearInterval(timer); document.body.textContent = VIEW_BROKEN; };
+    const when = (t) => {
+      const d = new Date(t); if (!isFinite(d.getTime())) return 'at an unknown time';
+      return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    };
+    const banner = (msg, bad) => {
+      const r = VIEW.row, name = r && typeof r.name === 'string' && r.name ? r.name : C.name || 'Unnamed';
+      const player = r && typeof r.player === 'string' && r.player ? ' (' + r.player + ')' : '';
+      $('viewBar').textContent = msg || 'Viewing ' + name + player + ' · read-only' + (r && typeof r.updated === 'number' ? ' · updated ' + when(r.updated) : '');
+      $('viewBar').classList.toggle('bad', !!bad); $('viewBar').hidden = false;
+    };
+    // Keeps the latest copy for this tab, so a reload shows it straight away.
+    const keep = (sheet) => { try { const old = JSON.parse(sessionStorage.getItem(VIEW_PREFIX + VIEW.key) || 'null'); sessionStorage.setItem(VIEW_PREFIX + VIEW.key, JSON.stringify({ sheet: sheet || (old && old.sheet), row: VIEW.row })); } catch (e) {} };
+    const tracks = () => { try { renderHealth(); renderWP(); renderQP(); renderQuick(); update(); } catch (e) { broken(); } };
+    async function fetchSheet() {
+      fetching = true;
+      const target = sheetAt(VIEW.row), t0 = Date.now(); let r = null;
+      // The Mod whispers the sheet back in pieces; the extension answers "pending" until it has them all.
+      while (!dead && Date.now() - t0 < 25000) {
+        r = await Bridge.send('tableGet', { playerId: VIEW.playerId, charId: VIEW.charId }, 6000);
+        if (r.ok ? r.state === 'done' : Bridge.ext) break;
+        await sleep(1000);
+      }
+      fetching = false;
+      if (dead) return;
+      if (r && r.ok && r.state === 'done' && r.sheet && r.sheet.id === VIEW.charId) {
+        shown = target; // only now, so a failed refetch is tried again on the next tick
+        C = viewSheet(r.sheet); normalize(); VIEW.loaded = true;
+        try { rerender(); renderHealth(); } catch (e) { broken(); return; }
+        document.body.classList.remove('view-loading');
+        keep(r.sheet); banner();
+      } else if (!VIEW.loaded) banner('Couldn’t load this synced sheet. ' + ((r && r.error) || 'Correspondence did not send it in time.'), true);
+    }
+    async function tick() {
+      if (dead || !Bridge.ext) return;
+      const r = await Bridge.send('tablePoll', {}, 4000);
+      if (dead || !r || !r.ok || !Array.isArray(r.rows)) return;
+      const row = r.rows.find((x) => x && x.playerId === VIEW.playerId && x.charId === VIEW.charId);
+      if (!row) return;
+      const old = VIEW.row; VIEW.row = row;
+      if (!old || JSON.stringify(old.st) !== JSON.stringify(row.st)) { if (viewState(row.st)) { Object.assign(resources, {wp:P.wp, q:P.q, px:P.px}); tracks(); } }
+      if (VIEW.loaded) { banner(); keep(); }
+      if (!fetching && VIEW.loaded && sheetAt(row) !== null && sheetAt(row) !== shown) fetchSheet();
+    }
+    if (VIEW.loaded) banner(); else { banner('Loading…'); fetchSheet(); }
+    timer = setInterval(tick, 2000);
+  }
 }
 </script>
 </body>

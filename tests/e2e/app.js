@@ -119,6 +119,24 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await r20.evaluate(() => { window.__holdWhileHidden = false; });
     await page.bringToFront();
 
+    // Table sync: the open sheet sends itself to the game; this mock game has no Correspondence Mod,
+    // so no acknowledgement comes back (15 s after the sheet is posted, which waits for the chat to settle).
+    let pill = ''; for (let i = 0; i < 120 && !/Mod not installed/.test(pill); i++) { await sleep(400); pill = await page.$eval('#linkText', (e) => e.textContent); }
+    check('sheet reports Mod not installed', pill === 'Connected to Roll20 · Correspondence Mod not installed in this game', pill);
+
+    // A character too large to sync says so on the pill instead of failing silently.
+    const noise = (n) => { let s = ''; const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * 64)]; return s; };
+    const huge = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, '../../sheet/characters/sample.json'), 'utf8')), { id: 'too-big', name: 'Too Big' });
+    huge.tips = { A: noise(20000), B: noise(20000), C: noise(20000), D: noise(20000) };
+    const big = await browser.newPage();
+    await big.goto(BASE, { waitUntil: 'load' });
+    await big.evaluate((c) => localStorage.setItem('correspondence:char:' + c.id, JSON.stringify(c)), huge);
+    await big.goto(BASE + 'sheet.html?id=too-big', { waitUntil: 'load' });
+    let bigPill = ''; for (let i = 0; i < 50 && !/sync/.test(bigPill); i++) { await sleep(300); bigPill = await big.$eval('#linkText', (e) => e.textContent); }
+    check('sheet shows why it can’t sync', bigPill === 'Connected to Roll20 · Can’t sync: This character is too large to sync.', bigPill);
+    await big.evaluate(() => localStorage.removeItem('correspondence:char:too-big'));
+    await big.close();
+    await page.bringToFront();
     // A real extension posts each die to the mock Roll20 game.
     await page.click('#charMenu summary'); await page.click('#buffMenu');
     await page.select('#buffTrait', 'attr:Perception');
@@ -139,12 +157,31 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
       JSON.stringify(exported.experience) === JSON.stringify(shown.v.experience) && !JSON.stringify(exported).includes('Life magick'));
     await page.click('#dataDlg button[value="cancel"]');
     await lib.bringToFront(); await lib.goto('about:blank');
-    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify({...exported, id:'buff-import-copy'})).toString('base64url'));
+    const custom = 'Unusually Long Custom Ability';
+    const copy = {...exported, id:'buff-import-copy', otherTraits:[...exported.otherTraits, {name:custom, value:2}],
+      pools:[{pool:'  Intelligence+' + custom + '  '}, {pool:'Intelligence + ' + custom + ' + 1'}]};
+    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify(copy)).toString('base64url'));
     await lib.click('#yes'); await lib.waitForSelector('.card[data-id="buff-import-copy"]');
     await page.bringToFront();
     const sheetUrl = page.url();
     await page.goto(BASE + 'sheet.html?id=buff-import-copy');
     check('imported character with new ID starts at permanent rating', await page.$eval('#activeBuffPanel', e => e.hidden));
+    await page.click('#charMenu summary'); await page.click('#buffMenu');
+    for (const trait of ['attr:Intelligence', 'abil:' + custom]) {
+      await page.select('#buffTrait', trait);
+      await page.$eval('#buffAmount', e => { e.value = '2'; }); await page.click('#buffSave');
+    }
+    await page.click('#closeBuffs');
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) document.querySelectorAll('#health [data-h]')[i].click(); });
+    await page.click('[data-pool="0"]');
+    check('spacing around + preserves both tray chips', await page.$eval('#chipB', e => !e.hidden && e.textContent.includes('Unusually Long Custom Ability')));
+    await page.click('#rollBtn');
+    await page.waitForFunction(() => document.querySelector('#result .verdict'));
+    const wounded = await r20.evaluate(() => __posted.filter(s => s.includes('{{Dice=')).at(-1));
+    check('two buffs leave room for the wound penalty on the Roll20 card', wounded.includes(
+      '{{Note=Wound penalty -2 · Buffs: Intelligence 3+2 to 5, ' + custom + ' 2+2 to 4}}') && wounded.includes('7 dice'), wounded);
+    await page.click('[data-pool="1"]');
+    check('numeric terms stay visible in the full expression', await page.$eval('#chipA', e => e.textContent.endsWith(' + 1')));
     await page.goto(sheetUrl);
     check('switching back restores the original buff', await page.$eval('#activeBuffSummary', e => e.textContent.includes('Life magick')));
     await page.click('#manageBuffs'); await page.click('[data-remove-buff="attr:Perception"]'); await page.click('#closeBuffs');
@@ -289,30 +326,113 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await page.click('.tab[data-tab="magick"]');
     check('new rote is on the sheet', /Test Rote/.test(await page.$eval('#rotes', (e) => e.textContent)));
 
-    // Export for Claude.
+    // View-only: the GM's Table hands a synced copy to sheet.html?view=… through sessionStorage.
+    const localKey = 'correspondence:sample-ada-wren';
+    const view = await browser.newPage();
+    await view.setViewport({ width: 1100, height: 1000 });
+    view.on('pageerror', (e) => errors.push(e.message));
+    await view.goto(BASE, { waitUntil: 'load' });
+    const localBefore = await view.evaluate((k) => {
+      localStorage.setItem(k, JSON.stringify({ health: [0, 0, 0, 0, 0, 0, 0], wp: 5, q: 1, px: 0, gm: false, min: false }));
+      const all = {}; for (let i = 0; i < localStorage.length; i++) all[localStorage.key(i)] = localStorage.getItem(localStorage.key(i));
+      return all;
+    }, localKey);
+    const synced = JSON.parse(fs.readFileSync(path.join(__dirname, '../../sheet/characters/sample.json'), 'utf8'));
+    const row = { playerId: '-Mx.Player 1', charId: 'sample-ada-wren', name: 'Ada Wren', player: 'Sam', st: { health: [1, 2, 0, 0, 0, 0, 0], wp: 2, q: 3, px: 1 }, updated: Date.now(), sheetAt: Date.now(), open: true };
+    const viewKey = encodeURIComponent(row.playerId) + '.' + row.charId;
+    const handOff = (pg, key, value) => pg.evaluate((k, v) => sessionStorage.setItem('correspondence:view:' + k, JSON.stringify(v)), key, value);
+    await handOff(view, viewKey, { sheet: synced, row });
+    await view.goto(BASE + 'sheet.html?view=' + viewKey + '#traits', { waitUntil: 'load' }); await sleep(400);
+    const shownView = await view.evaluate(() => {
+      const visible = (el) => !!el && getComputedStyle(el).display !== 'none' && el.offsetParent !== null;
+      document.querySelector('button.pick[data-n="Wits"]').click();
+      return {
+        bar: document.querySelector('#viewBar').textContent, name: document.querySelector('#name').textContent,
+        edit: visible(document.querySelector('#editBtn')), tray: visible(document.querySelector('#tray')),
+        loads: Array.from(document.querySelectorAll('[data-pool],[data-atk],[data-man]')).some(visible),
+        combat: visible(document.querySelector('#combatActionsBtn')), chip: document.querySelector('#chipA').textContent,
+        wp: document.querySelector('#wpNum').textContent, hurt: document.querySelector('[data-h="0"]').className
+      };
+    });
+    check('view mode hides edit and roll', /^Viewing Ada Wren \(Sam\) · read-only · updated .+/.test(shownView.bar) && shownView.name === 'Ada Wren' && !shownView.edit && !shownView.tray && !shownView.loads && !shownView.combat && shownView.chip === 'Attribute', JSON.stringify(shownView));
+    check('view mode shows the synced tracks', shownView.wp === '2 / 6' && /\bm1\b/.test(shownView.hurt), JSON.stringify(shownView));
+    await view.evaluate(() => { document.querySelector('[data-h="3"]').click(); document.querySelector('#themes [data-v="dark"]').click(); });
+    await sleep(2500); // a Table poll or two
+    const localAfter = await view.evaluate(() => { const all = {}; for (let i = 0; i < localStorage.length; i++) all[localStorage.key(i)] = localStorage.getItem(localStorage.key(i)); return all; });
+    check('view mode does not touch local state', JSON.stringify(localAfter) === JSON.stringify(localBefore) && !/m1/.test(await view.$eval('[data-h="3"]', (e) => e.className)), JSON.stringify(Object.keys(localAfter)));
+
+    // A synced sheet is untrusted: wrong shapes are drawn as empty, not thrown on.
+    await handOff(view, 'p.broken-one', { sheet: { id: 'broken-one', name: 'Broken', attributes: { Physical: 'x', Mental: null }, abilities: [], rotes: 'nope', merits: [null, 3], combat: { weapons: { a: 1 }, armor: 'none' }, story: { possessions: { gear: 'knife' }, description: 7 }, focus: { practices: 'x' }, experience: { log: 'x' }, backgrounds: [null, ['Avatar', 2]], arete: 'high' }, row: { playerId: 'p', charId: 'broken-one', name: 'Broken', player: 'P', st: null, updated: Date.now(), open: true } });
+    await view.goto(BASE + 'sheet.html?view=p.broken-one', { waitUntil: 'load' }); await sleep(300);
+    for (const t of ['magick', 'combat', 'story']) await view.click('.tab[data-tab="' + t + '"]');
+    check('view mode survives a malformed sheet', (await view.$eval('#name', (e) => e.textContent)) === 'Broken' && /^Viewing Broken/.test(await view.$eval('#viewBar', (e) => e.textContent)));
+
+    // Images in a synced sheet would make the GM's browser fetch someone else's URL; they are dropped.
+    const PIC = 'https://example.invalid/x.png';
+    await handOff(view, 'p.pic-one', { sheet: Object.assign({}, synced, { id: 'pic-one', portrait: PIC, token: PIC }), row: { playerId: 'p', charId: 'pic-one', name: 'Ada Wren', player: 'P', st: null, updated: Date.now(), open: true } });
+    await view.goto(BASE + 'sheet.html?view=p.pic-one', { waitUntil: 'load' }); await sleep(300);
+    const pics = await view.evaluate((src) => document.querySelectorAll('img[src="' + src + '"]').length, PIC);
+    check('view mode shows no synced images', pics === 0 && /^Viewing Ada Wren/.test(await view.$eval('#viewBar', (e) => e.textContent)), pics + ' images');
+
+    // No handoff (a reload in a fresh tab): it asks the extension, which has no Table open here.
+    await view.evaluateOnNewDocument(() => {
+      window.__bars = [];
+      new MutationObserver(() => { const b = document.getElementById('viewBar'); if (b && b.textContent !== window.__bars[window.__bars.length - 1]) window.__bars.push(b.textContent); }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await view.goto(BASE + 'sheet.html?view=p.nobody-here', { waitUntil: 'load' });
+    let lost = ''; for (let i = 0; i < 40 && !/Couldn’t load/.test(lost); i++) { await sleep(300); lost = await view.$eval('#viewBar', (e) => e.textContent); }
+    const loading = (await view.evaluate(() => window.__bars)).filter(Boolean)[0];
+    check('view without a handoff asks the extension', loading === 'Loading…' && /^Couldn’t load this synced sheet\. The Table is not open\./.test(lost) && !(await view.$eval('.tabs', (e) => e.offsetParent)), loading + ' | ' + lost);
+    await view.close();
+    await page.bringToFront();
+
+    // The library has no single-page sheet export.
     await lib.bringToFront(); await lib.reload({ waitUntil: 'load' });
-    await lib.$eval('.card[data-id="sample-ada-wren"] [data-act="html"]', (e) => e.click());
-    let file = ''; for (let i = 0; i < 30 && !file; i++) { await sleep(200); file = fs.readdirSync(dl).find((f) => f === 'sample-ada-wren.html') || ''; }
-    const html = file ? fs.readFileSync(path.join(dl, file), 'utf8') : '';
-    check('export makes a standalone sheet', /<title>Ada Wren<\/title>/.test(html) && html.includes('"Ward sister"') && !html.includes('__CHARACTER__') && !html.includes('"updated"'));
+    check('no single-page sheet export', !!(await lib.$('.card[data-id="sample-ada-wren"] [data-act="json"]')) && !(await lib.$('.card[data-id="sample-ada-wren"] [data-act="html"]')));
 
     // A standalone sheet's menu carries the character to the app.
     const solo = await browser.newPage();
-    await solo.goto('file://' + path.join(dl, 'sample-ada-wren.html'), { waitUntil: 'load' });
+    await solo.goto('file://' + path.resolve(__dirname, '../../sheet/dist/sample-ada-wren.html'), { waitUntil: 'load' });
     await solo.click('#charMenu summary'); await sleep(100);
     const addHref = await solo.$eval('#charList a', (a) => a.href);
     check('standalone sheet offers Add to the sheet app', addHref.startsWith(BASE + '#add='), addHref.slice(0, 80));
+    await sleep(2200);
+    check('standalone sheet points to the sheet app for rolling', /sheet app/.test(await solo.$eval('#linkText', (e) => e.textContent)));
     await solo.close();
     await lib.bringToFront();
     await lib.evaluate(() => localStorage.removeItem('correspondence:char:sample-ada-wren'));
     await lib.goto('about:blank'); await lib.goto(addHref, { waitUntil: 'load' }); await sleep(300);
     check('app asks to add the shared character', /Add <b>Ada Wren<\/b>/.test(await lib.$eval('#flash', (e) => e.innerHTML)) && !lib.url().includes('#add='));
     await lib.click('#yes'); await sleep(200);
-    check('shared character added with its edits', ((await lib.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')))) || {}).fields?.Concept === 'Ward sister');
+    check('shared character added with its fields', ((await lib.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')))) || {}).fields?.Concept === 'Night-shift nurse and hedge herbalist');
 
     // Missing character goes back to the library with a note.
     await lib.goto(BASE + 'sheet.html?id=nobody', { waitUntil: 'load' }); await sleep(400);
     check('unknown id returns to the library', lib.url().startsWith(BASE + '#missing=nobody') && /isn’t in this browser/.test(await lib.$eval('#flash', (e) => e.textContent)));
+
+    // The GM's Table: linked from the library; with no Mod in the mock game it says so after 15 s.
+    await lib.goto(BASE, { waitUntil: 'load' });
+    check('table link in header', (await lib.$eval('#tableLink', (a) => a.getAttribute('href'))) === 'table.html');
+    await lib.goto(BASE + 'table.html', { waitUntil: 'load' }); await sleep(1500);
+    check('table waits for the Mod', /Waiting for the Correspondence Mod/.test(await lib.$eval('#state', (e) => e.textContent)));
+    await sleep(15000);
+    check('table shows Mod missing state', /Correspondence Mod isn’t installed in this game/.test(await lib.$eval('#state', (e) => e.textContent)), await lib.$eval('#state', (e) => e.textContent));
+    await lib.goto('about:blank');
+
+    // An older extension says hello without the sync feature: the Table asks to update and sends nothing.
+    const old = await browser.newPage();
+    await old.evaluateOnNewDocument(() => {
+      window.__sent = [];
+      window.addEventListener('message', (ev) => {
+        const d = ev.data; if (!d) return;
+        if (d.source === 'correspondence:sheet' && /^(sync|table)/.test(d.type)) window.__sent.push(d.type);
+        if (d.source === 'correspondence:ext' && d.type === 'hello' && d.features) { ev.stopImmediatePropagation(); window.postMessage({ source: 'correspondence:ext', type: 'hello', version: '0.6.0' }, '*'); }
+      }, true);
+    });
+    await old.goto(BASE + 'table.html', { waitUntil: 'load' }); await sleep(2500);
+    check('table asks an older extension to update', (await old.$eval('#state', (e) => e.textContent)) === 'Update Correspondence to use the Table.', await old.$eval('#state', (e) => e.textContent));
+    check('table sends no sync messages to an older extension', (await old.evaluate(() => window.__sent)).length === 0);
+    await old.close();
 
     check('no page errors', errors.length === 0, errors.join(' | '));
   } catch (e) {
