@@ -107,6 +107,12 @@ const corrShown = (page) => page.evaluate(() => {
     const viewTarget = await gm.waitForTarget((t) => t.url().includes('sheet.html?view=' + ADA), { timeout: 30000 });
     const view = await viewTarget.page();
     await until(() => view.$eval('#viewBar', (e) => /^Viewing Ada Wren \(Pat\)/.test(e.textContent)), 15000);
+    // The resource ledger, rather than stale per-viewer fields, is sent to the GM view.
+    await sheet.$eval('#wpcurrent [data-wp="4"]', e => e.click());
+    await sheet.$eval('#qp [data-q="1"]', e => e.click());
+    await sheet.$eval('#pxUp', e => e.click());
+    const tracks = await until(() => view.evaluate(() => ({wp:document.querySelector('#wpNum').textContent,q:document.querySelector('#qNumTop').textContent,px:document.querySelector('#pxNum').textContent})).then(x => x.wp==='5 / 6' && x.q==='2' && x.px==='1' ? x : null),15000,200);
+    check('resource ledger changes reach the GM view', !!tracks, JSON.stringify(tracks));
     const strength = (pg) => pg.$$eval('button.pick[data-n="Strength"] .dots i.on', (d) => d.length);
     const before = await strength(view);
     await sheet.bringToFront();

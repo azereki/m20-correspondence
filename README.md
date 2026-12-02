@@ -71,6 +71,12 @@ The sheet reserves the selected points when you submit. A confirmed result, incl
 
 Balances, the latest receipt and one outstanding spend are kept together per character, site and browser profile. Existing viewer balances initialize the record. These values stay outside character exports. On returning to a character the sheet can collect a saved tray ticket from the original Roll20 tab. Combat tickets use **Check result** in the combat console. If a result cannot be retrieved, check chat, then record or dismiss the spend. Copying a fallback command costs nothing. The sheet never resends the roll. A sandbox that blocks browser storage keeps this bookkeeping only while the page is open.
 
+## Magic console
+
+On the Magick tab, **Magic** opens an opt-in Mage 2e console for preparing and rolling Effects, extended casting and rituals. Choose the actual Sphere ranks, classification, foci and modifiers; review the calculation and resource costs before rolling. **Countermagick** opens a Storyteller-configured setup for its five methods. Released Effects can be recorded and used to open the temporary-buff editor.
+
+The console preserves each roll, resource spending and raw dice, and asks for rulings where the table’s 2e rules are unresolved. Paradox is recorded only after confirmation. Active casting state and history are local to this browser and site, not character exports. The Magic console requires an extension that advertises its 2e capability; with an older extension, use the manual command and reconcile the result after checking chat. Ordinary tray rolls continue to use M20. See [Magic console notes](docs/magic-console.md) for rulings, recovery and track overflow.
+
 ## Combat console
 
 On the Combat tab, **Combat** opens commands for attacks, defenses, reloads, weapons, initiative and other actions. **Prepare single action** uses the full pool after wounds; **Add to plan** lets you allocate a shared budget. The lowest ordinary action pool, minus wounds once, suggests the budget. Over-budget allocations warn but remain rollable. Separate allowances use their full pool after wounds with an optional adjustment.
