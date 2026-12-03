@@ -137,6 +137,55 @@ const check = (name, cond, extra) => { results.push((cond ? 'PASS ' : 'FAIL ') +
     await big.evaluate(() => localStorage.removeItem('correspondence:char:too-big'));
     await big.close();
     await page.bringToFront();
+    // A real extension posts each die to the mock Roll20 game.
+    await page.click('#charMenu summary'); await page.click('#buffMenu');
+    await page.select('#buffTrait', 'attr:Perception');
+    await page.$eval('#buffAmount', e => { e.value = '3'; });
+    await page.type('#buffSource', 'Life magick'); await page.click('#buffSave');
+    await page.click('#closeBuffs');
+    check('direct tray updates an already selected trait', await page.$eval('#poolNum', e => e.textContent) === '8');
+    await page.click('[data-pool="1"]'); // Perception 3 + temporary 3 + Awareness 3
+    await page.click('#rollBtn');
+    await page.waitForFunction(() => document.querySelector('#result .lbl')?.textContent.includes('3 temporary'));
+    const posted = await r20.evaluate(() => __posted.filter(s => s.includes('{{Dice=')).at(-1));
+    check('buffed saved pool posts nine individual dice and its breakdown',
+      (posted.match(/\[\[1d10/g) || []).length === 9 && posted.includes('9 dice') &&
+      posted.includes('Perception: 3 permanent, 3 temporary, 6 effective'));
+    await page.click('#jsonBtn');
+    const exported = await page.$eval('#dataText', e => JSON.parse(e.value));
+    check('buffed JSON keeps permanent traits and XP', exported.attributes.Mental.Perception === 3 &&
+      JSON.stringify(exported.experience) === JSON.stringify(shown.v.experience) && !JSON.stringify(exported).includes('Life magick'));
+    await page.click('#dataDlg button[value="cancel"]');
+    await lib.bringToFront(); await lib.goto('about:blank');
+    const custom = 'Unusually Long Custom Ability';
+    const copy = {...exported, id:'buff-import-copy', otherTraits:[...exported.otherTraits, {name:custom, value:2}],
+      pools:[{pool:'  Intelligence+' + custom + '  '}, {pool:'Intelligence + ' + custom + ' + 1'}]};
+    await lib.goto(BASE + '#add=' + Buffer.from(JSON.stringify(copy)).toString('base64url'));
+    await lib.click('#yes'); await lib.waitForSelector('.card[data-id="buff-import-copy"]');
+    await page.bringToFront();
+    const sheetUrl = page.url();
+    await page.goto(BASE + 'sheet.html?id=buff-import-copy');
+    check('imported character with new ID starts at permanent rating', await page.$eval('#activeBuffPanel', e => e.hidden));
+    await page.click('#charMenu summary'); await page.click('#buffMenu');
+    for (const trait of ['attr:Intelligence', 'abil:' + custom]) {
+      await page.select('#buffTrait', trait);
+      await page.$eval('#buffAmount', e => { e.value = '2'; }); await page.click('#buffSave');
+    }
+    await page.click('#closeBuffs');
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) document.querySelectorAll('#health [data-h]')[i].click(); });
+    await page.click('[data-pool="0"]');
+    check('spacing around + preserves both tray chips', await page.$eval('#chipB', e => !e.hidden && e.textContent.includes('Unusually Long Custom Ability')));
+    await page.click('#rollBtn');
+    await page.waitForFunction(() => document.querySelector('#result .verdict'));
+    const wounded = await r20.evaluate(() => __posted.filter(s => s.includes('{{Dice=')).at(-1));
+    check('two buffs leave room for the wound penalty on the Roll20 card', wounded.includes(
+      '{{Note=Wound penalty -2 · Buffs: Intelligence 3+2 to 5, ' + custom + ' 2+2 to 4}}') && wounded.includes('7 dice'), wounded);
+    await page.click('[data-pool="1"]');
+    check('numeric terms stay visible in the full expression', await page.$eval('#chipA', e => e.textContent.endsWith(' + 1')));
+    await page.goto(sheetUrl);
+    check('switching back restores the original buff', await page.$eval('#activeBuffSummary', e => e.textContent.includes('Life magick')));
+    await page.click('#manageBuffs'); await page.click('[data-remove-buff="attr:Perception"]'); await page.click('#closeBuffs');
+    check('removing the buff restores permanent dots', await page.$$eval('button[data-n="Perception"] .dots .on', els => els.length) === 3);
 
     // Editing.
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('correspondence:char:sample-ada-wren')));
