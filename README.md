@@ -45,6 +45,12 @@ Characters you keep in `sheet/characters/private/` stay out of git.
 
 Health, current Willpower, Quintessence and Paradox are kept per viewer in the browser. In the sheet app, uploaded portraits and tokens are saved with the character; on a shared sheet they are kept per viewer. To put a portrait or token on the shared sheet, set `portrait` / `token` in the JSON to an image URL or a `data:` URI. The token maker crops the portrait into a round, gold-ringed 280 px token you can right-click and save for Roll20.
 
+**Temporary buffs**
+
+Open **Characters → Temporary buffs** to set an increase and optional source on an Attribute, Ability, or custom Ability. Enter the total increase agreed with your Storyteller. The Traits tab lists active buffs and has a **Manage buffs** button. Solid circles are permanent dots and dashed squares are temporary dots. Effective ratings stop at 10. Edit mode shows permanent dots for XP purchases. Buffs add dice. The permanent Ability rating determines the untrained Skill difficulty and Knowledge warning.
+
+Buffs are saved per character ID, viewer, browser profile and site. They survive refreshes, browser restarts and switching characters. The sheet app and standalone sheets use the same rule. JSON, HTML and library exports carry permanent character data. Importing the same ID on the same site keeps that viewer's local buffs. A new ID, browser profile or site starts with none. A sandbox that blocks storage can keep changes only until the sheet closes. Removing a buff restores the permanent contribution. Roll20 chat records the dice and temporary contribution used when rolling. In a combat plan, suggested pools update while declared allocations and submitted rolls keep their values.
+
 **Themes**
 
 Four looks are built in. **20th Anniversary** (navy and gold on parchment) and **35th Anniversary** (near-white page in a black-and-gold frame on purple silk, with purple panels) follow the design system. **Modern Tarot** (bone-white card in a thin black frame, violet and gold, Marcellus and Jost) and **Awakened** (frameless rounded cards on slate, Fraunces and Atkinson Hyperlegible) are easier to read, especially in a narrow window next to Roll20: larger labels, no italics, and text contrast of at least 4.5:1. Each has a day and a night version. Anyone viewing a sheet picks from the **Theme** button in the masthead; the choice is saved in their browser and applies to every Correspondence sheet and to the character library. **Auto** follows the viewer's system setting.
@@ -56,6 +62,20 @@ To set the default a character's sheet opens with, add `"theme": { "edition": "3
 Click an Attribute and an Ability (or **Load** a pool, weapon, maneuver or rote, or click **Arete**). On the Combat tab, **Combat actions** opens a maneuver and weapon reference; Load selects the action’s traits and fixed modifiers. Actions requiring a missing trait are disabled. Multiple Shots and Two Weapons must be resolved manually. The roll tray at the bottom shows the pool and lets you set difficulty, Specialty, Willpower, Quintessence and whether the roll goes to the GM only.
 
 If Roll20 is in a background tab, the browser may hold the roll back until you look at that tab. The sheet says so and waits (up to 10 minutes), and the result arrives when you switch to Roll20. Keeping Roll20 in its own window avoids the wait. If a roll does fail, the sheet offers the same roll as a chat command to paste by hand; check the Roll20 chat first, since the roll may already be there.
+
+### Spending Quintessence and Willpower
+
+On a magick roll, use the **Quintessence** stepper to select up to three available points. The preview shows difficulty before and after the spend, including the ±3 net modifier cap and the 3–10 difficulty bounds. The separate difficulty modifier costs nothing. For a pool or magick roll, select **Willpower +1** to spend one current point for an uncancellable success. Combat attacks and defenses offer the same choice per action.
+
+The sheet reserves the selected points when you submit. A confirmed result, including a failure or botch, deducts the submitted cost and shows a receipt. You can still edit the tracks. If you correct a reserved resource, review the cost after the result and choose whether to deduct from the corrected balance or keep your correction. Keeping a correction still pays any unedited resource in that roll.
+
+Balances, the latest receipt and one outstanding spend are kept together per character, site and browser profile. Existing viewer balances initialize the record. These values stay outside character exports. On returning to a character the sheet can collect a saved tray ticket from the original Roll20 tab. Combat tickets use **Check result** in the combat console. If a result cannot be retrieved, check chat, then record or dismiss the spend. Copying a fallback command costs nothing. The sheet never resends the roll. A sandbox that blocks browser storage keeps this bookkeeping only while the page is open.
+
+## Magic console
+
+On the Magick tab, **Magic** opens an opt-in Mage 2e console for preparing and rolling Effects, extended casting and rituals. Choose the actual Sphere ranks, classification, foci and modifiers; review the calculation and resource costs before rolling. **Countermagick** opens a Storyteller-configured setup for its five methods. Released Effects can be recorded and used to open the temporary-buff editor.
+
+The console preserves each roll, resource spending and raw dice, and asks for rulings where the table’s 2e rules are unresolved. Paradox is recorded only after confirmation. Active casting state and history are local to this browser and site, not character exports. The Magic console requires an extension that advertises its 2e capability; with an older extension, use the manual command and reconcile the result after checking chat. Ordinary tray rolls continue to use M20. See [Magic console notes](docs/magic-console.md) for rulings, recovery and track overflow.
 
 ## Combat console
 

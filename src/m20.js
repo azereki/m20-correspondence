@@ -67,8 +67,13 @@
     m.pool = clampInt(req.pool, 0, MAX_POOL, 0);
     if (m.pool < 1) throw new Error('The dice pool is empty, so there is nothing to roll.');
     m.difficulty = clampInt(req.difficulty, 2, 10, 6);
+    if (type === 'magick' && req.rules === 'mage2') {
+      if (req.willpower) throw new Error('Mage 2e Willpower interaction needs a Storyteller ruling.');
+      m.rules = 'mage2';
+    } else if (type === 'pool' && req.rules === 'manual') m.rules = 'manual';
     var damageLike = type === 'damage' || type === 'soak';
-    m.specialty = !damageLike && !!req.specialty;
+    // Mage 2e magick has no specialty successes; its botch test compares raw hits and ones.
+    m.specialty = !damageLike && m.rules !== 'mage2' && !!req.specialty;
     m.willpower = !damageLike && !!req.willpower;
     return m;
   }
@@ -78,7 +83,7 @@
     var bits = [m.pool + (m.pool === 1 ? ' die' : ' dice'), 'diff ' + m.difficulty];
     if (m.type === 'damage' || m.type === 'soak') bits.push('1s do not cancel');
     if (m.specialty) bits.push('specialty: 10s count twice');
-    if (m.willpower) bits.push('+1 Willpower');
+    if (m.willpower) bits.push('1 Willpower selected for +1 automatic success');
     return bits.join(' · ');
   }
 
@@ -140,9 +145,10 @@
     if (type === 'damage' || type === 'soak') {
       return { successes: hits, botch: false, outcome: hits > 0 ? 'success' : 'failure', hits: hits, tens: tens, ones: ones };
     }
+    if (meta.rules === 'manual') return { successes: 0, botch: false, outcome: 'manual', hits: hits, tens: tens, ones: ones };
     var raw = hits + (meta.specialty ? tens : 0);
     var net = Math.max(0, raw - ones);
-    var botch = !meta.willpower && hits === 0 && ones > 0;
+    var botch = !meta.willpower && (meta.rules === 'mage2' ? ones > hits : hits === 0 && ones > 0);
     var successes = net + (meta.willpower ? 1 : 0);
     var outcome = botch ? 'botch' : successes > 0 ? 'success' : 'failure';
     return { successes: successes, botch: botch, outcome: outcome, hits: hits, tens: tens, ones: ones };
@@ -153,6 +159,7 @@
   function outcomeText(res, meta) {
     var type = (meta && meta.type) || 'pool';
     if (type === 'initiative') return 'initiative ' + res.total;
+    if (meta && meta.rules === 'manual') return 'dice recorded for Storyteller adjudication';
     if (type === 'damage') return res.successes ? plural(res.successes, 'level of damage', 'levels of damage') : 'no damage';
     if (type === 'soak') return res.successes ? 'soaks ' + plural(res.successes, 'level', 'levels') : 'soaks nothing';
     if (res.botch) return 'BOTCH';

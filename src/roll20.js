@@ -154,7 +154,14 @@
   function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function doRoll(request, settings) {
-    var built = M20.buildRoll(request, settings);
+    var built;
+    try {
+      built = M20.buildRoll(request, settings);
+      if (!first(SEL_INPUT) || !first(SEL_SEND)) throw new Error('Could not find the Roll20 chat box.');
+    } catch (err) {
+      err.delivery = 'not-sent';
+      throw err;
+    }
     var waiting = waitForRoll(built.meta.pool, built.meta.tag);
     postToChat(built.command);
     return waiting.then(function (raw) {
@@ -191,7 +198,7 @@
     var job = jobs[id] = { state: 'pending', at: Date.now(), requestKey: JSON.stringify(request) };
     enqueue(function () { return doRoll(request, settings); }).then(
       function (result) { job.state = 'done'; job.result = result; },
-      function (err) { job.state = 'error'; job.error = String((err && err.message) || err); }
+      function (err) { job.state = 'error'; job.error = String((err && err.message) || err); job.delivery = err.delivery; }
     );
     // Forget results nobody collected.
     Object.keys(jobs).forEach(function (k) { if (Date.now() - jobs[k].at > 30 * 60 * 1000) delete jobs[k]; });
@@ -405,7 +412,7 @@
       if (!job) { sendResponse({ ok: false, error: 'Roll20 has no record of that roll. The game tab may have been reloaded.' }); return; }
       // Retain terminal results so repeated polling cannot lose an acknowledged roll.
       if (job.state === 'done') sendResponse({ ok: true, state: 'done', result: job.result });
-      else if (job.state === 'error') sendResponse({ ok: false, state: 'error', error: job.error });
+      else if (job.state === 'error') sendResponse({ ok: false, state: 'error', error: job.error, delivery: job.delivery });
       else sendResponse({ ok: true, state: 'pending', hidden: document.hidden });
       return;
     }
@@ -419,7 +426,7 @@
     }
     enqueue(job).then(
       function (result) { sendResponse({ ok: true, result: result }); },
-      function (err) { sendResponse({ ok: false, error: String((err && err.message) || err) }); }
+      function (err) { sendResponse({ ok: false, error: String((err && err.message) || err), delivery: err.delivery }); }
     );
     return true;
   });
