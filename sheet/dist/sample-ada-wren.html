@@ -514,6 +514,7 @@ button[data-tip] { cursor: pointer; }
 .fallback textarea { width: 100%; font: 13px/1.4 ui-monospace, monospace; min-height: 54px; resize: vertical; background: rgba(0,0,0,.25); color: var(--on-dark); border: 1px solid var(--gold-600); border-radius: 3px; padding: 6px; }
 .hist { font-size: 14px; color: var(--on-dark-dim); font-style: var(--italic); }
 .tray.min .full { display: none; }
+.tray:has(#spendPanel:not([hidden])) { max-height: 65vh; overflow-y: auto; }
 
 @media (max-width: 760px) {
   .sheet { padding: 24px 18px 28px; }
@@ -887,6 +888,7 @@ button[data-tip] { cursor: pointer; }
           <div class="sq" id="qp"></div>
           <div class="stat"><span class="muted">Quintessence <b id="qNumTop"></b> · click a box to set</span>
             <span class="muted">Paradox <span class="step"><button type="button" id="pxDown" aria-label="Less Paradox">−</button><span id="pxNum">0</span><button type="button" id="pxUp" aria-label="More Paradox">+</button></span></span></div>
+          <p class="note" id="lastSpend" hidden></p>
           <div class="label">Backgrounds</div><div id="backgrounds"></div>
           <div class="label">Resonance</div><div id="resonance"></div>
         </div>
@@ -1013,9 +1015,9 @@ button[data-tip] { cursor: pointer; }
       <span class="lbl">Highest Sphere</span>
       <span class="step"><button type="button" id="sDown" aria-label="Lower Sphere">−</button><span id="sphNum">2</span><button type="button" id="sUp" aria-label="Raise Sphere">+</button></span>
       <button class="btn sm" id="coinc" type="button">Coincidental</button><button class="btn sm" id="vulg" type="button">Vulgar</button>
-      <span class="lbl">Modifier</span>
+      <span class="lbl">Difficulty modifier</span>
       <span class="step"><button type="button" id="mDown" aria-label="Lower modifier">−</button><span id="modNum">0</span><button type="button" id="mUp" aria-label="Raise modifier">+</button></span>
-      <span class="lbl">Quintessence</span>
+      <span class="lbl" id="qAvailable">Spend Quintessence</span>
       <span class="step"><button type="button" id="qDown" aria-label="Spend less Quintessence">−</button><span id="qNum">0</span><button type="button" id="qUp" aria-label="Spend more Quintessence">+</button></span>
       <span class="lbl" id="mDiffNote"></span>
     </div>
@@ -1031,6 +1033,12 @@ button[data-tip] { cursor: pointer; }
       <span class="lbl" id="fbLabel">Correspondence is not connected. Paste this into the Roll20 chat instead:</span>
       <textarea id="cmd" readonly></textarea>
       <div><button class="btn sm" id="copy" type="button">Copy command</button> <span class="lbl" id="copied"></span></div>
+    </div>
+    <div class="full" id="spendPanel" hidden aria-live="polite">
+      <span class="lbl" id="spendStatus"></span>
+      <button type="button" class="btn sm" id="spendCheck" hidden>Check result</button>
+      <button type="button" class="btn sm" id="spendConfirm" hidden>Record spend</button>
+      <button type="button" class="btn sm" id="spendDismiss" hidden>Dismiss</button>
     </div>
     <div class="hist full" id="hist"></div>
   </div>
@@ -1274,6 +1282,105 @@ sheet: {
     if (syncHook.state) syncHook.state();
     return true;
   };
+  // Store the balances and their pending debit together. Unrelated viewer-state
+  // saves (health, tray visibility, etc.) cannot overwrite a completed debit.
+  const resourceKey = KEY + ':roll-resources:v1';
+  const initialResources = { wp: clamp(P.wp, 0, C.willpower), q: clamp(P.q, 0, 20 - P.px), px: P.px, pending: null, receipt: null };
+  let resources = { ...initialResources }, resourceStorage = true;
+  const readResources = () => JSON.parse(localStorage.getItem(resourceKey) || 'null') || { ...initialResources };
+  try { if (!VIEW) resources = readResources(); } catch { resourceStorage = false; }
+  const liveSpends = new Set();
+  const eligibleWP = type => type === 'pool' || type === 'magick';
+  const currentWP = () => clamp(resources.wp, 0, C.willpower);
+  const refreshResources = () => { renderWP(); renderQP(); update(); };
+  async function changeResources(change) {
+    const commit = () => {
+      const next = resourceStorage ? readResources() : structuredClone(resources);
+      if (next.wp > C.willpower && next.pending?.wp) next.pending.corrected.wp = true;
+      next.wp = clamp(next.wp, 0, C.willpower);
+      next.q = clamp(next.q, 0, 20 - next.px);
+      const result = change(next);
+      if (resourceStorage) localStorage.setItem(resourceKey, JSON.stringify(next));
+      resources = next;
+      if (syncHook.state) syncHook.state();
+      refreshResources();
+      return result;
+    };
+    if (!resourceStorage) return commit();
+    if (!navigator.locks) throw new Error('Open this sheet on HTTPS or as a local file to save resource changes safely.');
+    return navigator.locks.request(resourceKey, commit);
+  }
+  window.addEventListener('storage', e => {
+    if (!VIEW && resourceStorage && (e.key === resourceKey || e.key === null)) {
+      resources = readResources(); refreshResources();
+    }
+  });
+  const costText = (q, wp) => [q && q + ' Quintessence', wp && wp + ' Willpower'].filter(Boolean).join(' and ') || '0 points';
+  function reserveSpend(req, q, origin) {
+    const wp = req.willpower ? 1 : 0;
+    if (!q && !wp) return;
+    return changeResources(r => {
+      if (r.pending) throw new Error('Resolve the pending resource spend before spending again.');
+      if (q > r.q || wp > r.wp) throw new Error('The current resource balance cannot cover this roll.');
+      r.pending = { request:req, q, wp, origin, corrected:{}, status:'pending' };
+    });
+  }
+  function updateSpend(id, change) {
+    return changeResources(r => {
+      if (r.pending?.request.attemptId === id) return change(r.pending, r);
+      return r.receipt?.id === id ? r.receipt.text : '';
+    });
+  }
+  function settleSpend(id, decision = 'result') {
+    return updateSpend(id, (p, r) => {
+      if (p.q > r.q) p.corrected.q = true;
+      if (p.wp > r.wp) p.corrected.wp = true;
+      const corrected = (p.q && p.corrected.q) || (p.wp && p.corrected.wp);
+      if (decision === 'result' && (corrected || p.q > r.q || p.wp > r.wp)) {
+        p.status = 'conflict';
+        return 'Spend awaiting review after a track correction.';
+      }
+      const dismiss = decision === 'dismiss';
+      const keep = decision === 'keep';
+      const q = dismiss || (keep && p.corrected.q) ? 0 : p.q;
+      const wp = dismiss || (keep && p.corrected.wp) ? 0 : p.wp;
+      if (q > r.q || wp > r.wp) throw new Error('Correct the resource track or keep the corrected balance.');
+      r.q -= q; r.wp -= wp;
+      const text = (dismiss ? 'Dismissed. Deducted 0 points' : 'Deducted ' + costText(q, wp)) +
+        (keep ? ' (kept manual correction)' : '') +
+        (p.q ? ' · ' + r.q + ' Quintessence left' : '') + (p.wp ? ' · ' + r.wp + ' Willpower left' : '');
+      r.receipt = { id, label:p.request.label + ' · ' + p.request.pool + ' dice · difficulty ' + p.request.difficulty, text };
+      r.pending = null;
+      return text;
+    });
+  }
+  function renderSpend() {
+    const p = resources.pending, last = resources.receipt;
+    $('spendPanel').hidden = !p;
+    $('lastSpend').hidden = !last;
+    $('lastSpend').textContent = last ? last.label + ' · ' + last.text : '';
+    const req = p?.request;
+    const active = p && liveSpends.has(req.attemptId);
+    const conflict = p?.status === 'conflict';
+    const planner = p?.origin === 'combat' && !conflict && turnPlan.actions.some(a => a.request?.attemptId === req.attemptId && pendingAction(a));
+    $('spendStatus').textContent = p ? req.label + ' · ' + req.pool + ' dice · difficulty ' + req.difficulty +
+      ' · ' + costText(p.q, p.wp) + ' reserved. ' + (conflict ? 'Roll confirmed. A track changed. Apply the cost or keep your correction.' :
+      planner ? 'Check this action in the combat console.' : active ? 'Waiting for Roll20.' : 'Check Roll20 chat before recording or dismissing this spend.') :
+      last ? last.label + ' · ' + last.text : '';
+    if (p && !conflict && (p.corrected.q || p.corrected.wp)) $('spendStatus').textContent += ' A resource track was manually corrected.';
+    if (!resourceStorage && (p || last)) $('spendStatus').textContent += ' Session only.';
+    $('spendCheck').hidden = !p?.ticket || active || conflict || planner;
+    $('spendConfirm').hidden = $('spendDismiss').hidden = !p || active || planner;
+    $('spendConfirm').disabled = !!p && (p.q > resources.q || p.wp > currentWP());
+    $('spendDismiss').textContent = conflict ? 'Keep corrected balance' : 'Dismiss';
+  }
+  function manualTrack(key, value) {
+    changeResources(r => {
+      const next = value(r);
+      if (next !== r[key] && r.pending?.[key]) r.pending.corrected[key] = true;
+      r[key] = next;
+    }).catch(e => showError(e.message));
+  }
   /* ================= Theme (per viewer, all sheets) ================= */
   const THEME_KEY = 'correspondence:theme';
   const EDITIONS = ['20th', '35th', 'tarot', 'awakened'], MODES = ['auto', 'light', 'dark'];
@@ -1588,23 +1695,22 @@ sheet: {
     const w = wound(); $('woundNote').textContent = w.name ? 'Now: ' + w.name + (w.pen ? ' (' + w.pen + ' dice).' : '.') : '';
   }
   function renderWP() {
-    $('wpcurrent').innerHTML = Array.from({ length: 10 }, (_, i) => '<i tabindex="' + (i < C.willpower ? 0 : -1) + '" role="button" data-wp="' + i + '" class="' + (i < P.wp ? 'on' : '') + (i >= C.willpower ? ' cap' : '') + '" aria-label="Set current Willpower to ' + (i + 1) + '"></i>').join('');
-    $('wpNum').textContent = P.wp + ' / ' + C.willpower;
+    $('wpcurrent').innerHTML = Array.from({ length: 10 }, (_, i) => '<i tabindex="' + (i < C.willpower ? 0 : -1) + '" role="button" data-wp="' + i + '" class="' + (i < currentWP() ? 'on' : '') + (i >= C.willpower ? ' cap' : '') + '" aria-label="Set current Willpower to ' + (i + 1) + '"></i>').join('');
+    $('wpNum').textContent = currentWP() + ' / ' + C.willpower;
   }
   function renderQP() {
-    P.q = clamp(P.q, 0, 20 - P.px);
-    $('qp').innerHTML = Array.from({ length: 20 }, (_, i) => { const isP = i >= 20 - P.px; return '<i tabindex="0" role="button" data-q="' + i + '" class="' + (i < P.q ? 'q' : '') + (isP ? ' p' : '') + '" aria-label="' + (isP ? 'Paradox' : 'Set Quintessence to ' + (i + 1)) + '"></i>'; }).join('');
-    $('qNumTop').textContent = P.q; $('pxNum').textContent = P.px;
+    $('qp').innerHTML = Array.from({ length: 20 }, (_, i) => { const isP = i >= 20 - resources.px; return '<i tabindex="0" role="button" data-q="' + i + '" class="' + (i < resources.q ? 'q' : '') + (isP ? ' p' : '') + '" aria-label="' + (isP ? 'Paradox' : 'Set Quintessence to ' + (i + 1)) + '"></i>'; }).join('');
+    $('qNumTop').textContent = resources.q; $('pxNum').textContent = resources.px;
   }
   $('health').addEventListener('click', (e) => { if (VIEW) return; const b = e.target.closest('[data-h]'); if (!b) return; const i = +b.dataset.h; P.health[i] = (P.health[i] + 1) % 4; save(); renderHealth(); renderQuick(); update(); });
-  const setWP = (i) => { if (VIEW || i >= C.willpower) return; P.wp = P.wp === i + 1 ? i : i + 1; save(); renderWP(); update(); };
+  const setWP = (i) => { if (VIEW || i >= C.willpower) return; manualTrack('wp', r => r.wp === i + 1 ? i : i + 1); };
   $('wpcurrent').addEventListener('click', (e) => { const t = e.target.closest('[data-wp]'); if (t) setWP(+t.dataset.wp); });
   $('wpcurrent').addEventListener('keydown', (e) => { const t = e.target.closest('[data-wp]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setWP(+t.dataset.wp); } });
-  const setQ = (i) => { if (VIEW || i >= 20 - P.px) return; P.q = P.q === i + 1 ? i : i + 1; save(); renderQP(); update(); };
+  const setQ = (i) => { if (VIEW) return; manualTrack('q', r => i >= 20 - r.px ? r.q : r.q === i + 1 ? i : i + 1); };
   $('qp').addEventListener('click', (e) => { const t = e.target.closest('[data-q]'); if (t) setQ(+t.dataset.q); });
   $('qp').addEventListener('keydown', (e) => { const t = e.target.closest('[data-q]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setQ(+t.dataset.q); } });
-  $('pxDown').onclick = () => { if (VIEW) return; P.px = clamp(P.px - 1, 0, 20); save(); renderQP(); update(); };
-  $('pxUp').onclick = () => { if (VIEW) return; P.px = clamp(P.px + 1, 0, 20 - P.q); save(); renderQP(); update(); };
+  $('pxDown').onclick = () => { if (VIEW) return; manualTrack('px', r => clamp(r.px - 1, 0, 20)); };
+  $('pxUp').onclick = () => { if (VIEW) return; manualTrack('px', r => clamp(r.px + 1, 0, 20 - r.q)); };
 
   function renderQuick() {
     const w = wound(); const rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0));
@@ -1627,7 +1733,10 @@ sheet: {
     if (S.mode === 'magick') {
       o.base = C.arete;
       const net = clamp(S.mod - S.q, -3, 3);
-      o.diff = clamp(S.sphere + (S.vulgar ? 4 : 3) + net, 3, 10);
+      const base = S.sphere + (S.vulgar ? 4 : 3);
+      o.withoutSpend = clamp(base + S.mod, 3, 10);
+      o.diff = clamp(base + net, 3, 10);
+      o.limit = [net !== S.mod - S.q && 'modifier cap ±3', (o.diff !== base + net || o.withoutSpend !== base + S.mod) && 'difficulty limit 3–10'].filter(Boolean).join(', ');
       o.label = S.rote ? S.rote + ' (' + (S.vulgar ? 'vulgar' : 'coincidental') + ')' : 'Arete: ' + (S.vulgar ? 'vulgar' : 'coincidental') + ' magick, Sphere ' + S.sphere;
     } else if (S.mode === 'damage') {
       const damage = resolve(S.dmg?.expression);
@@ -1660,6 +1769,7 @@ sheet: {
   const setOn = (id, on) => { $(id).classList.toggle('on', !!on); $(id).setAttribute('aria-pressed', !!on); };
   function chip(el, text, filled) { el.textContent = text; el.classList.toggle('f', !!filled); }
   function update() {
+    S.q = S.mode === 'magick' ? clamp(S.q, 0, Math.min(3, resources.q)) : 0;
     const c = compute();
     document.querySelectorAll('button.pick').forEach((el) => { const t = traits[el.dataset.k + ':' + el.dataset.n]; el.classList.toggle('sel', S.mode === 'pool' && (t === S.attr || t === S.abil)); });
     $('areteRow').classList.toggle('sel', S.mode === 'magick');
@@ -1687,13 +1797,20 @@ sheet: {
     $('diffNote').textContent = c.notes.length ? '→ ' + c.diff + ' (' + c.notes.join(', ') + ')' : (m === 'damage' || m === 'soak') ? '1s do not cancel' : '';
     $('xNum').textContent = S.extra;
     $('sphNum').textContent = S.sphere; $('modNum').textContent = (S.mod > 0 ? '+' : '') + S.mod;
-    S.q = clamp(S.q, 0, Math.min(3, P.q)); $('qNum').textContent = S.q;
+    $('qNum').textContent = S.q;
+    $('qAvailable').textContent = 'Quintessence (' + resources.q + ' current)';
+    $('qDown').disabled = !S.q; $('qUp').disabled = S.q >= Math.min(3, resources.q) || !!resources.pending;
     setOn('coinc', !S.vulgar); setOn('vulg', S.vulgar);
-    $('mDiffNote').textContent = '→ difficulty ' + c.diff;
+    $('mDiffNote').textContent = 'Difficulty ' + c.withoutSpend + ' → ' + c.diff + ' · Spend ' + S.q + ' Quintessence · ' +
+      (resources.q - S.q) + ' left afterward' + (c.limit ? ' (' + c.limit + ')' : '');
     const canSpec = m === 'pool'; if (!canSpec) S.spec = false;
     setOn('spec', S.spec); $('spec').disabled = !canSpec;
-    const canWp = (m === 'pool' || m === 'magick') && P.wp > 0; if (!canWp) S.wp = false;
-    setOn('wpBtn', S.wp); $('wpBtn').disabled = !canWp; $('wpBtn').textContent = 'Willpower +1 (' + P.wp + ' left)';
+    const canWp = eligibleWP(m) && currentWP() > 0; if (!canWp) S.wp = false;
+    setOn('wpBtn', S.wp); $('wpBtn').disabled = !canWp || (!!resources.pending && !S.wp);
+    $('wpBtn').textContent = S.wp ? 'Spend 1 of ' + currentWP() + ' Willpower · +1 automatic success · ' + (currentWP() - 1) + ' left afterward' :
+      'Willpower +1 (' + currentWP() + ' left)';
+    $('wpBtn').title = !eligibleWP(m) ? 'Available on pool and magick rolls.' : 'Spend 1 current Willpower for one uncancellable success.';
+    renderSpend();
     setOn('gm', P.gm);
     const ready = m === 'initiative' ? !c.incap : c.pool >= 1;
     $('rollBtn').disabled = S.busy || !ready;
@@ -1880,6 +1997,8 @@ sheet: {
     });
     const budget = CombatModel.budget(turnPlan.actions, wound().pen, turnPlan.adjustment);
     $('consoleBudget').textContent = budget.allocated + ' allocated / ' + budget.effective + ' suggested' + (budget.over ? ': ' + budget.over + ' over.' : '.');
+    if (resources.pending?.status === 'conflict' && resources.pending.origin === 'combat')
+      $('consoleMessage').textContent = 'Close Combat to review the resource track correction.';
     $('consoleBudget').classList.toggle('console-warning', budget.over > 0);
     $('consoleBudgetAdjustment').value = turnPlan.adjustment;
     $('consoleBudgetNote').value = turnPlan.note;
@@ -1895,11 +2014,12 @@ sheet: {
         '<p class="note">' + esc(a.note || '') + ' Confirm situational difficulty with the Storyteller.' + (a.maneuverHint ? ' ' + esc(a.maneuverHint) : '') + (a.kind === 'initiative' ? ' Initiative: 1d10 + ' + (a.request?.rating ?? Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0))) + '. Tracker updates are not included.' : '') + '</p>' +
         (edit ? '<label><input type="checkbox" data-field="exceptional"' + (a.exceptional ? ' checked' : '') + '> Separate allowance</label> <details><summary>Adjust dice / notes</summary>' + (CombatModel.ordinary(a) ? '<span class="note">Change Allocated to adjust this roll’s dice.</span>' : '<input aria-label="Dice adjustment" type="number" data-field="adjustment" value="' + a.adjustment + '">') + '<input data-field="note" value="' + esc(a.note) + '" aria-label="Circumstance note"></details><button class="btn" data-console-act="cancel">Cancel</button>' : '') +
         (edit ? '<div class="console-fields"><label><input type="checkbox" data-field="specialty"' + (a.specialty ? ' checked' : '') + '> Specialty</label>' +
+          (['attack','defense'].includes(a.kind) ? '<label><input type="checkbox" data-field="willpower"' + (a.willpower ? ' checked' : '') + (!a.willpower && (!currentWP() || resources.pending) ? ' disabled' : '') + '> Spend 1 Willpower · +1 automatic success (' + currentWP() + ' current' + (a.willpower ? ', ' + Math.max(0,currentWP()-1) + ' left afterward' : '') + ')</label>' : '') +
           (a.weaponId && a.kind === 'attack' ? '<label>Ammo cost <input type="number" min="0" data-field="ammoCost" value="' + esc(a.ammoCost ?? '') + '"></label><button class="btn" data-console-act="default">Save as weapon default</button>' : '') +
           '<button class="btn gold" data-console-act="execute">' + (a.kind === 'reload' ? 'Complete reload' : a.kind === 'note' ? 'Complete' : 'Roll') + '</button></div>' : '') +
         (a.status === 'uncertain' ? '<p>Delivery uncertain. Check Roll20 chat; do not reroll.</p><button class="btn" data-console-act="fired">Confirm executed</button><button class="btn" data-console-act="not-fired">Confirm not executed</button>' : '') +
         (a.status === 'pending' ? '<button class="btn" data-console-act="resume">Check result</button>' : '') +
-        (a.ammoOverride ? '<p class="console-warning">Executed with an ammunition override. Correct weapon counts if needed.</p>' : '') + (a.result ? '<p>' + esc(a.result.text) + '</p>' : '') +
+        (a.ammoOverride ? '<p class="console-warning">Executed with an ammunition override. Correct weapon counts if needed.</p>' : '') + (a.result ? '<p>' + esc(a.result.text) + (a.receipt ? ' · ' + esc(a.receipt) : '') + '</p>' : '') +
         (a.status === 'resolved' && a.kind === 'attack' ? '<button class="btn" data-console-act="damage">Damage</button>' : '') + '</article>';
     }).join('') || '<p class="empty">Choose an action to start a plan, or use Roll now for a single action.</p>';
   }
@@ -1994,13 +2114,23 @@ sheet: {
     }
     a.ammoSpent = true;
   }
+  async function unsentAction(a, response) {
+    if (a.request.willpower) await settleSpend(a.request.attemptId, 'dismiss');
+    delete a.request; delete a.ticket;
+    a.status = a.kind === 'defense' ? 'reserved' : 'ready';
+    savePlan(); throw new Error(response.error);
+  }
   async function collectAction(a) {
     let misses = 0;
     for (let i = 0; i < 440; i++) {
       const response = await Bridge.send('rollResult', a.ticket, 6000);
-      if (response.ok && response.state === 'done') {
-        a.result = response.result; spendAmmo(a); a.status = 'resolved'; savePlan(); showResult(a.result); return;
+      if (response.state === 'done' && validResult(response, a.request)) {
+        a.result = response.result;
+        if (a.request.willpower) a.receipt = await settleSpend(a.request.attemptId);
+        spendAmmo(a); a.status = 'resolved'; savePlan(); showResult(a.result, a.receipt); return;
       }
+      if (response.delivery === 'not-sent') return unsentAction(a, response);
+      if (response.state === 'done') { a.status = 'uncertain'; savePlan(); return; }
       if (!response.ok) {
         if (response.state === 'error' || ++misses > 4) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
       } else if (response.state === 'pending') misses = 0;
@@ -2039,8 +2169,16 @@ sheet: {
     const request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:rollNote([a.note], pool.used) };
     await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
     Object.assign(a, {request, fullPool:pool.total, buffNote:buffNote(pool.used)});
+    request.willpower = eligibleWP(request.type) && !!a.willpower;
+    if (request.willpower) return withAttempt(request.attemptId, () => sendAction(a, request));
+    return sendAction(a, request);
+  }
+  async function sendAction(a, request) {
+    if (request.willpower) await reserveSpend(request, 0, 'combat');
+    a.request = request;
     a.status = 'sending'; savePlan(); renderConsole();
     const response = await Bridge.send('rollStart', a.request, 8000);
+    if (!response.ok && response.delivery === 'not-sent') return unsentAction(a, response);
     if (!response.ok) { a.status = 'uncertain'; a.error = response.error; savePlan(); return; }
     a.ticket = {rollId:response.rollId,tab:response.tab}; a.status = 'pending'; savePlan(); renderConsole();
     await collectAction(a);
@@ -2054,8 +2192,12 @@ sheet: {
       if (command === 'resume' && a.status === 'pending') await collectAction(a);
       if (command === 'cancel' && editableAction(a)) a.status = 'cancelled';
       if (command === 'default' && editableAction(a)) { const w = weaponById(a.weaponId); if (w && Number.isInteger(a.difficulty) && a.difficulty >= 2 && a.difficulty <= 10) { w.difficulty = a.difficulty; saveWeapon(w, ['difficulty']); } }
-      if (command === 'fired' && a.status === 'uncertain') { spendAmmo(a); a.status = 'resolved'; a.result = {text:'Execution confirmed manually; consult Roll20 for the result.'}; }
-      if (command === 'not-fired' && a.status === 'uncertain') { a.status = 'cancelled'; a.result = {text:'Confirmed not executed. No ammunition spent.'}; }
+      if (command === 'fired' && a.status === 'uncertain') {
+        if (a.request?.willpower) a.receipt = await settleSpend(a.request.attemptId);
+        spendAmmo(a); a.status = 'resolved'; a.result = {text:'Execution confirmed manually; consult Roll20 for the result.'}; }
+      if (command === 'not-fired' && a.status === 'uncertain') {
+        if (a.request?.willpower) a.receipt = await settleSpend(a.request.attemptId, 'dismiss');
+        a.status = 'cancelled'; a.result = {text:'Confirmed not executed. No ammunition spent.'}; }
       if (command === 'damage' && a.status === 'resolved') {
         const w = weaponById(a.weaponId);
         let expression = w ? w.damage : 'Strength';
@@ -2113,7 +2255,7 @@ sheet: {
       wasReady = ready;
       if (syncing()) { const s = await send('syncStatus', { charId: C.id }, 4000); syncState = s && s.ok ? s.state : ''; syncErr.status = s && s.ok ? '' : String((s && s.error) || 'Correspondence did not answer.'); }
       else { syncState = ''; syncErr.status = ''; }
-      paint(); checkUpdate();
+      paint(); checkUpdate(); if (roll20?.connected) checkSpend(true);
     }
     const sheetSent = (r) => { syncErr.sheet = r && r.ok ? '' : String((r && r.error) || 'Correspondence did not answer.'); paint(); };
     // Says when a newer Correspondence is out. Extensions from 0.4.0 report the latest version in their
@@ -2155,24 +2297,25 @@ sheet: {
     if (r.type === 'initiative') return head + ' {{Initiative=[[1d10+' + r.rating + ']]}}' + (r.note ? ' {{Note=' + plain(r.note) + '}}' : '');
     const bits = [r.pool + ' dice', 'diff ' + r.difficulty];
     if (r.specialty) bits.push('specialty: 10s count twice');
-    if (r.willpower) bits.push('+1 Willpower');
+    if (r.willpower) bits.push('add 1 uncancellable success after counting dice');
     const f = r.type === 'damage' || r.type === 'soak' ? '>' + r.difficulty : '>' + r.difficulty + 'f1';
-    return head + ' {{Pool=' + bits.join(' · ') + '}}' + (r.note ? ' {{Note=' + plain(r.note) + '}}' : '') + ' {{Successes=[[' + r.pool + 'd10' + f + ']]}}';
+    return head + ' {{Pool=' + bits.join(' · ') + '}}' + (r.note ? ' {{Note=' + plain(r.note) + '}}' : '') + (r.willpower ? ' {{Dice successes before Willpower=[[' : ' {{Successes=[[') + r.pool + 'd10' + f + ']]}}';
   }
   const rollHist = [];
-  function showResult(r) {
+  function showResult(r, receipt = '') {
     const diff = r.meta.difficulty; const init = r.meta.type === 'initiative';
     const faces = r.dice.slice().sort((a, b) => b - a).map((d) => '<b class="' + (!init && d >= diff ? 's' : '') + (d === 10 ? ' t' : '') + (d === 1 && !init ? ' o' : '') + '">' + (+d) + '</b>').join('');
-    $('result').innerHTML = '<span class="verdict ' + esc(r.outcome) + '">' + esc(r.text) + '</span><span class="faces">' + faces + '</span><span class="lbl">' + esc(r.meta.label) + (r.meta.note ? ' · ' + esc(r.meta.note) : '') + (init ? '' : ' · diff ' + (+diff)) + '</span>';
-    rollHist.unshift(r.meta.label + ': ' + r.text);
+    $('result').innerHTML = '<span class="verdict ' + esc(r.outcome) + '">' + esc(r.text) + '</span><span class="faces">' + faces + '</span><span class="lbl">' + esc(r.meta.label) + (receipt ? ' · ' + esc(receipt) : '') + (r.meta.note ? ' · ' + esc(r.meta.note) : '') + (init ? '' : ' · diff ' + (+diff)) + '</span>';
+    rollHist.unshift(r.meta.label + ': ' + r.text + (receipt ? ' · ' + receipt : ''));
     $('hist').textContent = rollHist.slice(1, 5).map((h) => 'earlier · ' + h).join('   ');
   }
   function showWaiting() { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'lbl'; s.textContent = 'Waiting for Roll20. Its tab is in the background, and browsers hold background tabs back, so the result comes through when you switch to Roll20. Keeping Roll20 in its own window avoids the wait.'; $('result').appendChild(s); }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  async function rollPolled(req) {
+  async function rollPolled(req, spending) {
     const st = await Bridge.send('rollStart', req, 8000);
     if (!st.ok) return st;
     const ticket = { rollId: st.rollId, tab: st.tab };
+    if (spending) await updateSpend(req.attemptId, p => { p.ticket = ticket; });
     let hidden = !!st.hidden, misses = 0; const t0 = Date.now();
     while (Date.now() - t0 < 11 * 60 * 1000) {
       if (hidden) showWaiting();
@@ -2184,43 +2327,102 @@ sheet: {
     }
     return { ok: false, error: 'No result from Roll20 after 11 minutes. Check the Roll20 chat before rolling again: if the roll is there, it went through.' };
   }
-  function showError(msg, link) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the sheet app'; s.append(' Open ', a, '.'); } $('result').appendChild(s); }
-  const onSheetApp = () => location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/');
+  function showError(msg) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('result').appendChild(s); }
+  const validResult = (response, req) => response.ok && response.result?.meta?.type === req.type &&
+    Array.isArray(response.result.dice) && response.result.dice.length === req.pool &&
+    response.result.dice.every(die => Number.isInteger(die) && die >= 1 && die <= 10);
+  // Hold this attempt's lock during delivery. A different tab can reconcile
+  // after the sender closes, but cannot dismiss a roll still being collected.
+  async function withAttempt(id, task) {
+    if (liveSpends.has(id)) return;
+    const run = async () => {
+      liveSpends.add(id);
+      try { await task(); } finally { liveSpends.delete(id); renderSpend(); }
+    };
+    if (!resourceStorage || !navigator.locks) return run();
+    return navigator.locks.request(resourceKey + ':' + id, {ifAvailable:true}, lock => {
+      if (lock) return run();
+      throw new Error('Another view is handling this roll.');
+    });
+  }
+  async function checkSpend(quiet = false) {
+    const p = resources.pending;
+    if (!p?.ticket || p.origin !== 'tray' || p.status !== 'pending') return;
+    try {
+      await withAttempt(p.request.attemptId, async () => {
+        const response = await Bridge.send('rollResult', p.ticket, 6000);
+        if (response.delivery === 'not-sent') {
+          await settleSpend(p.request.attemptId, 'dismiss');
+          showError(response.error);
+        } else if (validResult(response, p.request)) {
+          showResult(response.result, await settleSpend(p.request.attemptId));
+        } else if (!response.ok || response.state !== 'pending') {
+          await updateSpend(p.request.attemptId, current => { current.status = 'uncertain'; delete current.ticket; });
+          showError(response.error || 'Check Roll20 chat to reconcile this roll.');
+        } else if (!quiet) showWaiting();
+      });
+    } catch (e) { if (!quiet) showError(e.message); }
+  }
+  $('spendCheck').onclick = () => checkSpend();
+  async function reconcileSpend(accept) {
+    const p = resources.pending;
+    if (!p) return;
+    try {
+      await withAttempt(p.request.attemptId, async () => {
+        const receipt = await settleSpend(p.request.attemptId, accept ? 'record' : p.status === 'conflict' ? 'keep' : 'dismiss');
+        if (p.origin === 'combat' && consoleOwner) {
+          const action = turnPlan.actions.find(a => a.request?.attemptId === p.request.attemptId);
+          if (action) { action.receipt = receipt; savePlan(); renderConsole(); }
+        }
+        $('fallback').hidden = true;
+        const note = document.createElement('span');
+        note.className = 'lbl'; note.textContent = p.request.label + ' · ' + receipt;
+        if (p.status === 'conflict') $('result').append(note); else $('result').replaceChildren(note);
+      });
+    } catch (e) { showError(e.message); }
+  }
+  $('spendConfirm').onclick = () => reconcileSpend(true);
+  $('spendDismiss').onclick = () => reconcileSpend(false);
   $('rollBtn').onclick = async () => {
-    const c = compute(); if (S.busy || VIEW) return;
-    if (S.mode !== 'initiative' && c.pool < 1) return;
+    const c = compute();
+    if (VIEW || S.busy || c.pool < 1) return;
+    S.busy = true;
+    const q = S.mode === 'magick' ? S.q : 0;
     const notes = [];
     if (c.pen && c.penApplies) notes.push('Wound penalty ' + c.pen);
-    if (S.mode === 'magick' && S.q) notes.push('Quintessence ' + S.q + ' spent');
+    if (q) notes.unshift('Selected ' + q + ' Quintessence');
     if (S.mode === 'damage' && S.extra) notes.push(S.extra + ' extra from attack');
-    const req = { type: S.mode, character: C.name, label: c.label || 'Roll', pool: c.pool, difficulty: c.diff, rating: c.rating, specialty: S.spec && S.mode === 'pool', willpower: S.wp, whisper: P.gm, note: rollNote(notes, c.used) };
+    const req = { attemptId:crypto.randomUUID(), type:S.mode, character:C.name, label:c.label || 'Roll', pool:c.pool,
+      difficulty:c.diff, rating:c.rating, specialty:S.spec && S.mode === 'pool', willpower:eligibleWP(S.mode) && S.wp, whisper:P.gm, note:rollNote(notes, c.used) };
+    const spending = q > 0 || req.willpower;
     $('fallback').hidden = true;
-    if (!Bridge.ready) await Bridge.poll();
-    if (!Bridge.ready) {
-      $('fbLabel').textContent = 'Correspondence is not connected. Paste this into the Roll20 chat instead:';
-      $('cmd').value = manualCommand(req); $('fallback').hidden = false;
-      if (Bridge.ext) showError('Roll20 is not connected: ' + $('linkText').textContent);
-      else if (!onSheetApp()) showError('Rolling works from the sheet app, not from this standalone file.', APP_URL);
-      else showError('Correspondence is not installed, or this page loaded before it.');
-      return;
-    }
-    S.busy = true; update();
-    try {
-      const r = Bridge.polled ? await rollPolled(req) : await Bridge.send('roll', req, 35000);
-      if (r.ok && r.result && Array.isArray(r.result.dice)) {
-        let changed = false;
-        if (req.willpower) { P.wp = Math.max(0, P.wp - 1); S.wp = false; changed = true; }
-        if (S.mode === 'magick' && S.q) { P.q = Math.max(0, P.q - S.q); S.q = 0; changed = true; }
-        if (changed) { save(); renderWP(); renderQP(); }
-        showResult(r.result);
-      } else {
-        showError(r.error || 'The roll failed.');
-        $('fbLabel').textContent = 'Only if the roll is not in the Roll20 chat, paste this there instead:';
-        $('cmd').value = manualCommand(req); $('fallback').hidden = false;
+    update();
+    const submit = async () => {
+      if (spending) {
+        await reserveSpend(req, q, 'tray');
+        S.q = 0; S.wp = false; update();
       }
-    } catch (e) {
-      showError('Something went wrong showing the result: ' + ((e && e.message) || e));
-    } finally { S.busy = false; update(); }
+      if (!Bridge.ready) await Bridge.poll();
+      let response;
+      if (Bridge.ready) {
+        response = Bridge.polled ? await rollPolled(req, spending) : await Bridge.send('roll', req, 35000);
+        if (validResult(response, req)) {
+          showResult(response.result, spending ? await settleSpend(req.attemptId) : '');
+          return;
+        }
+      }
+      // A fallback command can still be pasted even if delivery never started.
+      // Keep its selected points available to record until the player dismisses it.
+      if (spending) await updateSpend(req.attemptId, p => { p.status = 'manual'; delete p.ticket; });
+      $('fbLabel').textContent = !response || response.delivery === 'not-sent' ?
+        'The roll was not sent. To roll manually, paste this into Roll20:' :
+        'Delivery uncertain. Check chat before using this command:';
+      $('cmd').value = manualCommand(req); $('fallback').hidden = false;
+      showError(response?.error || 'Roll20 is not connected.');
+    };
+    try { if (spending) await withAttempt(req.attemptId, submit); else await submit(); }
+    catch (e) { showError(e.message); }
+    finally { S.busy = false; update(); }
   };
   $('copy').onclick = async () => { $('cmd').select(); try { await navigator.clipboard.writeText($('cmd').value); $('copied').textContent = 'Copied.'; } catch (e) { $('copied').textContent = 'Press Ctrl+C to copy the selected text.'; } };
 
@@ -2252,10 +2454,10 @@ sheet: {
   }
   function editMsg(t, bad) { const m = $('editMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   function rerender() {
+    if (resources.wp > C.willpower) manualTrack('wp', r => Math.min(r.wp, C.willpower));
     renderSheet();
     if (S.attr) S.attr = traits['attr:' + S.attr.name] || null;
     if (S.abil) S.abil = traits['abil:' + S.abil.name] || null;
-    P.wp = clamp(P.wp, 0, C.willpower);
     renderMedia(); renderWP(); renderQP(); renderQuick(); update(); paintEdit();
   }
   function paintEdit() {
@@ -2569,7 +2771,7 @@ sheet: {
   // Sends this character (images are stripped by the extension) and its tracks to the Roll20 game
   // through the extension, which posts them for the Correspondence Mod. Needs an extension that reports the sync feature.
   if (APP) {
-    const tracks = () => ({ health: P.health.slice(), wp: P.wp, q: P.q, px: P.px, name: C.name });
+    const tracks = () => ({ health: P.health.slice(), wp: resources.wp, q: resources.q, px: resources.px, name: C.name });
     let sentSheet = '', sentState = '', stateTimer = null, sheetTimer = null;
     const sendSheet = (again) => {
       if (!Bridge.syncing()) return;
@@ -2645,7 +2847,7 @@ sheet: {
       const row = r.rows.find((x) => x && x.playerId === VIEW.playerId && x.charId === VIEW.charId);
       if (!row) return;
       const old = VIEW.row; VIEW.row = row;
-      if (!old || JSON.stringify(old.st) !== JSON.stringify(row.st)) { if (viewState(row.st)) tracks(); }
+      if (!old || JSON.stringify(old.st) !== JSON.stringify(row.st)) { if (viewState(row.st)) { Object.assign(resources, {wp:P.wp, q:P.q, px:P.px}); tracks(); } }
       if (VIEW.loaded) { banner(); keep(); }
       if (!fetching && VIEW.loaded && sheetAt(row) !== null && sheetAt(row) !== shown) fetchSheet();
     }

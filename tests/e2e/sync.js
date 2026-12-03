@@ -107,6 +107,10 @@ const corrShown = (page) => page.evaluate(() => {
     const viewTarget = await gm.waitForTarget((t) => t.url().includes('sheet.html?view=' + ADA), { timeout: 30000 });
     const view = await viewTarget.page();
     await until(() => view.$eval('#viewBar', (e) => /^Viewing Ada Wren \(Pat\)/.test(e.textContent)), 15000);
+    const viewedTracks = await view.evaluate(() => [document.querySelector('#wpNum').textContent, document.querySelector('#qNumTop').textContent]);
+    await table.evaluate(() => localStorage.setItem('correspondence:sample-ada-wren:roll-resources:v1', JSON.stringify({wp:0, q:0, px:0})));
+    await sleep(300);
+    check('GM view ignores local resource changes', JSON.stringify(await view.evaluate(() => [document.querySelector('#wpNum').textContent, document.querySelector('#qNumTop').textContent])) === JSON.stringify(viewedTracks));
     const strength = (pg) => pg.$$eval('button.pick[data-n="Strength"] .dots i.on', (d) => d.length);
     const before = await strength(view);
     await sheet.bringToFront();
