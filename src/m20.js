@@ -72,7 +72,8 @@
       m.rules = 'mage2';
     } else if (type === 'pool' && req.rules === 'manual') m.rules = 'manual';
     var damageLike = type === 'damage' || type === 'soak';
-    m.specialty = !damageLike && !!req.specialty;
+    // Mage 2e magick has no specialty successes; its botch test compares raw hits and ones.
+    m.specialty = !damageLike && m.rules !== 'mage2' && !!req.specialty;
     m.willpower = !damageLike && !!req.willpower;
     return m;
   }

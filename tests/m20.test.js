@@ -152,6 +152,12 @@ test('Mage 2e botches with more ones than hits without changing M20', () => {
  assert.equal(M20.evaluate([6,1,1],M20.normalizeRoll({...req,rules:undefined})).outcome,'failure');
  assert.throws(()=>M20.normalizeRoll({...req,willpower:true}));
 });
+test('Mage 2e magick ignores the specialty flag', () => {
+ const m=M20.normalizeRoll({type:'magick',rules:'mage2',pool:5,difficulty:6,specialty:true});
+ assert.equal(m.specialty,false);
+ const r=M20.evaluate([10,10,1,1,1],m);
+ assert.equal(r.outcome,'botch');
+});
 test('manual countermagick leaves the result to the Storyteller', () => {
  const m=M20.normalizeRoll({type:'pool',rules:'manual',pool:2,difficulty:6});
  const r=M20.evaluate([1,1],m); assert.equal(r.outcome,'manual');

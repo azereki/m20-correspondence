@@ -1076,15 +1076,21 @@ sheet: {
   // Store the balances and their pending debit together. Unrelated viewer-state
   // saves (health, tray visibility, etc.) cannot overwrite a completed debit.
   const resourceKey = KEY + ':roll-resources:v1';
-  const initialResources = { wp: clamp(P.wp, 0, C.willpower), q: clamp(P.q, 0, 20), px: P.px, pending: null, receipt: null };
-  let resources = { ...initialResources }, resourceStorage = true;
-  const readResources = () => JSON.parse(localStorage.getItem(resourceKey) || 'null') || { ...initialResources };
+  // Built from the current viewer state whenever no usable record is stored.
+  const freshResources = () => ({ wp: clamp(P.wp, 0, C.willpower), q: clamp(P.q, 0, 20), px: P.px, pending: null, receipt: null });
+  let resources = freshResources(), resourceStorage = true;
+  // A storage access error throws (session-only mode); a malformed record is replaced.
+  const readResources = () => {
+    const raw = localStorage.getItem(resourceKey);
+    if (raw) { try { const v = JSON.parse(raw); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch {} }
+    return freshResources();
+  };
   try { if (!VIEW) resources = readResources(); } catch { resourceStorage = false; }
   const liveSpends = new Set();
   const eligibleWP = type => type === 'pool' || type === 'magick';
   const currentWP = () => clamp(resources.wp, 0, C.willpower);
   const refreshResources = () => { renderWP(); renderQP(); update(); };
-  async function changeResources(change) {
+  async function changeResources(change, unlocked = false) {
     const commit = () => {
       const next = resourceStorage ? readResources() : structuredClone(resources);
       if (next.wp > C.willpower && next.pending?.wp) next.pending.corrected.wp = true;
@@ -1097,7 +1103,7 @@ sheet: {
       refreshResources();
       return result;
     };
-    if (!resourceStorage) return commit();
+    if (!resourceStorage || (unlocked && !navigator.locks)) return commit();
     if (!navigator.locks) throw new Error('Open this sheet on HTTPS or as a local file to save resource changes safely.');
     return navigator.locks.request(resourceKey, commit);
   }
@@ -1173,7 +1179,7 @@ sheet: {
       const next = value(r);
       if (next !== r[key] && r.pending?.[key]) r.pending.corrected[key] = true;
       r[key] = next;
-    }).catch(e => showError(e.message));
+    }, true).catch(e => showError(e.message));
   }
   /* ================= Theme (per viewer, all sheets) ================= */
   const THEME_KEY = 'correspondence:theme';
@@ -1506,9 +1512,9 @@ sheet: {
   const setQ = (i) => { if (VIEW) return; manualTrack('q', r => i >= 20 - r.px ? r.q : r.q === i + 1 ? i : i + 1); };
   $('qp').addEventListener('click', (e) => { const t = e.target.closest('[data-q]'); if (t) setQ(+t.dataset.q); });
   $('qp').addEventListener('keydown', (e) => { const t = e.target.closest('[data-q]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setQ(+t.dataset.q); } });
-  $('pxDown').onclick = () => { if (VIEW) return; changeResources(r=>{ if (r.pxOverflow>0) r.pxOverflow--; else r.px=clamp(r.px-1,0,20); }).catch(e=>showError(e.message)); };
+  $('pxDown').onclick = () => { if (VIEW) return; changeResources(r=>{ if (r.pxOverflow>0) r.pxOverflow--; else r.px=clamp(r.px-1,0,20); }, true).catch(e=>showError(e.message)); };
   $('pxUp').onclick = () => { if (VIEW) return; manualTrack('px', r => clamp(r.px + 1, 0, 20 - r.q)); };
-  $('pxOverflowTransfer').onclick = () => { if (VIEW) return; changeResources(r=>{ const n=Math.min(r.pxOverflow || 0, Math.max(0,20-r.q-r.px)); r.px+=n; r.pxOverflow-=n; }).catch(e=>showError(e.message)); };
+  $('pxOverflowTransfer').onclick = () => { if (VIEW) return; changeResources(r=>{ const n=Math.min(r.pxOverflow || 0, Math.max(0,20-r.q-r.px)); r.px+=n; r.pxOverflow-=n; }, true).catch(e=>showError(e.message)); };
 
   function renderQuick() {
     const w = wound(); const rating = Math.max(0, val('Dexterity') + val('Wits') + (w.pen || 0));
@@ -1567,7 +1573,7 @@ sheet: {
   const setOn = (id, on) => { $(id).classList.toggle('on', !!on); $(id).setAttribute('aria-pressed', !!on); };
   function chip(el, text, filled) { el.textContent = text; el.classList.toggle('f', !!filled); }
   function update() {
-    S.q = S.mode === 'magick' ? clamp(S.q, 0, Math.min(3, resources.q)) : 0;
+    S.q = clamp(S.q, 0, Math.min(3, resources.q));
     const c = compute();
     document.querySelectorAll('button.pick').forEach((el) => { const t = traits[el.dataset.k + ':' + el.dataset.n]; el.classList.toggle('sel', S.mode === 'pool' && (t === S.attr || t === S.abil)); });
     $('areteRow').classList.toggle('sel', S.mode === 'magick');
@@ -1868,7 +1874,7 @@ sheet: {
     const summary='<p>Status: ' + esc(magic.status) + ' · ' + esc(a.request.label) + ' · ' + a.request.pool + ' dice · difficulty ' + a.request.difficulty + '</p>';
     if (['sending','pending','uncertain'].includes(magic.status)) return summary +
       '<p>Check Roll20 chat before reconciling this attempt. It will not be rolled again automatically.</p>' +
-      (a.ticket ? '<button class="btn" id="magicCheck">Check result</button> ' : '') +
+      (a.ticket || a.held ? '<button class="btn" id="magicCheck">Check result</button> ' : '') +
       '<button class="btn" id="magicManual">Confirm roll and enter dice</button> <button class="btn" id="magicNotSent">Confirm not rolled</button>' +
       '<details><summary>Manual Roll20 command</summary><textarea readonly rows="3">' + esc(manualCommand(a.request)) + '</textarea><p>Copying this command does not spend resources.</p></details>';
     const raw=a.raw ? '<p>Raw dice: ' + esc(a.dice.join(', ')) + (magic.kind==='counter' ? ' · Storyteller adjudicates</p>' : ' · ' + esc(a.raw.outcome) + ' · ' + a.raw.successes + ' successes' + (a.request.autoWillpower ? ' · automatic Willpower success selected' : '') + '</p>') : '';
@@ -1888,6 +1894,21 @@ sheet: {
     if (magic.status === 'released' || magic.status === 'abandoned' || magic.status === 'botch-resolved' || magic.status === 'paradox-review') return summary + raw + total + history + renderMagicResolution() + (magic.status==='botch-resolved' && magic.extended && magic.mitigation?.status==='confirmed' ? '<p><button class="btn" id="magicAfterMitigation">Record ruling and continue</button></p>' : '') + (magic.status==='paradox-review' ? '<p><button class="btn" id="magicReturn">Return to casting</button></p>' : '');
     if (magic.status === 'mitigated') return summary + raw + total + history + '<p>Mitigation spent Willpower; this roll still failed. Paradox and backlash remain a Storyteller ruling.</p>' + '<button class="btn" id="magicConfirmBotch">Review consequences</button>';
     return summary + raw + total + history + extras + '<p class="note">Final resolution and Paradox review are being connected.</p>';
+  }
+  // Without a compatible extension the attempt waits for a manual roll: the player pastes
+  // the manual command and enters the dice, or confirms it was not rolled to release the points.
+  async function magicConnected() {
+    await Bridge.poll();
+    if (Bridge.ready && Bridge.polled && Bridge.mage2) return true;
+    magic.status='uncertain'; saveMagic(); renderMagic();
+    $('magicMessage').textContent='Not sent: no compatible Roll20 extension is connected. Paste the manual command into Roll20 and enter the dice, or choose Confirm not rolled to release any reserved points.';
+    return false;
+  }
+  // A roll that was never sent releases its reserve and returns the attempt to the draft.
+  async function magicUnsent(req, error) {
+    if (resources.pending?.request?.attemptId === req.attemptId) await settleSpend(req.attemptId,'dismiss');
+    delete magic.attempt; magic.status='draft'; saveMagic(); renderMagic();
+    throw new Error((error || 'The roll was not sent.') + ' Nothing was spent.');
   }
   async function magicSubmit() {
     if (!magicOwner || magic.status !== 'draft') return;
@@ -1910,9 +1931,9 @@ sheet: {
     magic.attempt=attempt; magic.status='sending'; saveMagic(); renderMagic();
     try {
       if (q || req.autoWillpower) await reserveSpend(req,q,'magic');
-      await Bridge.poll();
-      if (!Bridge.ready || !Bridge.polled || !Bridge.mage2) { magic.status='uncertain'; saveMagic(); renderMagic(); $('magicMessage').textContent='Not connected to a compatible Roll20 extension. Use the manual command or confirm that no roll was made.'; return; }
+      if (!(await magicConnected())) return;
       const start=await Bridge.send('rollStart',req,8000);
+      if (!start.ok && start.delivery==='not-sent') return magicUnsent(req,start.error);
       if (!start.ok) { magic.status='uncertain'; saveMagic(); renderMagic(); $('magicMessage').textContent=start.error || 'Delivery uncertain.'; return; }
       attempt.ticket={rollId:start.rollId,tab:start.tab}; magic.status='pending';
       if (q || req.autoWillpower) await updateSpend(req.attemptId,p=>{p.ticket=attempt.ticket;});
@@ -1925,7 +1946,9 @@ sheet: {
     magicPollTimer=setTimeout(()=>{ if (magicOwner && magic.status==='pending') runMagic(magicCheck); },1500);
   }
   async function magicCheck() {
-    const a=magic.attempt; if (!magicOwner || !a?.ticket || !['pending','uncertain'].includes(magic.status)) return;
+    const a=magic.attempt; if (!magicOwner || !['pending','uncertain'].includes(magic.status)) return;
+    if (a?.held) return magicAcceptDice(a.held.dice, a.held.result);
+    if (!a?.ticket) return;
     const response=await Bridge.send('rollResult',a.ticket,6000);
     if (response.state==='pending') { magic.status='pending'; saveMagic(); renderMagic(); $('magicMessage').textContent='Waiting for Roll20; the console will keep checking.'; scheduleMagicPoll(); return; }
     if (!validResult(response,a.request) || response.result?.meta?.rules !== a.request.rules || response.result?.meta?.difficulty !== a.request.difficulty) { magic.status='uncertain'; saveMagic(); renderMagic(); $('magicMessage').textContent=response.error || 'Result unavailable. Check Roll20 chat and reconcile.'; return; }
@@ -1938,9 +1961,13 @@ sheet: {
     let receipt='';
     if (a.q || a.request.autoWillpower) {
       receipt=await settleSpend(a.id);
-      if (!receipt || /^Dismissed/.test(receipt) || /awaiting review/.test(receipt)) { magic.status='uncertain'; saveMagic(); renderMagic(); throw new Error('Resolve the resource-track correction before completing the casting.'); }
+      if (!receipt || /^Dismissed/.test(receipt) || /awaiting review/.test(receipt)) {
+        // Keep the dice so the casting completes once the spend is settled in the tray.
+        a.held={dice:dice.slice(), result:originalResult}; magic.status='uncertain'; saveMagic(); renderMagic();
+        throw new Error('Resolve the resource-track correction in the roll tray, then choose Check result to complete the casting.');
+      }
     }
-    a.dice=dice.slice(); a.originalResult=originalResult; a.raw=MagicModel.rawOutcome(dice,a.request.difficulty); a.receipt=receipt;
+    delete a.held; a.dice=dice.slice(); a.originalResult=originalResult; a.raw=MagicModel.rawOutcome(dice,a.request.difficulty); a.receipt=receipt;
     a.adjustedSuccesses=magic.kind==='counter' || a.raw.outcome === 'botch' ? null : a.raw.successes + (a.request.autoWillpower ? 1 : 0);
     if (a.q && a.settings.qDuration==='carry') magic.carried=Number(magic.carried || 0)+a.q;
     magic.rolls.push(structuredClone(a));
@@ -2082,10 +2109,10 @@ sheet: {
     magic.attempt=a; magic.paradoxScope='roll'; magic.paradoxAmount=''; magic.status='sending'; saveMagic(); renderMagic();
     try {
       if (q || req.autoWillpower) await reserveSpend(req,q,'magic');
-      await Bridge.poll();
-      if (!Bridge.ready || !Bridge.polled || !Bridge.mage2) { magic.status='uncertain'; saveMagic(); renderMagic(); return; }
+      if (!(await magicConnected())) return;
       const start=await Bridge.send('rollStart',req,8000);
-      if (!start.ok) { magic.status='uncertain'; saveMagic(); renderMagic(); return; }
+      if (!start.ok && start.delivery==='not-sent') return magicUnsent(req,start.error);
+      if (!start.ok) { magic.status='uncertain'; saveMagic(); renderMagic(); $('magicMessage').textContent=start.error || 'Delivery uncertain.'; return; }
       a.ticket={rollId:start.rollId,tab:start.tab}; magic.status='pending';
       if (q || req.autoWillpower) await updateSpend(req.attemptId,p=>{p.ticket=a.ticket;});
       saveMagic(); renderMagic(); await magicCheck();
@@ -2360,7 +2387,7 @@ sheet: {
     if (wound().pen === null && !confirm('This character is incapacitated. Proceed under a Storyteller-approved exception?')) return;
     const request = { attemptId:crypto.randomUUID(), type:['initiative','damage','soak'].includes(a.kind) ? a.kind : 'pool', character:C.name, label:a.name, pool:a.kind === 'initiative' ? 1 : dice, rating:Math.max(0,a.fullPool + (wound().pen || 0) + (a.adjustment || 0)), difficulty:a.difficulty, specialty:!!a.specialty, whisper:P.gm, note:rollNote([a.note], pool.used) };
     await Bridge.poll(); if (!Bridge.ready || !Bridge.combatReady) throw new Error('Connect a current Correspondence extension to Roll20 before executing.');
-    Object.assign(a, {request, fullPool:pool.total, buffNote:buffNote(pool.used)});
+    Object.assign(a, {fullPool:pool.total, buffNote:buffNote(pool.used)});
     request.willpower = eligibleWP(request.type) && !!a.willpower;
     if (request.willpower) return withAttempt(request.attemptId, () => sendAction(a, request));
     return sendAction(a, request);
@@ -2516,11 +2543,12 @@ sheet: {
       const r = await Bridge.send('rollResult', ticket, 6000);
       if (r.ok && r.state === 'done') return r;
       if (r.ok && r.state === 'pending') { hidden = !!r.hidden; misses = 0; continue; }
-      if (r.state === 'error' || ++misses > 4) return r;
+      if (r.state === 'error' || ++misses > 4) return { ...r, ticket };
     }
-    return { ok: false, error: 'No result from Roll20 after 11 minutes. Check the Roll20 chat before rolling again: if the roll is there, it went through.' };
+    return { ok: false, ticket, error: 'No result from Roll20 after 11 minutes. Check the Roll20 chat before rolling again: if the roll is there, it went through.' };
   }
-  function showError(msg) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; $('result').appendChild(s); }
+  function showError(msg, link) { $('result').innerHTML = ''; const s = document.createElement('span'); s.className = 'err'; s.textContent = msg; if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the sheet app'; s.append(' Open ', a, '.'); } $('result').appendChild(s); }
+  const onSheetApp = () => location.origin === 'https://azereki.github.io' && location.pathname.startsWith('/m20-correspondence/');
   const validResult = (response, req) => response.ok && response.result?.meta?.type === req.type &&
     Array.isArray(response.result.dice) && response.result.dice.length === req.pool &&
     response.result.dice.every(die => Number.isInteger(die) && die >= 1 && die <= 10);
@@ -2538,21 +2566,33 @@ sheet: {
       throw new Error('Another view is handling this roll.');
     });
   }
+  // Only a terminal answer drops a ticket. Timeouts and a switched-off bridge are retried.
+  const finalAnswer = r => r.state === 'error' || (r.ok && r.state === 'done') || /no record/i.test(r.error || '');
+  const spendMisses = {};
   async function checkSpend(quiet = false) {
     const p = resources.pending;
     if (!p?.ticket || p.origin !== 'tray' || p.status !== 'pending') return;
+    if (quiet && S.busy) return;
+    const id = p.request.attemptId;
+    // A quiet check never replaces the result of a roll in progress.
+    const show = f => { if (!quiet || !S.busy) f(); };
     try {
-      await withAttempt(p.request.attemptId, async () => {
+      await withAttempt(id, async () => {
         const response = await Bridge.send('rollResult', p.ticket, 6000);
         if (response.delivery === 'not-sent') {
-          await settleSpend(p.request.attemptId, 'dismiss');
-          showError(response.error);
+          await settleSpend(id, 'dismiss');
+          show(() => showError(response.error));
         } else if (validResult(response, p.request)) {
-          showResult(response.result, await settleSpend(p.request.attemptId));
-        } else if (!response.ok || response.state !== 'pending') {
-          await updateSpend(p.request.attemptId, current => { current.status = 'uncertain'; delete current.ticket; });
-          showError(response.error || 'Check Roll20 chat to reconcile this roll.');
-        } else if (!quiet) showWaiting();
+          const receipt = await settleSpend(id);
+          show(() => showResult(response.result, receipt));
+        } else if (finalAnswer(response) || (!response.ok && (spendMisses[id] = (spendMisses[id] || 0) + 1) > 4)) {
+          delete spendMisses[id];
+          await updateSpend(id, current => { current.status = 'uncertain'; delete current.ticket; });
+          show(() => showError(response.error || 'Check Roll20 chat to reconcile this roll.'));
+        } else {
+          if (response.ok) delete spendMisses[id];
+          if (!quiet) showWaiting();
+        }
       });
     } catch (e) { if (!quiet) showError(e.message); }
   }
@@ -2606,12 +2646,19 @@ sheet: {
       }
       // A fallback command can still be pasted even if delivery never started.
       // Keep its selected points available to record until the player dismisses it.
-      if (spending) await updateSpend(req.attemptId, p => { p.status = 'manual'; delete p.ticket; });
+      // An uncertain delivery keeps its ticket so the result can still be collected.
+      const collectable = !!response?.ticket && response.delivery !== 'not-sent' && !finalAnswer(response);
+      if (spending) await updateSpend(req.attemptId, p => {
+        if (collectable) { p.status = 'pending'; p.ticket = response.ticket; } else { p.status = 'manual'; delete p.ticket; }
+      });
       $('fbLabel').textContent = !response || response.delivery === 'not-sent' ?
         'The roll was not sent. To roll manually, paste this into Roll20:' :
         'Delivery uncertain. Check chat before using this command:';
       $('cmd').value = manualCommand(req); $('fallback').hidden = false;
-      showError(response?.error || 'Roll20 is not connected.');
+      if (response) showError(response.error || 'The roll failed.');
+      else if (Bridge.ext) showError('Roll20 is not connected: ' + $('linkText').textContent);
+      else if (!onSheetApp()) showError('Rolling works from the sheet app, not from this standalone file.', APP_URL);
+      else showError('Correspondence is not installed, or this page loaded before it.');
     };
     try { if (spending) await withAttempt(req.attemptId, submit); else await submit(); }
     catch (e) { showError(e.message); }
@@ -2647,7 +2694,8 @@ sheet: {
   }
   function editMsg(t, bad) { const m = $('editMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   function rerender() {
-    if (resources.wp > C.willpower) manualTrack('wp', r => Math.min(r.wp, C.willpower));
+    if (VIEW) resources.wp = Math.min(resources.wp, C.willpower);
+    else if (resources.wp > C.willpower) manualTrack('wp', r => Math.min(r.wp, C.willpower));
     renderSheet();
     if (S.attr) S.attr = traits['attr:' + S.attr.name] || null;
     if (S.abil) S.abil = traits['abil:' + S.abil.name] || null;
