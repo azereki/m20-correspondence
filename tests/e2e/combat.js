@@ -154,6 +154,7 @@ const puppeteer = require('puppeteer-core');
   assert.equal(await page.$eval('[data-weapon-field="ammoLoaded"]',e=>e.value),'');
   await page.goto('https://combat.test/');await page.click('[data-tab="combat"]');await page.click('#combatActionsBtn');
   await page.evaluate(()=>window.forceUncertain=true);
+  await page.waitForFunction(()=>document.querySelector('#combatConsole').dataset.owner === 'true');
   await page.click('.console-action:last-child [data-console-act="resume"]');
   await page.waitForFunction(()=>document.querySelector('.console-action:last-child').textContent.includes('uncertain'));
   assert.equal(await page.evaluate(()=>requests.length),0);
