@@ -1104,16 +1104,16 @@ const CombatModel = (() => {
 /* MAGIC_MODEL_START */
 const MagicModel = (() => {
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-  function difficulty(ranks, category, adjustments, q, carried = 0) {
+  function difficulty(ranks, category, adjustments, q) {
     const values = Object.values(ranks).map(Number);
     if (!values.length || values.some(n => !Number.isInteger(n) || n < 0 || n > 5) || !values.some(n => n > 0)) throw new Error('Select at least one Sphere rank from 1 to 5.');
     if (!Object.hasOwn({coincidental:3, vulgar:4, witnessed:5}, category)) throw new Error('Choose a classification.');
-    if (![q, carried].every(n => Number.isInteger(n) && n >= 0 && n <= 3) || q + carried > 3) throw new Error('Quintessence difficulty reduction must total 0–3.');
+    if (!Number.isInteger(q) || q < 0 || q > 3) throw new Error('Quintessence difficulty reduction must total 0–3.');
     if (!adjustments.every(a => Number.isSafeInteger(a.value))) throw new Error('Enter whole-number modifiers.');
     const highest = Math.max(...values), base = highest + {coincidental:3, vulgar:4, witnessed:5}[category];
     const other = adjustments.reduce((n, a) => n + a.value, 0);
-    const beforeQ = Math.max(3, base + clamp(other - carried, -3, 3));
-    const rawModifier = other - q - carried, modifier = clamp(rawModifier, -3, 3);
+    const beforeQ = Math.max(3, base + clamp(other, -3, 3));
+    const rawModifier = other - q, modifier = clamp(rawModifier, -3, 3);
     const calculated = Math.max(3, base + modifier);
     return {highest, base, other, rawModifier, modifier, calculated, qBenefit:beforeQ - calculated, limited:modifier !== rawModifier || base + modifier < 3};
   }
@@ -1121,11 +1121,14 @@ const MagicModel = (() => {
     const hits = dice.filter(d => d >= difficulty).length, ones = dice.filter(d => d === 1).length;
     return {hits, ones, successes:Math.max(0, hits - ones), outcome:ones > hits ? 'botch' : hits > ones ? 'success' : 'failure'};
   }
-  function paradox(category, highest, outcome, ritual) {
-    if (ritual && outcome === 'botch') return null;
-    if (outcome === 'success') return {amount:{coincidental:0, vulgar:1, witnessed:2}[category], reason:'Successful ' + category + ' Effect'};
-    if (outcome === 'botch' && category !== 'coincidental') return {amount:highest * (category === 'witnessed' ? 2 : 1), reason:'Highest Sphere ' + highest + (category === 'witnessed' ? ' × 2 witnesses' : '')};
-    return null;
+  function paradox(category, highest, outcome, {ritualRolls = 0, mitigated = false} = {}) {
+    if (!['coincidental', 'vulgar', 'witnessed'].includes(category)) return null;
+    if (outcome === 'success') return {amount:category === 'coincidental' ? 0 : 1, reason:'Successful ' + (category === 'coincidental' ? 'coincidental' : 'vulgar') + ' Effect'};
+    if (outcome !== 'botch' || mitigated) return null;
+    const base = {coincidental:highest, vulgar:highest + 1, witnessed:2 * highest + 2}[category];
+    const extra = Math.max(0, ritualRolls - 1);
+    const reason = {coincidental:'Highest Sphere ' + highest, vulgar:'Highest Sphere ' + highest + ' + 1', witnessed:'Twice highest Sphere ' + highest + ' + 2'}[category];
+    return {amount:base + extra, reason, base, extra};
   }
   return {difficulty, rawOutcome, paradox};
 })();
@@ -1974,10 +1977,11 @@ sheet: {
   });
   const magicInput = (key, label, type = 'text', more = '') => '<label>' + esc(label) + ' <input data-magic="' + key + '" type="' + type + '" value="' + esc(magic[key] ?? '') + '" ' + more + '></label>';
   function magicDifficulty() {
-    return MagicModel.difficulty(magic.ranks, magic.category, magic.modifiers, Number(magic.q || 0), Number(magic.carried || 0));
+    const penalties = magic.continueRuling ? [{value:1}] : [];
+    return MagicModel.difficulty(magic.ranks, magic.category, [...magic.modifiers, ...penalties], Number(magic.q || 0));
   }
   function magicCalculationText() {
-    try { const d = magicDifficulty(); return 'Base ' + d.base + ' (highest rank ' + d.highest + ') · other modifiers ' + d.other + ' · Quintessence −' + (Number(magic.q || 0) + Number(magic.carried || 0)) + ' · combined ' + d.rawModifier + ' → capped ' + d.modifier + ' · calculated difficulty ' + d.calculated + ' · current expenditure benefit ' + d.qBenefit + (d.limited ? ' (limited by cap or floor)' : '') + (d.calculated > 10 ? ' · Storyteller must provide supported difficulty 3–10.' : '') + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · Storyteller actual difficulty ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · Additional success requirement ' + magic.successRequirement : ''); } catch (e) { return e.message; }
+    try { const d = magicDifficulty(); return 'Base ' + d.base + ' (highest rank ' + d.highest + ') · other modifiers ' + d.other + (magic.continueRuling ? ' (includes +1 after botch recovery)' : '') + ' · Quintessence −' + Number(magic.q || 0) + ' · combined ' + d.rawModifier + ' → capped ' + d.modifier + ' · calculated difficulty ' + d.calculated + ' · current expenditure benefit ' + d.qBenefit + (d.limited ? ' (limited by cap or floor)' : '') + (d.calculated > 10 ? ' · Storyteller must provide supported difficulty 3–10.' : '') + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · Storyteller actual difficulty ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · Additional success requirement ' + magic.successRequirement : ''); } catch (e) { return e.message; }
   }
   function refreshMagicPreview() {
     const calc=$('magicCalculation'); if (calc) calc.textContent=magicCalculationText();
@@ -2002,7 +2006,7 @@ sheet: {
       '<div class="console-fields">' + magicInput('target','Target successes (optional)','number','min="1" step="1"') + magicInput('time','Time per roll') + magicInput('turn','Unique turn identifier for Willpower') + magicInput('channel','Total Quintessence moved this turn (optional)','number','min="0" step="1"') + magicInput('notes','Intended result / notes') + '</div>' +
       '<div class="console-fields">' + magicInput('actualDifficulty','Storyteller actual difficulty override (required above 10)','number','min="3" max="10" step="1"') + magicInput('successRequirement','Additional success requirement, if ruled','number','min="0" step="1"') + '</div>' +
       '<label><input type="checkbox" data-magic="autoWP"' + (magic.autoWP ? ' checked' : '') + '> Spend one temporary Willpower for an automatic success (current ' + currentWP() + '; afterward ' + Math.max(0,currentWP()-(magic.autoWP ? 1 : 0)) + ')</label>' +
-      (magic.extended ? '<label>Quintessence duration ruling <select data-magic="qDuration"><option value="">Choose when spending</option><option value="roll"' + (magic.qDuration === 'roll' ? ' selected' : '') + '>Current roll only</option><option value="carry"' + (magic.qDuration === 'carry' ? ' selected' : '') + '>Carry forward for this casting</option></select></label>' : '') +
+      (magic.extended ? '<p>Quintessence reduces difficulty for the upcoming roll only. Select and pay again on later rolls to continue the reduction.</p>' : '') +
       '<p><button class="btn gold" id="magicRoll">Roll Arete</button></p>' : renderMagicAttempt()) +
       '<p><button class="btn" id="magicNew">New casting</button></p>' + renderMagicArchives() + (magicStorage ? '' : '<p class="note">Session only: browser storage is unavailable. Castings and pending attempts will be lost when this sheet closes.</p>');
     $('magicMessage').textContent = '';
@@ -2077,7 +2081,7 @@ sheet: {
       else if (e.target.id === 'magicAfterMitigation') {
         if (!(magic.paradoxAssessments || []).some(x=>x.scope==='roll:'+magic.attempt.id)) throw new Error('Record the Storyteller’s Paradox ruling for this botched roll first, including zero.');
         if (!confirm('Has the Storyteller ruled that this casting may continue after mitigation, even though the botched roll fails?')) return;
-        magic.continueRuling='Storyteller allowed continuation after mitigation'; magic.status='draft'; magic.q=0; magic.autoWP=false;
+        magic.continueRuling='Storyteller allowed continuation after mitigation'; magic.status='draft'; magic.q=0; magic.autoWP=false; magic.actualDifficulty='';
       }
       else if (e.target.id === 'magicContinue') {
         const last=magic.rolls.at(-1);
@@ -2117,6 +2121,9 @@ sheet: {
     if (!magic.archives?.length) return '';
     return '<details><summary>Earlier castings and released Effects</summary>' + magic.archives.map(c=>'<details><summary>' + esc(c.name || c.counterMethod || 'Unnamed') + ' · ' + esc(c.status) + '</summary><p>Source casting: ' + esc(c.id) + ' · Spheres: ' + esc(Object.entries(c.ranks || {}).filter(([,v])=>v).map(([n,v])=>n+' '+v).join(', ')) + ' · Outcome: ' + esc(c.effectOutcome || c.status) + '</p><p>' + esc(c.description || '') + ' ' + esc(c.resolutionNotes || c.botchNotes || c.counterNotes || '') + '</p>' + c.rolls.map((r,i)=>'<p>Roll ' + (i+1) + ': difficulty ' + r.request.difficulty + '; dice ' + esc((r.dice || []).join(', ')) + '; result ' + esc(r.raw?.outcome || 'not ruled') + '; successes ' + esc(r.adjustedSuccesses ?? r.counterSuccess ?? 'not ruled') + '; Quintessence ' + r.q + '; Willpower ' + (r.request.autoWillpower ? 1 : 0) + '; time ' + esc(r.settings.time || 'not entered') + '.</p>').join('') + '<p>Rolls: ' + c.rolls.length + (c.mitigation?.status==='confirmed' ? ' · Botch mitigation used: 1 Willpower' : '') + ' · Assessments: ' + esc((c.paradoxAssessments || []).map(x=>x.scope+': '+x.amount).join(', ') || 'none') + '</p></details>').join('') + '</details>';
   }
+  function magicAttemptMitigated() {
+    return magic.mitigation?.status === 'confirmed' && magic.mitigation.id === magic.attempt?.id + ':botch-mitigation';
+  }
   function renderMagicAttempt() {
     const a=magic.attempt;
     if (!a) return '<p>Status: ' + esc(magic.status) + '</p>';
@@ -2130,7 +2137,7 @@ sheet: {
     if (magic.status === 'counter-resolved') return summary + raw + renderCounterResult();
     const total='<p>Accumulated successes: ' + (magic.rolls.reduce((n,r)=>n+(r.adjustedSuccesses || 0),0) + (magic.checks || []).reduce((n,c)=>n+c.add,0)) + ' · Rolls: ' + magic.rolls.length + (magic.target ? ' · Target: ' + esc(magic.target) : '') + '</p>' +
       '<p>Confirmed expenditure selections: ' + magic.rolls.reduce((n,r)=>n+r.q,0) + ' Quintessence · ' + (magic.rolls.filter(r=>r.request.autoWillpower).length + (magic.mitigation?.status==='confirmed' ? 1 : 0)) + ' temporary Willpower. Fictional time entries: ' + esc(magic.rolls.map(r=>r.settings.time || 'not entered').join(' + ')) + '.</p>' +
-      (magic.mitigation?.status==='confirmed' ? '<p>Botch mitigation used: 1 temporary Willpower; ' + (magic.mitigation.lostSuccess ? 'one accumulated success lost' : 'Storyteller permitted no previous success') + '.</p>' : '');
+      (magic.mitigation?.status==='confirmed' ? '<p>Botch mitigation used: 1 temporary Willpower' + (magic.mitigation.turnCost ? ' and 1 turn' : '') + '; ' + (magic.mitigation.lostSuccess ? 'one accumulated success lost' : 'Storyteller permitted no previous success') + '.</p>' : '');
     const history='<details><summary>Casting history</summary>' + magic.rolls.map((r,i)=>'<p>Roll ' + (i+1) + ': difficulty ' + r.request.difficulty + ' (calculated ' + r.calculation.calculated + '); dice ' + esc(r.dice.join(', ')) + '; raw ' + esc(r.raw.outcome) + '; adjusted successes ' + (r.adjustedSuccesses ?? 'awaiting ruling') + '; ' + r.q + ' Quintessence, ' + (r.request.autoWillpower ? 1 : 0) + ' Willpower; ' + esc(r.receipt || 'no resource spend') + '; time ' + esc(r.settings.time || 'not entered') + '.</p>').join('') + '</details>';
     const extras='<details><summary>Additional checks and interruptions</summary>' + (magic.checks || []).map(c=>'<p>Check: ' + esc(c.note) + ' · successes explicitly added: ' + c.add + '</p>').join('') + (magic.interruptions || []).map(x=>'<p>Interruption: ' + esc(x) + '</p>').join('') + '<button class="btn" id="magicCheckNote">Record check</button> <button class="btn" id="magicInterrupt">Record interruption</button></details>';
     if (magic.status === 'resolved') return summary + raw + total + history + extras + (magic.target && (magic.rolls.reduce((n,r)=>n+(r.adjustedSuccesses || 0),0) + (magic.checks || []).reduce((n,c)=>n+c.add,0))>=Number(magic.target) ? '<p>Target reached; you may release or continue.</p>' : '') + (magic.extended ? '<button class="btn" id="magicContinue">Continue</button> ' : '') + '<button class="btn" id="magicRelease">Release Effect</button> <button class="btn" id="magicStop">Stop / abandon</button> <button class="btn" id="magicReviewParadox">Review Paradox for this roll</button>';
@@ -2140,7 +2147,7 @@ sheet: {
       return summary + raw + total + history + (second ? '<p>A second botch of this Effect automatically causes backlash under the supplied rule.</p>' : '') +
         (!second && (!magic.mitigation || magic.mitigation.status==='pending') ? '<button class="btn" id="magicMitigate">' + (magic.mitigation ? 'Finish pending mitigation' : 'Review Willpower botch mitigation') + '</button> ' : '') + (magic.mitigation?.status==='pending' ? '' : '<button class="btn" id="magicConfirmBotch">Confirm botch and review consequences</button>');
     }
-    if (magic.status === 'released' || magic.status === 'abandoned' || magic.status === 'botch-resolved' || magic.status === 'paradox-review') return summary + raw + total + history + renderMagicResolution() + (magic.status==='botch-resolved' && magic.extended && magic.mitigation?.status==='confirmed' ? '<p><button class="btn" id="magicAfterMitigation">Record ruling and continue</button></p>' : '') + (magic.status==='paradox-review' ? '<p><button class="btn" id="magicReturn">Return to casting</button></p>' : '');
+    if (magic.status === 'released' || magic.status === 'abandoned' || magic.status === 'botch-resolved' || magic.status === 'paradox-review') return summary + raw + total + history + renderMagicResolution() + (magic.status==='botch-resolved' && magic.extended && magicAttemptMitigated() ? '<p><button class="btn" id="magicAfterMitigation">Record ruling and continue</button></p>' : '') + (magic.status==='paradox-review' ? '<p><button class="btn" id="magicReturn">Return to casting</button></p>' : '');
     if (magic.status === 'mitigated') return summary + raw + total + history + '<p>Mitigation spent Willpower; this roll still failed. Paradox and backlash remain a Storyteller ruling.</p>' + '<button class="btn" id="magicConfirmBotch">Review consequences</button>';
     return summary + raw + total + history + extras + '<p class="note">Final resolution and Paradox review are being connected.</p>';
   }
@@ -2169,14 +2176,13 @@ sheet: {
     if (magic.autoWP && !String(magic.turn || '').trim()) throw new Error('Enter a turn identifier to enforce the one-automatic-success-per-turn limit.');
     if (magic.autoWP && magic.rolls.some(r=>r.request.autoWillpower && r.settings.turn===magic.turn)) throw new Error('An automatic Willpower success was already purchased in this turn.');
     if (q>resources.q || (magic.autoWP && currentWP()<1)) throw new Error('The current resources cannot cover this expenditure.');
-    if (magic.extended && q && !magic.qDuration) throw new Error('Choose whether this Quintessence reduction lasts for this roll or carries forward.');
     const actual=magic.actualDifficulty !== '' && magic.actualDifficulty != null ? Number(magic.actualDifficulty) : d.calculated;
     if (!Number.isInteger(actual) || actual<3 || actual>10) throw new Error('Enter a Storyteller actual difficulty from 3 to 10.');
     const dice=Math.max(0,Number(C.arete)+(wound().pen || 0));
     if (!dice || dice>30 || wound().pen===null) throw new Error('The current Arete pool cannot be rolled; resolve the wound condition first.');
     const req={attemptId:crypto.randomUUID(),type:'magick',rules:'mage2',character:C.name,label:magic.name,pool:dice,difficulty:actual,willpower:false,autoWillpower:!!magic.autoWP,magicTurn:String(magic.turn || '').trim(),specialty:false,whisper:P.gm,
       note:'Mage 2e · raw dice' + (magic.autoWP ? ' · Willpower automatic success selected; ruling may be needed' : '') + ' · calculated difficulty ' + d.calculated + (q ? ' · selected Quintessence ' + q : '')};
-    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,exception:!!magic.exception,description:magic.description,notes:magic.notes,target:magic.target,modifiers:magic.modifiers,focus:magic.focus,time:magic.time,turn:magic.turn,channel:magic.channel,qDuration:magic.qDuration,successRequirement:magic.successRequirement}),q};
+    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,exception:!!magic.exception,description:magic.description,notes:magic.notes,target:magic.target,modifiers:magic.modifiers,focus:magic.focus,time:magic.time,turn:magic.turn,channel:magic.channel,successRequirement:magic.successRequirement}),q};
     magic.attempt=attempt; magic.status='sending'; saveMagic(); renderMagic();
     try {
       if (q || req.autoWillpower) await reserveSpend(req,q,'magic');
@@ -2218,7 +2224,6 @@ sheet: {
     }
     delete a.held; a.dice=dice.slice(); a.originalResult=originalResult; a.raw=MagicModel.rawOutcome(dice,a.request.difficulty); a.receipt=receipt;
     a.adjustedSuccesses=magic.kind==='counter' || a.raw.outcome === 'botch' ? null : a.raw.successes + (a.request.autoWillpower ? 1 : 0);
-    if (a.q && a.settings.qDuration==='carry') magic.carried=Number(magic.carried || 0)+a.q;
     magic.rolls.push(structuredClone(a));
     magic.botchRuling=''; magic.status=magic.kind==='counter' ? 'counter-resolved' : a.raw.outcome==='botch' ? 'botch' : 'resolved';
     saveMagic(); renderMagic();
@@ -2250,8 +2255,8 @@ sheet: {
       if (!previous && !confirm('No previously accumulated success is available. Has the Storyteller explicitly permitted mitigation without losing one?')) return;
       const sameTurn=!!(a.request.autoWillpower || magic.rolls.some(r=>r.request.autoWillpower && (!a.settings.turn || r.settings.turn===a.settings.turn)));
       if (sameTurn && !confirm('Automatic-success Willpower may also have been spent this turn. Has the Storyteller permitted both uses in the same turn?')) return;
-      if (!confirm('Spend one temporary Willpower and lose one previously accumulated success (unless the Storyteller ruled otherwise). This casting roll still fails; the Storyteller decides Paradox and whether the worst backlash is averted. Confirm?')) return;
-      magic.mitigation={id:a.id+':botch-mitigation',status:'pending',previousId:previous?.id || '',noPrevious:!previous,sameTurn}; saveMagic();
+      if (!confirm('Spend one turn and one temporary Willpower, and lose one previously accumulated success (unless the Storyteller ruled otherwise). If this ritual continues, later rolls are at +1 difficulty. The Storyteller decides Paradox and backlash. Confirm?')) return;
+      magic.mitigation={id:a.id+':botch-mitigation',status:'pending',previousId:previous?.id || '',noPrevious:!previous,sameTurn,turnCost:1}; saveMagic();
     }
     const mitigation=magic.mitigation;
     await changeResources(r=>{
@@ -2275,15 +2280,17 @@ sheet: {
   function renderMagicResolution() {
     const a=magic.attempt, highest=a.calculation.highest, ritual=!!magic.extended;
     const isBotch=magic.status==='botch-resolved';
-    const known=MagicModel.paradox(a.settings.category,highest,isBotch ? 'botch' : magic.effectOutcome || '',ritual);
-    const ritualText=ritual && isBotch ? 'Ritual formula: highest Sphere ' + highest + ' × ritual rounds; Storyteller must decide the round count, witnesses, and whether it replaces or combines with ordinary botch Paradox.' + (a.settings.category==='coincidental' ? ' The ordinary coincidental botch amount is unresolved.' : ' Ordinary vulgar botch: ' + highest + (a.settings.category==='witnessed' ? ' × 2 = ' + highest*2 : '') + '.') : '';
-    const unresolved=(ritual && (isBotch || a.settings.category!=='coincidental')) || !known || !!magic.mitigation;
-    const suggested=unresolved ? (known ? 'Known formula: ' + known.amount + ' (' + known.reason + '). Assessment timing or consequences require a Storyteller amount.' : 'Storyteller amount required.') : 'Suggested: ' + known.amount + ' (' + known.reason + ').';
+    const mitigated=magicAttemptMitigated(), ritualRolls=ritual ? magic.rolls.length : 0;
+    const outcome=isBotch ? 'botch' : magic.effectOutcome || '';
+    const known=MagicModel.paradox(a.settings.category,highest,outcome,{ritualRolls,mitigated});
+    const ritualText=known && isBotch && ritual ? 'Base botch Paradox: ' + known.base + ' (' + known.reason + '). Ritual addition: +' + known.extra + ' for ' + Math.max(0, ritualRolls - 1) + ' casting roll(s) after the first, including the botched roll.' : '';
+    const timing=ritual && outcome==='success' && a.settings.category!=='coincidental';
+    const suggested=known ? (timing ? 'Known formula: ' + known.amount + ' (' + known.reason + '). The Storyteller rules on ritual assessment timing.' : 'Suggested: ' + known.amount + (ritualText ? '.' : ' (' + known.reason + ').')) : 'Storyteller amount required.';
     const amount=magic.paradoxAmount === '' || magic.paradoxAmount == null ? '' : magic.paradoxAmount;
     const assessments=magic.paradoxAssessments || [];
     return '<h3>Resolution</h3>' + (isBotch ? magicInput('botchNotes','Storyteller Paradox / backlash ruling') : '') + (!isBotch ? '<label>Effect outcome <select data-magic="effectOutcome"><option value="">Choose</option><option value="success"' + (magic.effectOutcome==='success' ? ' selected' : '') + '>Success</option><option value="failure"' + (magic.effectOutcome==='failure' ? ' selected' : '') + '>Ordinary failure</option></select></label>' +
       '<div class="console-fields">' + magicInput('opposition','Opposing successes','number','min="0" step="1"') + magicInput('resolutionNotes','Duration / damage / range / targets / result notes') + '</div><p id="magicResolutionTotals">' + esc(magicResolutionTotals()) + '</p>' + (magic.status==='released' ? '<button class="btn" id="magicBuff">Create temporary buff</button>' : '') : '') +
-      '<h3>Paradox review</h3><p>' + esc(ritualText + ' ' + suggested) + (magic.mitigation ? ' Mitigation’s effect on Paradox and backlash requires a Storyteller ruling.' : '') + '</p>' +
+      '<h3>Paradox review</h3><p>' + esc(ritualText + ' ' + suggested) + (mitigated ? ' Mitigation’s effect on Paradox and backlash requires a Storyteller ruling.' : '') + '</p>' +
       '<p>Recorded assessments: ' + (assessments.length ? assessments.map(x=>esc(x.scope + ': ' + x.amount)).join(' · ') : 'none') + '.</p>' +
       '<label>Assess for <select data-magic="paradoxScope"><option value="effect"' + (magic.paradoxScope!=='roll' ? ' selected' : '') + '>Effect</option><option value="roll"' + (magic.paradoxScope==='roll' ? ' selected' : '') + '>This roll</option></select></label> ' +
       '<label>Amount <input type="number" min="0" step="1" data-magic="paradoxAmount" value="' + esc(amount) + '"' + (magic.paradoxPending ? ' disabled' : '') + '></label>' +
