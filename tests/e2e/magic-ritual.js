@@ -17,7 +17,7 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  await click('#magicRoll');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: resolved'));
  let req=await page.evaluate(()=>JSON.parse(localStorage.getItem('req')));assert.equal(req.willpower,false);assert.equal(req.difficulty,4);
  assert.match(await text(),/Accumulated successes: 3/);
- await click('#magicContinue');await click('[data-magic="autoWP"]');await set('[data-magic="turn"]','turn 2');await click('[data-magic="autoWP"]');await page.evaluate(()=>localStorage.setItem('faces','[1,1]'));
+ await click('#magicContinue');assert.equal(await page.$eval('[data-magic="turn"]',e=>e.value),'');await set('[data-magic="turn"]','turn 2');await page.evaluate(()=>localStorage.setItem('faces','[1,1]'));
  assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/calculated difficulty 4/);
  await click('#magicRoll');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: botch'));
  await click('#magicMitigate');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: mitigated'));
