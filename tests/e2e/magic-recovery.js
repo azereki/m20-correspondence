@@ -12,11 +12,14 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  await page.goto('https://recover.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere-dot]'));
  await set('[data-magic="name"]','Uncertain');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await set('[data-magic="q"]','1');
  await page.$eval('#magicRoll',e=>{e.click();e.click();});await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: uncertain'));
+ await click('#magicNew');assert.match(await page.$eval('#magicMessage',e=>e.textContent),/Resolve the pending or unresolved/);assert.match(await page.$eval('#magicContent',e=>e.textContent),/Status: uncertain/);
  let ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,3);assert.equal(await page.evaluate(()=>localStorage.getItem('count')),'1');
  await page.reload();await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicManual'));
  assert.equal(await page.evaluate(()=>localStorage.getItem('count')),'1');await click('#magicManual');
  await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: resolved'));
  ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,2);assert.equal(ledger.pending,null);
  await page.reload();await click('#magicBtn');assert.equal(await page.evaluate(()=>localStorage.getItem('count')),'1');assert.match(await page.$eval('#magicContent',e=>e.textContent),/Status: resolved/);
+ await click('#magicNew');const reset=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':magic-console:v1')),c.id);assert.equal(reset.status,'draft');assert.equal(reset.archives.length,1);assert.equal(reset.archives[0].name,'Uncertain');
+ ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,2);await page.reload();await click('#magicBtn');assert.match(await page.$eval('#magicContent',e=>e.textContent),/Earlier castings/);
  assert.deepEqual(errors,[]);console.log('PASS uncertain delivery, duplicate submission prevention and manual reconciliation');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
