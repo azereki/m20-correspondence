@@ -473,13 +473,20 @@ td.act { white-space: nowrap; text-align: right; }
 #consolePlan { max-height: 38vh; overflow:auto; }
 .console-layout { max-height:28vh; overflow:auto; }
 .console-action { border-top:1px solid var(--gold-600); padding:12px 0; }
-.magic-sphere { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:6px 0; }
-.magic-sphere-name { width:100px; }
-.magic-dot { width:13px; height:13px; padding:0; border-radius:50%; border:1.5px solid var(--dot-empty); background:transparent; cursor:pointer; }
-.magic-dot.on { background:var(--dot-filled); border-color:var(--dot-filled); }
-.magic-dot:focus-visible { outline:2px solid var(--gold-400); outline-offset:3px; }
+.magic-spheres { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 250px),1fr)); gap:12px 16px; }
+.magic-sphere { min-width:0; }
+.magic-sphere-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.magic-sphere-name { min-width:0; }
+.magic-sphere .dots { gap:0; }
+.magic-dot { width:24px; height:28px; padding:0; border:0; background:transparent; cursor:pointer; display:grid; place-items:center; }
+.magic-dot::before { content:""; width:13px; height:13px; box-sizing:border-box; border-radius:50%; border:1.5px solid var(--dot-empty); }
+.magic-dot.known::before { background:var(--dot-filled); border-color:var(--dot-filled); }
+.magic-dot.selected::before { outline:2px solid var(--gold-500); outline-offset:2px; }
+.magic-dot:focus-visible { outline:2px solid var(--blood-500); outline-offset:1px; }
+.magic-sphere-advisory { display:block; margin-top:5px; font-size:.8em; }
+.magic-sphere-advisory[hidden] { display:none; }
 .magic-section { margin:14px 0; }
-.magic-radios label { display:block; margin:5px 0; }
+.magic-radios > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; }
 .magic-roll { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .console-fields { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
 .console-warning { color:var(--blood-500); font-weight:bold; }
@@ -2010,8 +2017,11 @@ sheet: {
     $('magicContent').dataset.viewKey = viewKey;
     $('magicContent').innerHTML = unavailable + (isDraft && !magic.rolls.length ? '<p><button class="btn sm" id="magicEffectMode">Prepare Effect</button> <button class="btn sm" id="magicCounterMode">Countermagick</button></p>' : '') + (isDraft && magic.kind === 'counter' ? renderCounterDraft() : isDraft ? '<p><label>Start from saved rote <select id="magicRote"><option value="">Improvised Effect</option>' + C.rotes.map((r,i) => '<option value="' + i + '">' + esc(r.name) + '</option>').join('') + '</select></label> <button class="btn" id="magicLoadRote">Load copy</button></p>' +
       '<div class="console-fields">' + magicInput('name','Effect name') + magicInput('description','Description') + '</div>' +
-      '<fieldset class="magic-section"><legend>Spheres</legend>' + ranks.map(n => '<div class="magic-sphere"><span class="magic-sphere-name">' + esc(n) + ':</span><span class="dots" role="group" aria-label="' + esc(n) + ' spell rank, ' + Number(C.spheres[n] || 0) + ' known">' + [1,2,3,4,5].map(i => '<button type="button" class="magic-dot' + (i <= Number(magic.ranks[n] || 0) ? ' on' : '') + '" data-sphere-dot="' + esc(n) + '" data-rank="' + i + '" aria-label="' + esc(n) + ' rank ' + i + '" aria-pressed="' + (i <= Number(magic.ranks[n] || 0)) + '"></button>').join('') + '</span><small>' + Number(C.spheres[n] || 0) + ' known</small> <b data-sphere-warning="' + esc(n) + '"' + (Number(magic.ranks[n] || 0)>Number(C.spheres[n] || 0) ? '' : ' hidden') + '>Above known rating</b></div>').join('') + '<label><input type="checkbox" data-magic="exception"' + (magic.exception ? ' checked' : '') + '> Storyteller permits ranks above known ratings</label></fieldset>' +
-      '<fieldset class="magic-section magic-radios"><legend>Classification</legend>' + [['coincidental','Coincidental'],['vulgar','Vulgar without Sleeper witnesses'],['witnessed','Vulgar with Sleeper witnesses']].map(([k,v]) => '<label><input type="radio" name="magicCategory" data-magic="category" value="' + k + '"' + (magic.category === k ? ' checked' : '') + '> ' + v + '</label>').join('') + '</fieldset>' +
+      '<fieldset class="magic-section"><legend>Spheres</legend><div class="magic-spheres">' + ranks.map(n => {
+        const known=Number(C.spheres[n] || 0), selected=Number(magic.ranks[n] || 0), warningId='magic-warning-' + n;
+        return '<div class="magic-sphere"><div class="magic-sphere-row"><span class="magic-sphere-name">' + esc(n) + ':</span><span class="dots" role="group" aria-label="' + esc(n) + ': known rank ' + known + ', selected rank ' + selected + '">' + [1,2,3,4,5].map(i => '<button type="button" class="magic-dot' + (i <= known ? ' known' : '') + (i <= selected ? ' selected' : '') + '" data-sphere-dot="' + esc(n) + '" data-rank="' + i + '" aria-label="' + esc(n) + ' rank ' + i + '; character knows ' + known + '; spell selected ' + selected + '" aria-pressed="' + (i <= selected) + '"' + (selected>known ? ' aria-describedby="' + warningId + '"' : '') + '></button>').join('') + '</span></div><small class="magic-sphere-advisory" id="' + warningId + '" data-sphere-warning="' + esc(n) + '"' + (selected>known ? '' : ' hidden') + '>' + esc(n) + ' ' + selected + ' selected; character knows ' + esc(n) + ' ' + known + '.</small></div>';
+      }).join('') + '</div></fieldset>' +
+      '<fieldset class="magic-section magic-radios"><legend>Classification</legend><div><label><input type="radio" name="magicCategory" data-classification="coincidental"' + (magic.category === 'coincidental' ? ' checked' : '') + '> Coincidental</label><label><input type="radio" name="magicCategory" data-classification="vulgar"' + (magic.category !== 'coincidental' ? ' checked' : '') + '> Vulgar</label><label><input type="checkbox" data-witnesses' + (magic.category === 'witnessed' ? ' checked' : '') + (magic.category === 'coincidental' ? ' disabled' : '') + '> With witnesses</label></div></fieldset>' +
       '<fieldset class="magic-section"><legend>Modifiers / resources</legend><div class="console-fields"><label><input type="checkbox" data-magic="focusEnabled"' + (magic.focusEnabled ? ' checked' : '') + '> Foci / instruments</label><label>Focus modifier <select data-magic="focusModifier"' + (magic.focusEnabled ? '' : ' disabled') + '>' + [0,-1,-2,-3,1,2,3].map(v=>'<option value="' + v + '"' + (Number(magic.focusModifier || 0) === v ? ' selected' : '') + '>' + (v>0 ? '+' : '') + v + '</option>').join('') + '</select></label>' + magicInput('q','Quintessence for difficulty','number','min="0" max="3" step="1"') + '</div>' +
       (magic.focusEnabled || magic.focus ? '<div class="console-fields">' + magicInput('focus','Foci / instruments notes') + '</div>' : '') + '<p id="magicResources">Current Quintessence: ' + resources.q + '; selected expenditure: ' + Number(magic.q || 0) + '; projected balance: ' + (resources.q - Number(magic.q || 0)) + '.</p>' +
       (magic.focusEnabled && magic.modifiers.length ? '<p class="note">Review circumstance modifiers to avoid counting the same focus twice.</p>' : '') + '<details><summary>Optional circumstance modifiers (' + magic.modifiers.length + ')</summary>' + magic.modifiers.map((m,i) => '<div class="console-fields"><label>Modifier <input type="number" step="1" data-mod-value="' + i + '" value="' + m.value + '"></label><label>Explanation <input data-mod-note="' + i + '" value="' + esc(m.note) + '"></label><button class="btn sm" data-mod-remove="' + i + '">Remove</button></div>').join('') + '<button class="btn sm" id="magicAddMod">Add modifier</button></details>' +
@@ -2043,6 +2053,8 @@ sheet: {
     if (!magicOwner) return;
     const t=e.target;
     if (t.type==='number' && !t.validity.valid) { $('magicMessage').textContent='Correct the highlighted numeric field.'; return; }
+    if (t.dataset.classification) magic.category=t.dataset.classification;
+    if (t.hasAttribute('data-witnesses')) magic.category=t.checked ? 'witnessed' : 'vulgar';
     if (t.dataset.magic) {
       magic[t.dataset.magic] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
       if (magic.status==='counter-resolved' && ['counterSuccess','counterOpposition','counterNotes','counterEffect'].includes(t.dataset.magic)) {
@@ -2052,7 +2064,7 @@ sheet: {
     if (t.dataset.sphere) magic.ranks[t.dataset.sphere] = Number(t.value);
     if (t.dataset.modValue !== undefined) magic.modifiers[Number(t.dataset.modValue)].value = Number(t.value);
     if (t.dataset.modNote !== undefined) magic.modifiers[Number(t.dataset.modNote)].note = t.value;
-    try { saveMagic(); if (t.type === 'text' || t.type === 'number') { refreshMagicPreview(); if (['actualDifficulty','successRequirement'].includes(t.dataset.magic)) { const d=t.closest('details'); d.querySelector('summary').textContent='Storyteller rulings' + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · difficulty override ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · additional successes ' + magic.successRequirement : ''); } } else { const focusKey=t.dataset.magic, focusValue=t.value; renderMagic(); if (focusKey) $('magicContent').querySelectorAll('[data-magic="' + focusKey + '"]').forEach(el=>{ if (t.type !== 'radio' || el.value===focusValue) el.focus(); }); } } catch (err) { $('magicMessage').textContent = err.message; }
+    try { saveMagic(); if (t.type === 'text' || t.type === 'number') { refreshMagicPreview(); if (['actualDifficulty','successRequirement'].includes(t.dataset.magic)) { const d=t.closest('details'); d.querySelector('summary').textContent='Storyteller rulings' + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · difficulty override ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · additional successes ' + magic.successRequirement : ''); } } else { const focusKey=t.dataset.magic, focusValue=t.value, classification=t.dataset.classification, witnesses=t.hasAttribute('data-witnesses'); renderMagic(); if (classification) $('magicContent').querySelector('[data-classification="' + classification + '"]').focus(); if (witnesses) $('magicContent').querySelector('[data-witnesses]').focus(); if (focusKey) $('magicContent').querySelectorAll('[data-magic="' + focusKey + '"]').forEach(el=>{ if (t.type !== 'radio' || el.value===focusValue) el.focus(); }); } } catch (err) { $('magicMessage').textContent = err.message; }
   });
   let magicBusy = false;
   async function runMagic(task) {
@@ -2185,7 +2197,6 @@ sheet: {
     const d=magicDifficulty(), q=Number(magic.q || 0), used=Object.entries(magic.ranks).filter(([,v])=>Number(v)>0);
     if (!magic.name.trim()) throw new Error('Enter an Effect name.');
     if (Number(magic.channel || 0)>5 && !confirm('More than five Quintessence moved this turn may make the magick vulgar, subject to the anti-magick exception. Has the Storyteller ruled on classification?')) return;
-    if (used.some(([n,v])=>Number(v)>Number(C.spheres[n] || 0)) && !magic.exception) throw new Error('A rank exceeds the known rating. Record a Storyteller exception or change the rank.');
     if (magic.autoWP && !String(magic.turn || '').trim()) throw new Error('Enter a turn identifier to enforce the one-automatic-success-per-turn limit.');
     if (magic.autoWP && magic.rolls.some(r=>r.request.autoWillpower && r.settings.turn===magic.turn)) throw new Error('An automatic Willpower success was already purchased in this turn.');
     if (q>resources.q || (magic.autoWP && currentWP()<1)) throw new Error('The current resources cannot cover this expenditure.');

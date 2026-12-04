@@ -36,7 +36,7 @@ const engine = fs.readFileSync('sheet/engine.html','utf8');
   await page.$eval('[data-magic="extended"]',e=>e.click()); await change('[data-magic="target"]','4'); await page.select('[data-magic="qDuration"]','carry'); await page.$eval('[data-magic="extended"]',e=>e.click());
   assert.equal(await page.$('[data-magic="target"]'),null); await page.$eval('[data-magic="extended"]',e=>e.click()); assert.equal(await page.$eval('[data-magic="target"]',e=>e.value),'4'); await page.$eval('[data-magic="extended"]',e=>e.click());
   assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/Base 5/);
-  await page.$eval('[data-magic="category"][value="witnessed"]',e=>e.click());
+  await page.$eval('[data-classification="vulgar"]',e=>e.click());await page.$eval('[data-witnesses]',e=>e.click());
   assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/Base 7/);
   await page.$eval('#magicAddMod',e=>e.click()); await change('[data-mod-value="0"]','-2'); await change('[data-magic="q"]','2');
   await change('[data-mod-note="0"]','focus: wand'); await page.$eval('[data-magic="focusEnabled"]',e=>e.click());
