@@ -9,8 +9,8 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  if(d.type==='rollStart'){localStorage.setItem('count',String(Number(localStorage.getItem('count'))+1));reply({ok:false,error:'Lost acknowledgement'});}
  });});
  const set=(sel,v)=>page.$eval(sel,(e,x)=>{e.value=x;e.dispatchEvent(new Event('change',{bubbles:true}));},v), click=sel=>page.$eval(sel,e=>e.click());
- await page.goto('https://recover.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere]'));
- await set('[data-magic="name"]','Uncertain');await set('[data-sphere="Life"]','2');await set('[data-magic="q"]','1');
+ await page.goto('https://recover.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere-dot]'));
+ await set('[data-magic="name"]','Uncertain');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await set('[data-magic="q"]','1');
  await page.$eval('#magicRoll',e=>{e.click();e.click();});await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: uncertain'));
  let ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,3);assert.equal(await page.evaluate(()=>localStorage.getItem('count')),'1');
  await page.reload();await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicManual'));
