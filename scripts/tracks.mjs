@@ -5,7 +5,7 @@
 //              notes go in changes/site/<branch-name>.md.
 // Anything else (tests, docs, CI, release tooling) is in neither track and needs no fragment.
 //
-//   node scripts/tracks.mjs labels < paths       print the tracks the paths touch, one per line
+//   PR labeling imports tracksFor from scripts/label-tracks.mjs.
 //   node scripts/tracks.mjs check  < name-status fail unless each track touched has its fragment and
 //       CHANGELOG.md is left alone. Input is `git diff --name-status` output. LABELS (comma separated)
 //       holds the pull request's labels: no-changelog waives both rules.
@@ -53,10 +53,7 @@ export function problems(changes, labels = []) {
 function main() {
   const [cmd] = process.argv.slice(2);
   const input = readFileSync(0, 'utf8');
-  if (cmd === 'labels') {
-    const tracks = tracksFor(input.split(/\r?\n/).filter(Boolean));
-    if (tracks.length) process.stdout.write(tracks.join('\n') + '\n');
-  } else if (cmd === 'check') {
+  if (cmd === 'check') {
     const changes = parseNameStatus(input);
     const labels = String(process.env.LABELS || '').split(',').map((s) => s.trim()).filter(Boolean);
     const tracks = tracksFor(changes.flatMap((c) => c.paths));
@@ -66,7 +63,7 @@ function main() {
     found.forEach((p) => console.log('::error::' + p));
     process.exit(found.length ? 1 : 0);
   } else {
-    console.error('Usage: node scripts/tracks.mjs labels < paths | check < name-status');
+    console.error('Usage: node scripts/tracks.mjs check < name-status');
     process.exit(2);
   }
 }

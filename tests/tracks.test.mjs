@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tracksFor, parseNameStatus, problems } from '../scripts/tracks.mjs';
-import { reconcile, githubApi } from '../scripts/label-tracks.mjs';
+import { reconcile, githubApi, targetsForEvent } from '../scripts/label-tracks.mjs';
 
 const ns = (...lines) => parseNameStatus(lines.join('\n'));
 
@@ -49,8 +49,8 @@ test('changes outside both tracks need nothing', () => {
 
 test('reconciles renamed files without touching unrelated labels', async () => {
   const operations = [];
-  const pr = {state:'open', changed_files:1, head:{sha:'h'}, base:{sha:'b'}, labels:[{name:'site'}, {name:'review'}]};
-  const api = {labelExists:async () => true, openPulls:async () => [{number:1}], pull:async () => pr,
+  const pr = {state:'open', changed_files:1, head:{sha:'h'}, base:{sha:'b'}, labels:[{name:'Site'}, {name:'review'}]};
+  const api = {labels:async () => [], createLabel:async () => {}, openPulls:async () => [{number:1}], pull:async () => pr,
     files:async () => [{filename:'docs/a', previous_filename:'src/a.js'}],
     add:async (...v) => operations.push(['add', ...v]), remove:async (...v) => operations.push(['remove', ...v])};
   await reconcile(api);
@@ -60,15 +60,44 @@ test('reconciles renamed files without touching unrelated labels', async () => {
 test('does not change labels for an incomplete or changing diff', async () => {
   let updates = 0;
   const pr = {state:'open', changed_files:2, head:{sha:'h'}, base:{sha:'b'}, labels:[]};
-  const api = {labelExists:async () => true, openPulls:async () => [{number:2}], pull:async () => pr,
+  const api = {labels:async () => [], createLabel:async () => {}, openPulls:async () => [{number:2}], pull:async () => pr,
     files:async () => [{filename:'src/a'}], add:async () => updates++, remove:async () => updates++};
-  await assert.rejects(reconcile(api), /incomplete changed-file list/);
+  await reconcile(api);
   assert.equal(updates, 0);
   api.files = async () => [{filename:'src/a'}, {filename:'sheet/b'}];
   let reads = 0;
   api.pull = async () => ++reads === 1 ? pr : {...pr, head:{sha:'new'}};
-  await assert.rejects(reconcile(api), /changed during classification/);
+  await reconcile(api);
   assert.equal(updates, 0);
+  api.files = async () => { throw new Error('API unavailable'); };
+  await assert.rejects(reconcile(api), /API unavailable/);
+  pr.changed_files = 3001;
+  await reconcile(api);
+  assert.equal(updates, 0);
+});
+
+test('targets CI-associated PRs and keeps scheduled full scans', () => {
+  assert.deepEqual(targetsForEvent('workflow_run', {workflow_run:{event:'pull_request',pull_requests:[{number:2},{number:2},{number:'3'}]}}), [2]);
+  assert.deepEqual(targetsForEvent('workflow_run', {workflow_run:{event:'pull_request',pull_requests:[]}}), []);
+  assert.equal(targetsForEvent('schedule', {}), null);
+  assert.equal(targetsForEvent('workflow_run', {workflow_run:{event:'push'}}), null);
+});
+
+test('a targeted CI run does not scan unrelated PRs', async () => {
+  const seen = [];
+  const pr = {state:'open', changed_files:0, head:{sha:'h'}, base:{sha:'b'}, labels:[]};
+  const api = {labels:async () => [], createLabel:async () => {}, openPulls:async () => assert.fail('unexpected full scan'),
+    pull:async n => {seen.push(n); return pr;}, files:async () => [], add:async () => {}, remove:async () => {}};
+  await reconcile(api, [8]);
+  assert.deepEqual(seen, [8, 8]);
+});
+
+test('updates stale label metadata without creating a case variant', async () => {
+  const updates = [];
+  const api = {labels:async () => [{name:'Site',color:'ffffff',description:'old'}, {name:'extension',color:'5319e7',description:'Ships in the add-on; goes out in the next release to Mozilla and Google'}],
+    createLabel:async () => assert.fail('unexpected create'), updateLabel:async (...args) => updates.push(args), openPulls:async () => []};
+  await reconcile(api);
+  assert.equal(updates.length, 1); assert.equal(updates[0][0], 'Site'); assert.equal(updates[0][1].color, '0e8a16');
 });
 
 test('paginates PR files and sends label names as JSON data', async () => {
