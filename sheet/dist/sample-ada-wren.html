@@ -473,6 +473,14 @@ td.act { white-space: nowrap; text-align: right; }
 #consolePlan { max-height: 38vh; overflow:auto; }
 .console-layout { max-height:28vh; overflow:auto; }
 .console-action { border-top:1px solid var(--gold-600); padding:12px 0; }
+.magic-sphere { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:6px 0; }
+.magic-sphere-name { width:100px; }
+.magic-dot { width:13px; height:13px; padding:0; border-radius:50%; border:1.5px solid var(--dot-empty); background:transparent; cursor:pointer; }
+.magic-dot.on { background:var(--dot-filled); border-color:var(--dot-filled); }
+.magic-dot:focus-visible { outline:2px solid var(--gold-400); outline-offset:3px; }
+.magic-section { margin:14px 0; }
+.magic-radios label { display:block; margin:5px 0; }
+.magic-roll { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .console-fields { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
 .console-warning { color:var(--blood-500); font-weight:bold; }
 @media(max-width:600px) { .console-layout { grid-template-columns:1fr; } #consoleCommands { flex-direction:row; flex-wrap:wrap; } }
@@ -1974,12 +1982,18 @@ sheet: {
   });
   const magicInput = (key, label, type = 'text', more = '') => '<label>' + esc(label) + ' <input data-magic="' + key + '" type="' + type + '" value="' + esc(magic[key] ?? '') + '" ' + more + '></label>';
   function magicDifficulty() {
-    return MagicModel.difficulty(magic.ranks, magic.category, magic.modifiers, Number(magic.q || 0), Number(magic.carried || 0));
+    return MagicModel.difficulty(magic.ranks, magic.category, magic.modifiers.concat(magic.focusEnabled ? [{value:Number(magic.focusModifier || 0),note:'Foci / instruments'}] : []), Number(magic.q || 0), Number(magic.carried || 0));
   }
   function magicCalculationText() {
     try { const d = magicDifficulty(); return 'Base ' + d.base + ' (highest rank ' + d.highest + ') · other modifiers ' + d.other + ' · Quintessence −' + (Number(magic.q || 0) + Number(magic.carried || 0)) + ' · combined ' + d.rawModifier + ' → capped ' + d.modifier + ' · calculated difficulty ' + d.calculated + ' · current expenditure benefit ' + d.qBenefit + (d.limited ? ' (limited by cap or floor)' : '') + (d.calculated > 10 ? ' · Storyteller must provide supported difficulty 3–10.' : '') + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · Storyteller actual difficulty ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · Additional success requirement ' + magic.successRequirement : ''); } catch (e) { return e.message; }
   }
+  function magicSummary() {
+    try { const d=magicDifficulty(), actual=magic.actualDifficulty !== '' && magic.actualDifficulty != null ? magic.actualDifficulty : d.calculated;
+      return (wound().pen === null ? 'Cannot roll (wound condition)' : Math.max(0,Number(C.arete)+(wound().pen || 0)) + ' dice') + ' · difficulty ' + actual + (d.calculated > 10 && (magic.actualDifficulty === '' || magic.actualDifficulty == null) ? ' (Storyteller override required)' : '') + ' · ' + Number(magic.q || 0) + ' Quintessence · ' + (magic.autoWP ? 1 : 0) + ' Willpower';
+    } catch (e) { return e.message; }
+  }
   function refreshMagicPreview() {
+    const summary=$('magicRollSummary'); if (summary) summary.textContent=magicSummary();
     const calc=$('magicCalculation'); if (calc) calc.textContent=magicCalculationText();
     const res=$('magicResources'); if (res) res.textContent='Current Quintessence: ' + resources.q + '; selected expenditure: ' + Number(magic.q || 0) + '; projected balance: ' + (resources.q-Number(magic.q || 0)) + '.';
     document.querySelectorAll('[data-sphere-warning]').forEach(el=>{ const n=el.dataset.sphereWarning; el.hidden=Number(magic.ranks[n] || 0)<=Number(C.spheres[n] || 0); });
@@ -1991,20 +2005,22 @@ sheet: {
     const isDraft = magic.status === 'draft', ranks = Object.keys(SPH);
     const unavailable = !magicOwner ? '<p class="note">Read-only: another view controls Magic or safe locking is unavailable.</p>' : '';
     const calculation = magicCalculationText();
+    const openDetails = Array.from($('magicContent').querySelectorAll('details')).map(d=>d.open);
     $('magicContent').innerHTML = unavailable + (isDraft && !magic.rolls.length ? '<p><button class="btn sm" id="magicEffectMode">Prepare Effect</button> <button class="btn sm" id="magicCounterMode">Countermagick</button></p>' : '') + (isDraft && magic.kind === 'counter' ? renderCounterDraft() : isDraft ? '<p><label>Start from saved rote <select id="magicRote"><option value="">Improvised Effect</option>' + C.rotes.map((r,i) => '<option value="' + i + '">' + esc(r.name) + '</option>').join('') + '</select></label> <button class="btn" id="magicLoadRote">Load copy</button></p>' +
       '<div class="console-fields">' + magicInput('name','Effect name') + magicInput('description','Description') + '</div>' +
-      '<fieldset><legend>Spheres used (known rating shown)</legend><div class="console-fields">' + ranks.map(n => '<label>' + esc(n) + ' (' + Number(C.spheres[n] || 0) + ' known) <input type="number" min="0" max="5" step="1" data-sphere="' + esc(n) + '" value="' + Number(magic.ranks[n] || 0) + '">' + ' <b data-sphere-warning="' + esc(n) + '"' + (Number(magic.ranks[n] || 0)>Number(C.spheres[n] || 0) ? '' : ' hidden') + '>Above known rating</b>' + '</label>').join('') + '</div><label><input type="checkbox" data-magic="exception"' + (magic.exception ? ' checked' : '') + '> Storyteller permits ranks above known ratings</label></fieldset>' +
-      '<label>Classification <select data-magic="category">' + [['coincidental','Coincidental'],['vulgar','Vulgar, no Sleeper witnesses'],['witnessed','Vulgar, Sleeper witnesses']].map(([k,v]) => '<option value="' + k + '"' + (magic.category === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
-      '<div class="console-fields">' + magicInput('focus','Foci / instruments') + magicInput('q','Quintessence for difficulty','number','min="0" max="3" step="1"') + '</div>' +
-      '<p id="magicResources">Current Quintessence: ' + resources.q + '; selected expenditure: ' + Number(magic.q || 0) + '; projected balance: ' + (resources.q - Number(magic.q || 0)) + '.</p>' +
-      '<fieldset><legend>Difficulty adjustments</legend>' + magic.modifiers.map((m,i) => '<div class="console-fields"><label>Modifier <input type="number" step="1" data-mod-value="' + i + '" value="' + m.value + '"></label><label>Explanation <input data-mod-note="' + i + '" value="' + esc(m.note) + '"></label><button class="btn sm" data-mod-remove="' + i + '">Remove</button></div>').join('') + '<button class="btn sm" id="magicAddMod">Add focus, Ability, or circumstance modifier</button></fieldset>' +
-      '<p id="magicCalculation">' + esc(calculation) + '</p><label><input type="checkbox" data-magic="extended"' + (magic.extended ? ' checked' : '') + '> Extended casting / ritual</label>' +
-      '<div class="console-fields">' + magicInput('target','Target successes (optional)','number','min="1" step="1"') + magicInput('time','Time per roll') + magicInput('turn','Unique turn identifier for Willpower') + magicInput('channel','Total Quintessence moved this turn (optional)','number','min="0" step="1"') + magicInput('notes','Intended result / notes') + '</div>' +
-      '<div class="console-fields">' + magicInput('actualDifficulty','Storyteller actual difficulty override (required above 10)','number','min="3" max="10" step="1"') + magicInput('successRequirement','Additional success requirement, if ruled','number','min="0" step="1"') + '</div>' +
-      '<label><input type="checkbox" data-magic="autoWP"' + (magic.autoWP ? ' checked' : '') + '> Spend one temporary Willpower for an automatic success (current ' + currentWP() + '; afterward ' + Math.max(0,currentWP()-(magic.autoWP ? 1 : 0)) + ')</label>' +
-      (magic.extended ? '<label>Quintessence duration ruling <select data-magic="qDuration"><option value="">Choose when spending</option><option value="roll"' + (magic.qDuration === 'roll' ? ' selected' : '') + '>Current roll only</option><option value="carry"' + (magic.qDuration === 'carry' ? ' selected' : '') + '>Carry forward for this casting</option></select></label>' : '') +
-      '<p><button class="btn gold" id="magicRoll">Roll Arete</button></p>' : renderMagicAttempt()) +
+      '<fieldset class="magic-section"><legend>Spheres</legend>' + ranks.map(n => '<div class="magic-sphere"><span class="magic-sphere-name">' + esc(n) + ':</span><span class="dots" role="group" aria-label="' + esc(n) + ' spell rank, ' + Number(C.spheres[n] || 0) + ' known">' + [1,2,3,4,5].map(i => '<button type="button" class="magic-dot' + (i <= Number(magic.ranks[n] || 0) ? ' on' : '') + '" data-sphere-dot="' + esc(n) + '" data-rank="' + i + '" aria-label="' + esc(n) + ' rank ' + i + '" aria-pressed="' + (i === Number(magic.ranks[n] || 0)) + '"></button>').join('') + '</span><small>' + Number(C.spheres[n] || 0) + ' known</small> <b data-sphere-warning="' + esc(n) + '"' + (Number(magic.ranks[n] || 0)>Number(C.spheres[n] || 0) ? '' : ' hidden') + '>Above known rating</b></div>').join('') + '<label><input type="checkbox" data-magic="exception"' + (magic.exception ? ' checked' : '') + '> Storyteller permits ranks above known ratings</label></fieldset>' +
+      '<fieldset class="magic-section magic-radios"><legend>Classification</legend>' + [['coincidental','Coincidental'],['vulgar','Vulgar without Sleeper witnesses'],['witnessed','Vulgar with Sleeper witnesses']].map(([k,v]) => '<label><input type="radio" name="magicCategory" data-magic="category" value="' + k + '"' + (magic.category === k ? ' checked' : '') + '> ' + v + '</label>').join('') + '</fieldset>' +
+      '<fieldset class="magic-section"><legend>Modifiers / resources</legend><div class="console-fields"><label><input type="checkbox" data-magic="focusEnabled"' + (magic.focusEnabled ? ' checked' : '') + '> Foci / instruments</label><label>Focus modifier <select data-magic="focusModifier"' + (magic.focusEnabled ? '' : ' disabled') + '>' + [0,-1,-2,-3,1,2,3].map(v=>'<option value="' + v + '"' + (Number(magic.focusModifier || 0) === v ? ' selected' : '') + '>' + (v>0 ? '+' : '') + v + '</option>').join('') + '</select></label>' + magicInput('q','Quintessence for difficulty','number','min="0" max="3" step="1"') + '</div>' +
+      (magic.focus ? '<div class="console-fields">' + magicInput('focus','Saved foci notes') + '</div>' : '') + '<p id="magicResources">Current Quintessence: ' + resources.q + '; selected expenditure: ' + Number(magic.q || 0) + '; projected balance: ' + (resources.q - Number(magic.q || 0)) + '.</p>' +
+      '<details><summary>Optional circumstance modifiers (' + magic.modifiers.length + ')</summary>' + magic.modifiers.map((m,i) => '<div class="console-fields"><label>Modifier <input type="number" step="1" data-mod-value="' + i + '" value="' + m.value + '"></label><label>Explanation <input data-mod-note="' + i + '" value="' + esc(m.note) + '"></label><button class="btn sm" data-mod-remove="' + i + '">Remove</button></div>').join('') + '<button class="btn sm" id="magicAddMod">Add modifier</button></details>' +
+      '<label><input type="checkbox" data-magic="autoWP"' + (magic.autoWP ? ' checked' : '') + '> Spend one temporary Willpower for an automatic success (current ' + currentWP() + ')</label>' + (magic.autoWP ? '<div class="console-fields">' + magicInput('turn','Unique turn identifier for Willpower') + '</div>' : '') + '<div class="console-fields">' + magicInput('channel','Total Quintessence moved this turn (optional)','number','min="0" step="1"') + magicInput('notes','Intended result / notes') + '</div></fieldset>' +
+      '<label><input type="checkbox" data-magic="extended"' + (magic.extended ? ' checked' : '') + '> Extended casting / ritual</label>' +
+      (magic.extended ? '<fieldset><legend>Ritual</legend><div class="console-fields">' + magicInput('target','Target successes (optional)','number','min="1" step="1"') + magicInput('time','Time per roll') + '</div><label>Quintessence duration ruling <select data-magic="qDuration"><option value="">Choose when spending</option><option value="roll"' + (magic.qDuration === 'roll' ? ' selected' : '') + '>Current roll only</option><option value="carry"' + (magic.qDuration === 'carry' ? ' selected' : '') + '>Carry forward for this casting</option></select></label></fieldset>' : '') +
+      '<details class="magic-section"><summary>Storyteller rulings' + (magic.actualDifficulty != null && magic.actualDifficulty !== '' ? ' · difficulty override ' + esc(magic.actualDifficulty) : '') + (magic.successRequirement != null && magic.successRequirement !== '' ? ' · additional successes ' + esc(magic.successRequirement) : '') + '</summary><div class="console-fields">' + magicInput('actualDifficulty','Actual difficulty override (required above 10)','number','min="3" max="10" step="1"') + magicInput('successRequirement','Additional success requirement, if ruled','number','min="0" step="1"') + '</div></details>' +
+      '<details><summary>Difficulty breakdown</summary><p id="magicCalculation">' + esc(calculation) + '</p></details>' +
+      '<p class="magic-roll"><button class="btn gold" id="magicRoll">Roll Arete</button> <span id="magicRollSummary">' + esc(magicSummary()) + '</span></p>'  : renderMagicAttempt()) +
       '<p><button class="btn" id="magicNew">New casting</button></p>' + renderMagicArchives() + (magicStorage ? '' : '<p class="note">Session only: browser storage is unavailable. Castings and pending attempts will be lost when this sheet closes.</p>');
+    $('magicContent').querySelectorAll('details').forEach((d,i)=>{ if (openDetails[i]) d.open=true; });
     $('magicMessage').textContent = '';
   }
   function switchMagicKind(kind) {
@@ -2033,7 +2049,7 @@ sheet: {
     if (t.dataset.sphere) magic.ranks[t.dataset.sphere] = Number(t.value);
     if (t.dataset.modValue !== undefined) magic.modifiers[Number(t.dataset.modValue)].value = Number(t.value);
     if (t.dataset.modNote !== undefined) magic.modifiers[Number(t.dataset.modNote)].note = t.value;
-    try { saveMagic(); if (t.type === 'text' || t.type === 'number') refreshMagicPreview(); else renderMagic(); } catch (err) { $('magicMessage').textContent = err.message; }
+    try { saveMagic(); if (t.type === 'text' || t.type === 'number') { refreshMagicPreview(); if (['actualDifficulty','successRequirement'].includes(t.dataset.magic)) { const d=t.closest('details'); d.querySelector('summary').textContent='Storyteller rulings' + (magic.actualDifficulty !== '' && magic.actualDifficulty != null ? ' · difficulty override ' + magic.actualDifficulty : '') + (magic.successRequirement !== '' && magic.successRequirement != null ? ' · additional successes ' + magic.successRequirement : ''); } } else { const focusKey=t.dataset.magic, focusValue=t.value; renderMagic(); if (t.type === 'radio') $('magicContent').querySelectorAll('[data-magic="' + focusKey + '"]').forEach(el=>{ if (el.value===focusValue) el.focus(); }); } } catch (err) { $('magicMessage').textContent = err.message; }
   });
   let magicBusy = false;
   async function runMagic(task) {
@@ -2043,6 +2059,7 @@ sheet: {
   $('magicContent').addEventListener('click', e => {
     if (!magicOwner) return;
     try {
+      if (e.target.dataset.sphereDot) { const n=e.target.dataset.sphereDot, rank=Number(e.target.dataset.rank); magic.ranks[n]=Number(magic.ranks[n] || 0) === rank ? 0 : rank; saveMagic(); renderMagic(); $('magicContent').querySelector('[data-sphere-dot="' + n + '"][data-rank="' + rank + '"]').focus(); return; }
       if (e.target.id === 'magicNew') {
         if (magic.paradoxPending || magic.mitigation?.status==='pending') throw new Error('Resolve the pending Paradox award or mitigation before starting another casting.');
         if (['sending','pending','uncertain'].includes(magic.status)) throw new Error('Reconcile the pending attempt first.');
@@ -2176,7 +2193,7 @@ sheet: {
     if (!dice || dice>30 || wound().pen===null) throw new Error('The current Arete pool cannot be rolled; resolve the wound condition first.');
     const req={attemptId:crypto.randomUUID(),type:'magick',rules:'mage2',character:C.name,label:magic.name,pool:dice,difficulty:actual,willpower:false,autoWillpower:!!magic.autoWP,magicTurn:String(magic.turn || '').trim(),specialty:false,whisper:P.gm,
       note:'Mage 2e · raw dice' + (magic.autoWP ? ' · Willpower automatic success selected; ruling may be needed' : '') + ' · calculated difficulty ' + d.calculated + (q ? ' · selected Quintessence ' + q : '')};
-    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,exception:!!magic.exception,description:magic.description,notes:magic.notes,target:magic.target,modifiers:magic.modifiers,focus:magic.focus,time:magic.time,turn:magic.turn,channel:magic.channel,qDuration:magic.qDuration,successRequirement:magic.successRequirement}),q};
+    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,exception:!!magic.exception,description:magic.description,notes:magic.notes,target:magic.target,modifiers:magic.modifiers.concat(magic.focusEnabled ? [{value:Number(magic.focusModifier || 0),note:'Foci / instruments'}] : []),focus:magic.focus,focusEnabled:!!magic.focusEnabled,focusModifier:Number(magic.focusModifier || 0),time:magic.time,turn:magic.turn,channel:magic.channel,qDuration:magic.qDuration,successRequirement:magic.successRequirement}),q};
     magic.attempt=attempt; magic.status='sending'; saveMagic(); renderMagic();
     try {
       if (q || req.autoWillpower) await reserveSpend(req,q,'magic');

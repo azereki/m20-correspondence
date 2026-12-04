@@ -11,13 +11,13 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  });});
  const set=async(sel,v)=>page.$eval(sel,(e,x)=>{e.value=x;e.dispatchEvent(new Event('change',{bubbles:true}));},v);
  const click=async(sel)=>page.$eval(sel,e=>e.click()); const text=async()=>page.$eval('#magicContent',e=>e.textContent);
- await page.goto('https://ritual.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere]'));
- await set('[data-magic="name"]','Ritual');await set('[data-sphere="Life"]','2');await click('[data-magic="extended"]');
- await set('[data-magic="q"]','1');await set('[data-magic="qDuration"]','carry');await set('[data-magic="turn"]','turn 1');await click('[data-magic="autoWP"]');
+ await page.goto('https://ritual.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere-dot]'));
+ await set('[data-magic="name"]','Ritual');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await click('[data-magic="extended"]');
+ await set('[data-magic="q"]','1');await set('[data-magic="qDuration"]','carry');await click('[data-magic=\"autoWP\"]');await set('[data-magic="turn"]','turn 1');
  await click('#magicRoll');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: resolved'));
  let req=await page.evaluate(()=>JSON.parse(localStorage.getItem('req')));assert.equal(req.willpower,false);assert.equal(req.difficulty,4);
  assert.match(await text(),/Accumulated successes: 3/);
- await click('#magicContinue');await set('[data-magic="turn"]','turn 2');await page.evaluate(()=>localStorage.setItem('faces','[1,1]'));
+ await click('#magicContinue');await click('[data-magic="autoWP"]');await set('[data-magic="turn"]','turn 2');await click('[data-magic="autoWP"]');await page.evaluate(()=>localStorage.setItem('faces','[1,1]'));
  assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/calculated difficulty 4/);
  await click('#magicRoll');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: botch'));
  await click('#magicMitigate');await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: mitigated'));

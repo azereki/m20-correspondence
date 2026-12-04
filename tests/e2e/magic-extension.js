@@ -7,9 +7,9 @@ const EXT=path.resolve(__dirname,'../..'), BASE='https://azereki.github.io/m20-c
  const c=JSON.parse(fs.readFileSync('sheet/characters/sample.json'));c.id='magic-e2e';c.arete=3;
  await page.evaluate(c=>localStorage.setItem('correspondence:char:'+c.id,JSON.stringify(c)),c);await page.goto(BASE+'sheet.html?id=magic-e2e');
  await page.waitForFunction(()=>document.querySelector('#link').classList.contains('ok'));await page.$eval('#magicBtn',e=>e.click());
- await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere]'));
+ await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere-dot]'));
  const set=(sel,v)=>page.$eval(sel,(e,x)=>{e.value=x;e.dispatchEvent(new Event('change',{bubbles:true}));},v);
- await set('[data-magic="name"]','2e botch');await set('[data-sphere="Life"]','2');await page.$eval('#magicRoll',e=>e.click()); await r20.bringToFront();
+ await set('[data-magic="name"]','2e botch');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await page.$eval('#magicRoll',e=>e.click()); await r20.bringToFront();
  await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: botch'),{timeout:30000,polling:250});
  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('correspondence:magic-e2e:magic-console:v1')));
  assert.deepEqual(stored.attempt.dice,[6,1,1]);assert.equal(stored.attempt.request.difficulty,5);assert.equal(stored.attempt.originalResult.meta.rules,'mage2');
