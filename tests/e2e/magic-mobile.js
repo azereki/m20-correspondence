@@ -8,6 +8,9 @@ const c=JSON.parse(fs.readFileSync('sheet/characters/sample.json')),html=fs.read
  for (const edition of ['20th','35th','tarot','awakened']) for (const mode of ['light','dark']) {
   await page.evaluate((ed,m)=>{document.querySelector('#themes [data-set="edition"] [data-v="'+ed+'"]').click();document.querySelector('#themes [data-set="mode"] [data-v="'+m+'"]').click();},edition,mode);
   assert.equal(await page.$eval('#magicConsole',e=>e.scrollWidth>e.clientWidth+1),false,edition+' '+mode);
+  await page.$eval('[data-sphere-dot="Life"][data-rank="4"]',e=>e.click());
+  assert.equal(await page.$eval('[data-sphere-dot="Life"][data-rank="4"]',e=>e.classList.contains('selected')&&!e.classList.contains('known')&&getComputedStyle(e,'::before').outlineStyle==='solid'),true,edition+' '+mode);
+  await page.$eval('[data-sphere-dot="Life"][data-rank="4"]',e=>e.click());
  }
  await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());
  await page.type('[data-magic="name"]','Mobile effect');await page.click('#magicRoll');
