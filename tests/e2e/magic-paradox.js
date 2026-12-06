@@ -11,7 +11,7 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  });});
  const set=(sel,v)=>page.$eval(sel,(e,x)=>{e.value=x;e.dispatchEvent(new Event('change',{bubbles:true}));},v), click=sel=>page.$eval(sel,e=>e.click());
  await page.goto('https://paradox.test/');await click('#magicBtn');await page.waitForFunction(()=>document.querySelector('#magicContent [data-sphere-dot]'));
- await set('[data-magic="name"]','Overflow');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await page.$eval('[data-magic="category"][value="witnessed"]',e=>e.click());await click('#magicRoll');
+ await set('[data-magic="name"]','Overflow');await page.$eval('[data-sphere-dot="Life"][data-rank="2"]',e=>e.click());await page.$eval('[data-classification="vulgar"]',e=>e.click());await page.$eval('[data-witnesses]',e=>e.click());await click('#magicRoll');
  await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: resolved'));await click('#magicRelease');
  await set('[data-magic="effectOutcome"]','success');await set('[data-magic="paradoxAmount"]','2');await click('#magicParadox');
  await page.waitForFunction(()=>document.querySelector('#magicMessage').textContent.includes('Track conflict'));

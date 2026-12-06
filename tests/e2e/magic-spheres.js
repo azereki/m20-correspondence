@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),puppeteer=require('puppeteer-core');
+const c=JSON.parse(fs.readFileSync('sheet/characters/sample.json'));c.spheres.Life=3;
+const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',JSON.stringify(c));
+(async()=>{const browser=await puppeteer.launch({executablePath:process.env.CHROME});try{
+ const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setRequestInterception(true);page.on('request',r=>r.url().startsWith('https://sphere-grid.test/')?r.respond({contentType:'text/html',body:html}):r.abort());
+ await page.goto('https://sphere-grid.test/');await page.$eval('#magicBtn',e=>e.click());await page.waitForFunction(()=>document.querySelector('[data-sphere-dot]'));
+ const dot=(sphere,rank)=>`[data-sphere-dot="${sphere}"][data-rank="${rank}"]`, click=sel=>page.$eval(sel,e=>e.click());
+ const classes=async()=>page.$$eval('[data-sphere-dot="Life"]',es=>es.map(e=>[e.classList.contains('known'),e.classList.contains('selected')]));
+ assert.deepEqual(await classes(),[[true,false],[true,false],[true,false],[false,false],[false,false]]);
+ await page.focus(dot('Life',2));await page.keyboard.press('Space');
+ assert.deepEqual(await classes(),[[true,true],[true,true],[true,false],[false,false],[false,false]]);
+ await page.keyboard.press('Space');assert.deepEqual(await classes(),[[true,false],[true,false],[true,false],[false,false],[false,false]]);
+ await click(dot('Life',4));await click(dot('Mind',1));
+ assert.deepEqual(await classes(),[[true,true],[true,true],[true,true],[false,true],[false,false]]);
+ assert.match(await page.$eval('[data-sphere-warning="Life"]',e=>e.textContent),/Life 4 selected; character knows Life 3/);
+ assert.equal(await page.$eval(dot('Mind',1),e=>e.getAttribute('aria-pressed')),'true');
+ await click(dot('Life',4));assert.equal(await page.$eval('[data-sphere-warning="Life"]',e=>e.hidden),true);
+ assert.deepEqual(await classes(),[[true,false],[true,false],[true,false],[false,false],[false,false]]);
+ assert.equal(await page.$eval('[data-witnesses]',e=>e.disabled),true);
+ await click('[data-classification="vulgar"]');assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/Base 5/);
+ await click('[data-witnesses]');assert.match(await page.$eval('#magicCalculation',e=>e.textContent),/Base 6/);
+ await page.reload();await click('#magicBtn');assert.equal(await page.$eval('[data-witnesses]',e=>e.checked),true);
+ await click('[data-classification="coincidental"]');assert.equal(await page.$eval('[data-witnesses]',e=>e.checked||!e.disabled),false);
+ await page.reload();await click('#magicBtn');assert.equal(await page.$eval('[data-classification="coincidental"]',e=>e.checked),true);
+ await click('[data-classification="vulgar"]');await page.reload();await click('#magicBtn');assert.equal(await page.$eval('[data-classification="vulgar"]',e=>e.checked),true);assert.equal(await page.$eval('[data-witnesses]',e=>e.checked),false);
+ for(const [width,cols] of [[1200,3],[720,2],[390,1]]) {await page.setViewport({width,height:850}); assert.equal(await page.$eval('.magic-spheres',e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),cols);assert.equal(await page.$eval('#magicConsole',e=>e.scrollWidth>e.clientWidth+1),false);}
+ await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true}); await click('#magicBtn'); await page.tap(dot('Life',4)); assert.equal(await page.$eval(dot('Life',4),e=>e.getAttribute('aria-pressed')),'true');
+ assert.deepEqual(errors,[]);console.log('PASS Sphere known and selected ranks, advisory, keyboard, classifications, restoration and grid');
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
