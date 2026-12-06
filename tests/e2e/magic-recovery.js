@@ -19,7 +19,7 @@ const html=fs.readFileSync('sheet/engine.html','utf8').replace('__CHARACTER__',J
  await page.waitForFunction(()=>document.querySelector('#magicContent').textContent.includes('Status: resolved'));
  ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,2);assert.equal(ledger.pending,null);
  await page.reload();await click('#magicBtn');assert.equal(await page.evaluate(()=>localStorage.getItem('count')),'1');assert.match(await page.$eval('#magicContent',e=>e.textContent),/Status: resolved/);
- await click('#magicNew');const reset=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':magic-console:v1')),c.id);assert.equal(reset.status,'draft');assert.equal(reset.archives.length,1);assert.equal(reset.archives[0].name,'Uncertain');
+ await click('#magicNew');await click('#magicResetAccept');const reset=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':magic-console:v1')),c.id);assert.equal(reset.status,'draft');assert.equal(reset.archives.length,1);assert.equal(reset.archives[0].name,'Uncertain');
  ledger=await page.evaluate(id=>JSON.parse(localStorage.getItem('correspondence:'+id+':roll-resources:v1')),c.id);assert.equal(ledger.q,2);await page.reload();await click('#magicBtn');assert.match(await page.$eval('#magicContent',e=>e.textContent),/Earlier castings/);
  assert.deepEqual(errors,[]);console.log('PASS uncertain delivery, duplicate submission prevention and manual reconciliation');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

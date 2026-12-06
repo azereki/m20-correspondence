@@ -1725,6 +1725,7 @@ sheet: {
     ranks:{}, focus:'', modifiers:[], extended:false, target:'', time:'', notes:'', rolls:[]});
   let magic = newMagic(), magicStorage = true, magicOwner = false, magicResetConfirm = false;
   if (!VIEW) { try { magic = JSON.parse(localStorage.getItem(MAGIC_KEY)) || magic; } catch (e) { magicStorage = false; magicOwner = true; } }
+  if (magic && typeof magic === 'object') delete magic.exception;
   if (!VIEW && magicStorage && navigator.locks) navigator.locks.request(MAGIC_KEY, async lock => {
     magicOwner = !!lock; if ($('magicConsole').open) renderMagic();
     if (lock) await new Promise(() => {});
@@ -1735,7 +1736,7 @@ sheet: {
   }
   window.addEventListener('storage', e => {
     if (!VIEW && !magicOwner && e.key === MAGIC_KEY && e.newValue) {
-      try { magic = JSON.parse(e.newValue); if ($('magicConsole').open) renderMagic(); } catch (err) {}
+      try { magic = JSON.parse(e.newValue); delete magic.exception; if ($('magicConsole').open) renderMagic(); } catch (err) {}
     }
   });
   const magicInput = (key, label, type = 'text', more = '') => '<label>' + esc(label) + ' <input data-magic="' + key + '" type="' + type + '" value="' + esc(magic[key] ?? '') + '" ' + more + '></label>';
@@ -1766,7 +1767,7 @@ sheet: {
     const viewKey = magic.status + ':' + magic.kind;
     const openDetails = $('magicContent').dataset.viewKey === viewKey ? Array.from($('magicContent').querySelectorAll('details')).map(d=>d.open) : [];
     $('magicContent').dataset.viewKey = viewKey;
-    $('magicContent').innerHTML = unavailable + '<div class="console-fields">' + (isDraft && !magic.rolls.length ? '<button class="btn sm" id="magicEffectMode">Prepare Effect</button> <button class="btn sm" id="magicCounterMode">Countermagick</button> ' : '') + '<button class="btn sm" id="magicNew">Reset casting</button></div>' + (magicResetConfirm ? '<div role="alertdialog" aria-labelledby="magicResetQuestion"><p id="magicResetQuestion">Discard this spell setup and start fresh?</p><button class="btn sm" id="magicResetCancel">Cancel</button> <button class="btn sm" id="magicResetAccept">Reset</button></div>' : '') + (isDraft && magic.kind === 'counter' ? renderCounterDraft() : isDraft ? '<p><label>Start from saved rote <select id="magicRote"><option value="">Improvised Effect</option>' + C.rotes.map((r,i) => '<option value="' + i + '">' + esc(r.name) + '</option>').join('') + '</select></label> <button class="btn" id="magicLoadRote">Load copy</button></p>' +
+    $('magicContent').innerHTML = unavailable + '<div class="console-fields">' + (isDraft && !magic.rolls.length ? '<button class="btn sm" id="magicEffectMode">Prepare Effect</button> <button class="btn sm" id="magicCounterMode">Countermagick</button> ' : '') + '<button class="btn sm" id="magicNew">Reset casting</button></div>' + (magicResetConfirm ? '<div role="alertdialog" aria-labelledby="magicResetQuestion"><p id="magicResetQuestion">' + (magic.rolls.length ? 'Archive this casting and start fresh?' + (['released','abandoned','botch-resolved','paradox-review','counter-resolved'].includes(magic.status) ? ' Paradox or backlash review may still be unfinished.' : '') : 'Discard this spell setup and start fresh?') + '</p><button class="btn sm" id="magicResetCancel">Cancel</button> <button class="btn sm" id="magicResetAccept">Reset</button></div>' : '') + (isDraft && magic.kind === 'counter' ? renderCounterDraft() : isDraft ? '<p><label>Start from saved rote <select id="magicRote"><option value="">Improvised Effect</option>' + C.rotes.map((r,i) => '<option value="' + i + '">' + esc(r.name) + '</option>').join('') + '</select></label> <button class="btn" id="magicLoadRote">Load copy</button></p>' +
       '<div class="console-fields">' + magicInput('name','Effect name') + magicInput('description','Description') + '</div>' +
       '<fieldset class="magic-section"><legend>Spheres</legend><div class="magic-spheres">' + ranks.map(n => {
         const known=Number(C.spheres[n] || 0), selected=Number(magic.ranks[n] || 0), warningId='magic-warning-' + n;
@@ -1793,16 +1794,18 @@ sheet: {
     magic.modeCosts[current]={q:magic.q || 0,autoWP:!!magic.autoWP,channel:magic.channel || ''};
     Object.assign(magic,magic.modeCosts[kind] || {q:0,autoWP:false,channel:''}); magic.kind=kind;
   }
-  $('magicBtn').onclick = () => { if (VIEW) return; renderMagic(); $('magicConsole').showModal(); };
+  $('magicBtn').onclick = () => { if (VIEW) return; magicResetConfirm=false; renderMagic(); $('magicConsole').showModal(); };
   $('magicClose').onclick = () => $('magicConsole').close();
+  $('magicConsole').addEventListener('close', () => { magicResetConfirm=false; });
   $('counterBtn').onclick = () => {
-    if (VIEW) return;
+    if (VIEW) return; magicResetConfirm=false;
     if (magic.status !== 'draft' || magic.rolls.length) { $('magicMessage').textContent='Finish or archive the current casting before starting countermagick.'; renderMagic(); $('magicConsole').showModal(); return; }
     switchMagicKind('counter'); if (magicOwner) saveMagic(); renderMagic(); $('magicConsole').showModal();
   };
   $('magicContent').addEventListener('change', e => {
     if (!magicOwner) return;
     const t=e.target;
+    if (magicResetConfirm) { magicResetConfirm=false; $('magicResetQuestion')?.parentElement.remove(); }
     if (t.type==='number' && !t.validity.valid) { $('magicMessage').textContent='Correct the highlighted numeric field.'; return; }
     if (t.dataset.classification) magic.category=t.dataset.classification;
     if (t.hasAttribute('data-witnesses')) magic.category=t.checked ? 'witnessed' : 'vulgar';
@@ -1820,11 +1823,11 @@ sheet: {
   function magicDraftChanged() {
     const meaningful = v => v != null && v !== '' && v !== false && v !== 0 && (typeof v !== 'object' || Object.values(v).some(meaningful));
     const ignored = new Set(['id','status','archives','rolls','category','kind']);
-    return magic.category !== 'coincidental' || magic.kind === 'counter' ||
+    return magic.category !== 'coincidental' ||
       Object.entries(magic).some(([k,v]) => !ignored.has(k) && (['actualDifficulty','successRequirement'].includes(k) ? v != null && v !== '' : meaningful(v)));
   }
   function assertMagicResetAllowed() {
-    if (magicBusy || resources.pending || magic.paradoxPending || magic.mitigation?.status === 'pending' || ['sending','pending','uncertain','botch','mitigated'].includes(magic.status))
+    if (magicBusy || (resources.pending && (resources.pending.origin === 'magic' || (magic.attempt?.id && resources.pending.request?.attemptId === magic.attempt.id))) || magic.paradoxPending || magic.mitigation?.status === 'pending' || ['sending','pending','uncertain','botch','mitigated'].includes(magic.status))
       throw new Error('Resolve the pending or unresolved roll or resource transaction before resetting the casting.');
   }
   function resetMagic() {
@@ -1841,10 +1844,11 @@ sheet: {
   $('magicContent').addEventListener('click', e => {
     if (!magicOwner) return;
     try {
+      if (magicResetConfirm && !['magicResetAccept','magicResetCancel'].includes(e.target.id)) { magicResetConfirm=false; $('magicResetQuestion')?.parentElement.remove(); }
       if (e.target.dataset.sphereDot) { const n=e.target.dataset.sphereDot, rank=Number(e.target.dataset.rank); magic.ranks[n]=Number(magic.ranks[n] || 0) === rank ? 0 : rank; saveMagic(); renderMagic(); $('magicContent').querySelector('[data-sphere-dot="' + n + '"][data-rank="' + rank + '"]').focus(); return; }
       if (e.target.id === 'magicNew') {
         assertMagicResetAllowed();
-        if (magic.status === 'draft' && magicDraftChanged()) { magicResetConfirm=true; renderMagic(); $('magicResetCancel').focus(); return; }
+        if (magic.rolls.length || magic.status !== 'draft' || magicDraftChanged()) { magicResetConfirm=true; renderMagic(); $('magicResetCancel').focus(); return; }
         resetMagic(); return;
       }
       else if (e.target.id === 'magicResetCancel') { magicResetConfirm=false; renderMagic(); $('magicNew').focus(); return; }
@@ -1972,9 +1976,10 @@ sheet: {
     if (!Number.isInteger(actual) || actual<3 || actual>10) throw new Error('Enter a Storyteller actual difficulty from 3 to 10.');
     const dice=Math.max(0,Number(C.arete)+(wound().pen || 0));
     if (!dice || dice>30 || wound().pen===null) throw new Error('The current Arete pool cannot be rolled; resolve the wound condition first.');
+    const aboveKnown=used.filter(([name,rank])=>Number(rank)>Number(C.spheres[name] || 0)).map(([name,rank])=>({sphere:name,selected:Number(rank),known:Number(C.spheres[name] || 0)}));
     const req={attemptId:crypto.randomUUID(),type:'magick',rules:'mage2',character:C.name,label:magic.name,pool:dice,difficulty:actual,willpower:false,autoWillpower:!!magic.autoWP,magicTurn:String(magic.turn || '').trim(),specialty:false,whisper:P.gm,
-      note:'Mage 2e · raw dice' + (magic.autoWP ? ' · Willpower automatic success selected; ruling may be needed' : '') + ' · calculated difficulty ' + d.calculated + (q ? ' · selected Quintessence ' + q : '')};
-    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,exception:!!magic.exception,description:magic.description,notes:magic.notes,target:magic.extended ? magic.target : '',modifiers:magic.modifiers.concat(magic.focusEnabled ? [{value:Number(magic.focusModifier || 0),note:'Foci / instruments'}] : []),focus:magic.focus,focusEnabled:!!magic.focusEnabled,focusModifier:Number(magic.focusModifier || 0),time:magic.time,turn:magic.turn,channel:magic.channel,qDuration:magic.extended ? magic.qDuration : '',successRequirement:magic.successRequirement}),q};
+      note:'Mage 2e · raw dice' + (magic.autoWP ? ' · Willpower automatic success selected; ruling may be needed' : '') + ' · calculated difficulty ' + d.calculated + (q ? ' · selected Quintessence ' + q : '') + (aboveKnown.length ? ' · Above known: ' + aboveKnown.map(x=>x.sphere + ' ' + x.selected + ' (known ' + x.known + ')').join(', ') : '')};
+    const attempt={id:req.attemptId,request:req,calculation:d,settings:structuredClone({category:magic.category,ranks:magic.ranks,aboveKnown,description:magic.description,notes:magic.notes,target:magic.extended ? magic.target : '',modifiers:magic.modifiers.concat(magic.focusEnabled ? [{value:Number(magic.focusModifier || 0),note:'Foci / instruments'}] : []),focus:magic.focus,focusEnabled:!!magic.focusEnabled,focusModifier:Number(magic.focusModifier || 0),time:magic.time,turn:magic.turn,channel:magic.channel,qDuration:magic.extended ? magic.qDuration : '',successRequirement:magic.successRequirement}),q};
     magic.attempt=attempt; magic.status='sending'; saveMagic(); renderMagic();
     try {
       if (q || req.autoWillpower) await reserveSpend(req,q,'magic');

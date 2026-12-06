@@ -73,7 +73,7 @@ const engine = fs.readFileSync('sheet/engine.html','utf8');
   await page.$eval('#buffAmount',e=>{e.value='1';}); await page.$eval('#buffSave',e=>e.click());
   await page.waitForFunction(id=>localStorage.getItem('correspondence:'+id+':trait-buff:attr:Strength'),{},character.id);
   await page.$eval('#closeBuffs',e=>e.click()); await page.$eval('#magicBtn',e=>e.click());
-  await page.$eval('#magicNew',e=>e.click()); await page.$eval('#magicClose',e=>e.click()); await page.$eval('#counterBtn',e=>e.click());
+  await page.$eval('#magicNew',e=>e.click()); await page.$eval('#magicResetAccept',e=>e.click()); await page.$eval('#magicClose',e=>e.click()); await page.$eval('#counterBtn',e=>e.click());
   assert.deepEqual(await page.$$eval('[data-magic="counterMethod"] option',es=>es.slice(1).map(e=>e.textContent)),['Basic Countermagick','Offensive Countermagick','Sphere-versus-Sphere Countermagick','Anti-Magick','Unweaving']);
   await change('[data-magic="counterMethod"]','Unweaving'); await change('[data-magic="counterPool"]','2'); await change('[data-magic="counterDifficulty"]','8');
   await page.$eval('#counterRoll',e=>e.click());
