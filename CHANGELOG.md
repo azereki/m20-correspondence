@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.1] - 2026-12-07
+
+### Changed
+
+- Preview Quintessence and Willpower costs and reconcile the points spent on each roll
+
+### Added
+
+- Report Mage 2e casting dice and Storyteller-adjudicated countermagick through Roll20
+- Sync open sheets to the Roll20 game and show them to the GM on a live Table (needs the Correspondence Mod)
+
+### Removed
+
+- Remove support for sheets published as Claude artifacts; use the sheet app
+
+### Fixed
+
+- Fix rolls after the first one in a game tab never reaching the Roll20 chat
+
+[0.6.1]: https://github.com/azereki/m20-correspondence/releases/tag/v0.6.1
+
 ## [0.6.0] - 2026-11-30
 
 ### Added
